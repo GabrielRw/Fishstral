@@ -1,0 +1,85 @@
+{
+  "exported_utc": "2026-12-31T08:12:50Z",
+  "oxygen_unit": "pct_sat",
+  "primary_horizon_h": 1,
+  "horizons": [
+    1,
+    3,
+    6,
+    12,
+    24
+  ],
+  "primary_decision": {
+    "comparison": "T1_minus_T2",
+    "model_a": "T1",
+    "model_b": "T2",
+    "split": "test",
+    "subset_name": "paired_sonar",
+    "horizon_h": 1,
+    "oxygen_unit": "pct_sat",
+    "mae_a": 1.9061611488281256,
+    "mae_b": 1.887772761462403,
+    "delta_mae": 0.01838838736572268,
+    "relative_improvement_pct": 0.964681678515352,
+    "mean_diff": 0.018388387365722566,
+    "ci_low": -0.01646416248636875,
+    "ci_high": 0.06794420865020716,
+    "ci_level": 0.95,
+    "n_resamples": 2000,
+    "seed": 42,
+    "verdict": "inconclusive",
+    "verdict_reason": "ci_spans_zero",
+    "n_obs": 200,
+    "lag1_autocorr": 0.3804742926800746,
+    "integrated_autocorr_time": 1.7609485853601492,
+    "block_length": 4,
+    "n_independent_blocks": 50
+  },
+  "best_model_primary_horizon": "T0",
+  "split_boundaries": {
+    "dev_start_utc": "2019-05-21T09:00:00Z",
+    "dev_end_utc": "2019-08-09T20:00:00Z",
+    "val_start_utc": "2019-08-09T21:00:00Z",
+    "val_end_utc": "2019-09-05T16:00:00Z",
+    "test_start_utc": "2019-09-05T17:00:00Z",
+    "test_end_utc": "2019-10-02T12:00:00Z",
+    "dev_fraction": 0.6,
+    "val_fraction": 0.2,
+    "test_fraction": 0.2,
+    "n_unique_timestamps": 3220,
+    "n_dev_timestamps": 1932,
+    "n_val_timestamps": 644,
+    "n_test_timestamps": 644,
+    "boundary_rule": "Common chronological date boundaries computed over sorted unique UTC timestamps",
+    "embargo_rule": "Exclude dev rows with target_utc >= val_start_utc and val rows with target_utc >= test_start_utc"
+  },
+  "embargo_check": {
+    "passed": true,
+    "n_rows_checked": 10440,
+    "n_dev_crossing_into_val": 0,
+    "n_val_crossing_into_test": 0,
+    "n_total_violations": 0
+  },
+  "low_oxygen_threshold": {
+    "threshold": 61.49877366666667,
+    "oxygen_unit": "pct_sat",
+    "quantile": 0.1,
+    "source_splits": [
+      "dev",
+      "val"
+    ],
+    "n_samples": 2463,
+    "method": "empirical_quantile_dev_val_only"
+  },
+  "early_warning_episode_count": 0,
+  "early_warning_scarcity": true,
+  "paired_oxygen_and_sonar_hours": 1661,
+  "observed_oxygen_hours": 2673,
+  "vision_status": "not_run_missing_api_key",
+  "figures": [
+    "audit_coverage.png",
+    "audit_one_week.png",
+    "test_week_forecast.png",
+    "vision_sample_annotated.png"
+  ]
+}
