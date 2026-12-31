@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a defect, data anomaly, leakage risk, or broken build in Fishstral.
+title: "[bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Provide reproducible details so any defect or causality issue can be diagnosed quickly.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Track 1 forecasting and replay
+        - Track 2 camera and anomaly
+        - Timestral Ops integration
+        - Data acquisition and provenance
+        - Web studio and API
+        - CI and repository governance
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem description
+      description: Explain what happened and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include exact CLI commands, dataset names, configs, and seeds.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment details
+      description: OS, Python version, Node version, GPU or CPU device, and commit SHA.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Safety checks
+      options:
+        - label: This issue does not paste raw credentials, API keys, or private farm data.
+          required: true

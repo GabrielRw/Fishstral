@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture decisions
+    url: https://github.com/GabrielRw/Fishstral/blob/main/docs/decisions/README.md
+    about: Review accepted Fishstral architectural and scientific decisions before proposing changes.
+  - name: Experiment registry
+    url: https://github.com/GabrielRw/Fishstral/blob/main/experiments/README.md
+    about: Inspect all verified Fishstral experiments, splits, metrics, and caveats.

@@ -1,0 +1,48 @@
+name: Technical decision
+description: Propose or record an Architecture Decision Record style decision for Fishstral.
+title: "[adr]: "
+labels:
+  - decision
+body:
+  - type: markdown
+    attributes:
+      value: Use this form to debate major scientific, architectural, or governance decisions before writing an ADR under `docs/decisions/`.
+  - type: dropdown
+    id: status
+    attributes:
+      label: Decision status
+      options:
+        - Proposed
+        - Accepted
+        - Superseded
+        - Rejected
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and evidence
+      description: Summarize the scientific findings, dataset constraints, or operational pressures prompting this decision.
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: Decision
+      description: State the concrete choice clearly and concisely.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: List realistic alternatives and why each was accepted, deferred, or rejected.
+    validations:
+      required: true
+  - type: textarea
+    id: consequences
+    attributes:
+      label: Consequences and trade offs
+      description: Describe positive impacts, negative impacts, and follow up work required.
+    validations:
+      required: true
