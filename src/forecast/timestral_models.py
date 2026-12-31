@@ -31,6 +31,7 @@ from src.forecast.interface import (
     ensure_utc_series,
     ensure_utc_timestamp,
     horizon_hours_to_steps,
+    hours_to_timedelta,
     infer_cadence_hours,
     mask_unobserved_oxygen,
     resolve_future_timestamps,
@@ -191,8 +192,8 @@ class TimestralVariantModel(ForecastModel):
 
     def _resolve_cadence(self, df: pd.DataFrame) -> pd.Timedelta:
         if self._cadence_h is not None:
-            return pd.Timedelta(hours=self._cadence_h)
-        return pd.Timedelta(hours=infer_cadence_hours(df))
+            return hours_to_timedelta(self._cadence_h)
+        return hours_to_timedelta(infer_cadence_hours(df))
 
     def _prepare_single_origin_tensors(
         self,
@@ -400,7 +401,7 @@ class TimestralVariantModel(ForecastModel):
                             {
                                 "origin_utc": origin_ts,
                                 "horizon_h": h_f,
-                                "target_utc": origin_ts + pd.Timedelta(hours=h_f),
+                                "target_utc": origin_ts + hours_to_timedelta(h_f),
                                 "point_estimate": np.nan,
                                 "q05": np.nan,
                                 "q10": np.nan,
@@ -438,7 +439,7 @@ class TimestralVariantModel(ForecastModel):
                         {
                             "origin_utc": origin_ts,
                             "horizon_h": h_f,
-                            "target_utc": origin_ts + pd.Timedelta(hours=h_f),
+                            "target_utc": origin_ts + hours_to_timedelta(h_f),
                             **q_vals,
                         }
                     )

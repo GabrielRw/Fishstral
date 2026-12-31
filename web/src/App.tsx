@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Moon, RefreshCw, SlidersHorizontal, Sun } from 'lucide-react';
+import { ArrowRight, Camera, Moon, RefreshCw, SlidersHorizontal, Sun, Wind } from 'lucide-react';
 import { useFishstralData } from './hooks/useFishstralData';
 import type { DatasetId } from './lib/types';
 import {
   formatComparisonLabel,
   formatDatasetShortLabel,
   formatDecimalsForUnit,
+  formatHorizonLabel,
   formatInteger,
   formatModelName,
   formatModelShort,
   formatNumber,
+  formatPercent,
   formatSigned,
   formatUnitLabel,
   formatVerdictLabel,
   formatVerdictReason,
+  lookupHorizonSeries,
 } from './lib/format';
 import {
   Badge,
@@ -30,7 +33,13 @@ import { ForecastChart } from './components/ForecastChart';
 import { AdvancedTabs, type AdvancedControlsState } from './components/AdvancedTabs';
 
 const THEME_KEY = 'fishstral_theme';
-const DATASET_OPTIONS: DatasetId[] = ['gifas', 'preore', 'royer'];
+const DATASET_OPTIONS: DatasetId[] = [
+  'preore_20min',
+  'iot_5min',
+  'preore',
+  'gifas',
+  'royer',
+];
 
 function verdictBadgeVariant(verdict: string | null | undefined) {
   const lower = (verdict ?? '').toLowerCase();
@@ -47,7 +56,7 @@ export default function App() {
     return window.localStorage.getItem(THEME_KEY) === 'dark';
   });
   const [advancedMode, setAdvancedMode] = useState(false);
-  const [selectedHorizon, setSelectedHorizon] = useState(1);
+  const [selectedHorizon, setSelectedHorizon] = useState<number>(0.333333);
   const [controls, setControls] = useState<AdvancedControlsState>({
     showQuantiles: true,
     showDepthOverlay: false,
@@ -99,19 +108,26 @@ export default function App() {
     (data.activeDatasetId === 'gifas' ? 'pct_sat' : 'mg/L');
   const unitLabel = formatUnitLabel(oxygenUnit);
   const dec = formatDecimalsForUnit(oxygenUnit);
+  const horizonLabels =
+    data.forecast?.horizon_labels ?? data.metrics?.horizon_labels ?? data.summary?.horizon_labels;
 
   const primaryHorizon =
     data.summary?.primary_horizon_h ?? data.forecast?.primary_horizon_h ?? 1;
+  const primaryHorizonLabel = formatHorizonLabel(
+    primaryHorizon,
+    horizonLabels,
+    data.summary?.primary_horizon_min ?? data.forecast?.primary_horizon_min
+  );
   const primaryDecision = data.summary?.primary_decision;
   const verdict = primaryDecision?.verdict ?? (data.summary ? 'inconclusive' : 'pending');
 
-  const bestOneHourRow = useMemo(() => {
+  const bestPrimaryRow = useMemo(() => {
     const rows = data.metrics?.metrics ?? [];
     const targetSubset = hasSonarBehavior ? 'paired_sonar' : 'sensor_all_hours';
     const candidates = rows.filter(
       (r) =>
         r.subset_name === targetSubset &&
-        r.horizon_h === primaryHorizon &&
+        Math.abs(r.horizon_h - primaryHorizon) < 0.01 &&
         r.mae !== null &&
         Number.isFinite(r.mae)
     );
@@ -120,33 +136,44 @@ export default function App() {
     return candidates[0];
   }, [data.metrics, primaryHorizon, hasSonarBehavior]);
 
-  const secondaryComparison = useMemo(() => {
-    const comps = data.metrics?.comparisons ?? [];
-    if (hasSonarBehavior) {
-      return comps.find((c) => c.horizon_h === 1 && c.comparison === 'X_minus_X_res') ?? null;
-    }
-    return (
-      comps.find((c) => c.horizon_h === 1 && c.comparison === 'T0_28M_minus_T1_28M') ??
-      comps.find((c) => c.horizon_h === 1 && c.comparison === 'T0_minus_T1') ??
-      null
-    );
-  }, [data.metrics?.comparisons, hasSonarBehavior]);
-
   const bestModelId =
+    bestPrimaryRow?.model_id ??
     data.summary?.best_model_primary_horizon ??
-    bestOneHourRow?.model_id ??
+    data.activeDatasetMeta?.best_model_primary ??
     data.activeDatasetMeta?.best_model_1h ??
-    (hasSonarBehavior ? 'T2_28M' : 'T1_28M');
+    (hasSonarBehavior ? 'T2_28M' : data.activeDatasetId === 'iot_5min' ? 'AquaPatch' : 'T1_28M');
   const referenceModelId = hasSonarBehavior ? 'T1' : 'P';
 
-  const primarySeries = useMemo(() => {
-    if (!data.forecast) return [];
-    return (
-      data.forecast.series_by_horizon[String(primaryHorizon)] ??
-      data.forecast.series_by_horizon['1'] ??
-      []
-    );
-  }, [data.forecast, primaryHorizon]);
+  const primarySeries = useMemo(
+    () => lookupHorizonSeries(data.forecast?.series_by_horizon, primaryHorizon),
+    [data.forecast, primaryHorizon]
+  );
+
+  // Live Track 1 replay summary values (from aeration_replay.json)
+  const p10Replay = data.aerationReplay?.thresholds?.dev_val_p10?.policies;
+  const replayMedianRate = p10Replay?.T1_28M_median?.preemption_rate ?? null;
+  const replayQ10Rate = p10Replay?.T1_28M_q10?.preemption_rate ?? null;
+
+  // Live Track 2 summary values (from track2_camera.json & vision.json)
+  const feedingSummary = data.track2Camera?.pillar_a_feeding?.summary;
+  const feedingRfAcc = feedingSummary?.classifiers?.random_forest?.accuracy ?? null;
+  const feedingCessAuroc =
+    feedingSummary?.binary_tasks?.feeding_vs_cessation?.random_forest?.cessation_positive?.auroc ??
+    null;
+  const feedingRealtime = feedingSummary?.latency?.realtime_factor_vs_1s_window ?? null;
+
+  const continuousTracking = data.track2Camera?.pillar_b_continuous_anomaly?.summary?.tracking_metrics;
+  const contTracks = continuousTracking?.unique_confirmed_tracks ?? null;
+  const contMaxDur = continuousTracking?.max_track_duration_s ?? null;
+
+  const evalClassical = data.vision?.detector_comparison?.classical_opencv_kalman?.held_out_eval_session;
+  const evalYolo =
+    data.vision?.detector_comparison?.yolov8n_bytetrack?.held_out_eval_session ??
+    data.vision?.held_out_eval_session;
+  const f1GainFactor =
+    evalClassical?.f1_50 && evalYolo?.f1_50 && evalClassical.f1_50 > 0
+      ? evalYolo.f1_50 / evalClassical.f1_50
+      : null;
 
   const pairedHours =
     data.audit?.paired_oxygen_and_sonar_hours ??
@@ -154,52 +181,52 @@ export default function App() {
     null;
   const observedHours =
     data.audit?.observed_oxygen_hours ?? data.summary?.observed_oxygen_hours ?? null;
+  const observedRows =
+    data.audit?.observed_oxygen_rows ?? data.summary?.observed_oxygen_rows ?? null;
   const totalRows = data.audit?.total_rows ?? data.summary?.total_hours ?? null;
+  const isMinuteDataset =
+    (data.audit?.cadence_minutes ?? data.activeDatasetMeta?.cadence_minutes ?? 60) < 60;
 
-  const coverageValue = hasSonarBehavior ? pairedHours ?? 0 : observedHours ?? 0;
+  const coverageValue = hasSonarBehavior
+    ? pairedHours ?? 0
+    : isMinuteDataset
+    ? observedRows ?? 0
+    : observedHours ?? 0;
   const coverageMax = hasSonarBehavior
     ? Math.max(1, observedHours ?? 1)
     : Math.max(1, totalRows ?? 1);
-  const coveragePct =
-    coverageMax > 0 ? (coverageValue / coverageMax) * 100 : null;
+  const coveragePct = coverageMax > 0 ? (coverageValue / coverageMax) * 100 : null;
 
   const headline = useMemo(() => {
     if (data.summary?.headline) return data.summary.headline;
     if (data.activeDatasetMeta?.headline) return data.activeDatasetMeta.headline;
     if (!data.summary) return 'Waiting for rolling origin forecast evaluation outputs.';
-    return 'Oxygen forecast benchmark evaluation ready.';
+    return 'Dual Track oxygen and camera benchmark ready.';
   }, [data.summary, data.activeDatasetMeta]);
-
-  const nextStep = useMemo(() => {
-    if (data.summary?.next_step) return data.summary.next_step;
-    if (data.activeDatasetId === 'preore') {
-      return 'Use calibrated inlet and outlet oxygen probes alongside Timestral 28M in shadow mode across a full French trout raceway season before testing camera behavior covariates.';
-    }
-    if (data.activeDatasetId === 'royer') {
-      return 'Treat Royer as a Campaign 1 validation slice of Preore rather than an independent site; deploy higher frequency logging to capture short single hour oxygen shocks.';
-    }
-    return 'Execute the pre registered French rainbow trout raceway passive pilot protocol to gather paired multi zone oxygen, flow, feeding, and calibrated camera behavior.';
-  }, [data.summary, data.activeDatasetId]);
 
   const statusBadge =
     data.dataSource === 'api'
       ? { variant: 'success' as const, label: 'Live API' }
       : data.dataSource === 'static'
       ? { variant: 'teal' as const, label: 'Static export' }
-      : { variant: 'default' as const, label: 'Awaiting forecast' };
+      : { variant: 'default' as const, label: 'Awaiting data' };
 
   const updateControl = <K extends keyof AdvancedControlsState>(key: K, value: boolean) => {
     setControls((prev) => ({ ...prev, [key]: value }));
   };
 
   const isNonIndependent = data.activeDatasetMeta?.independent_site === false;
+  const activeTrackLabel =
+    data.activeDatasetMeta?.track === 'dual_pivot_baseline'
+      ? 'Baseline pivot'
+      : data.activeDatasetMeta?.track === 'track_1_subset'
+      ? 'Subset check'
+      : 'Track 1';
 
   return (
     <div className="min-h-screen bg-[var(--bg-ground)] text-[var(--ink-primary)] transition-colors duration-150">
-      {/* Top brand fire ramp strip */}
       <FireRampBar variant="blocks" height={4} />
 
-      {/* Top chrome header */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-light)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
@@ -209,7 +236,7 @@ export default function App() {
                 Fishstral.
               </span>
               <span className="hidden text-[12.5px] text-[var(--ink-muted)] sm:inline">
-                Oxygen forecasting studio
+                Dual Track aquaculture studio
               </span>
             </div>
             <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
@@ -243,27 +270,35 @@ export default function App() {
           </div>
         </div>
 
-        {/* Sleek Dataset selector sub bar */}
+        {/* Persistent 5 dataset selector bar (Simple and Advanced mode) */}
         <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-soft)]/60">
           <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-[var(--ink-muted)]">
                 Dataset
               </span>
-              <Tabs
-                variant="pill"
-                activeId={data.activeDatasetId}
-                onChange={(id) => data.setActiveDatasetId(id)}
-                items={DATASET_OPTIONS.map((id) => ({
-                  id,
-                  label: formatDatasetShortLabel(id),
-                }))}
-              />
+              <div className="overflow-x-auto">
+                <Tabs
+                  variant="pill"
+                  activeId={data.activeDatasetId}
+                  onChange={(id) => data.setActiveDatasetId(id)}
+                  items={DATASET_OPTIONS.map((id) => ({
+                    id,
+                    label: formatDatasetShortLabel(id),
+                  }))}
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={activeTrackLabel === 'Track 1' ? 'brand' : 'default'}>
+                {activeTrackLabel}
+              </Badge>
+              {data.activeDatasetMeta?.cadence_label ? (
+                <Badge variant="teal">{data.activeDatasetMeta.cadence_label}</Badge>
+              ) : null}
               {isNonIndependent ? (
-                <Badge variant="new">Strict 696h subset of Preore C1 (not independent)</Badge>
+                <Badge variant="new">Strict 696 h subset of Preore C1 (not independent)</Badge>
               ) : null}
               {data.activeDatasetMeta?.source_doi ? (
                 <span className="font-mono text-[11px] text-[var(--ink-muted)]">
@@ -276,7 +311,95 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 sm:px-6">
-        {/* Verdict Hero Card */}
+        {/* Dual Track Summary Strip (Simple Mode executive overview) */}
+        {!advancedMode ? (
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Card className="space-y-3 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Wind className="h-4 w-4 text-[#FA500F]" />
+                  <h2 className="text-[15px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+                    Track 1: Oxygen control (sensor first).
+                  </h2>
+                </div>
+                <Badge variant="brand">{formatDatasetShortLabel(data.activeDatasetId)}</Badge>
+              </div>
+              <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                {headline}
+              </p>
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
+                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                    {`Best MAE (${primaryHorizonLabel})`}
+                  </p>
+                  <p className="mt-1 text-[20px] font-medium text-[var(--ink-primary)] tabular-nums">
+                    {bestPrimaryRow
+                      ? `${formatNumber(bestPrimaryRow.mae, dec)} ${oxygenUnit === 'mg/L' ? 'mg/L' : 'pct'}`
+                      : 'n/a'}
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-secondary)]">
+                    {formatModelShort(bestModelId)}
+                  </p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
+                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                    Offline replay (p10)
+                  </p>
+                  <p className="mt-1 text-[20px] font-medium text-[var(--teal-text)] tabular-nums">
+                    {replayQ10Rate !== null ? formatPercent(replayQ10Rate, 1) : 'n/a'}
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-secondary)] tabular-nums">
+                    {`q10 preemption (${replayMedianRate !== null ? formatPercent(replayMedianRate, 1) : 'n/a'} median)`}
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="space-y-3 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Camera className="h-4 w-4 text-[#0F766E]" />
+                  <h2 className="text-[15px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+                    Track 2: Camera intelligence (what probes miss).
+                  </h2>
+                </div>
+                <Badge variant="teal">Standalone video</Badge>
+              </div>
+              <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                Overhead feeding cessation, continuous occlusion robust school tracking, and cross camera detector gains run strictly separate from water quality probes.
+              </p>
+              <div className="grid grid-cols-3 gap-2.5 pt-1">
+                <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
+                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">UFFIA feeding</p>
+                  <p className="mt-1 text-[18px] font-medium text-[var(--ink-primary)] tabular-nums">
+                    {feedingRfAcc !== null ? formatPercent(feedingRfAcc, 1) : 'n/a'}
+                  </p>
+                  <p className="text-[10.5px] text-[var(--ink-secondary)] tabular-nums">
+                    {`${formatNumber(feedingCessAuroc, 3)} AUROC, ${formatNumber(feedingRealtime, 1)}x CPU`}
+                  </p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
+                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">40 s tracking</p>
+                  <p className="mt-1 text-[18px] font-medium text-[var(--ink-primary)] tabular-nums">
+                    {contTracks !== null ? formatInteger(contTracks) : 'n/a'}
+                  </p>
+                  <p className="text-[10.5px] text-[var(--ink-secondary)] tabular-nums">
+                    {`Tracks, ${formatNumber(contMaxDur, 1)} s max`}
+                  </p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
+                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">YOLOv8n F1 gain</p>
+                  <p className="mt-1 text-[18px] font-medium text-[var(--teal-text)] tabular-nums">
+                    {f1GainFactor !== null ? `${formatNumber(f1GainFactor, 2)}x` : 'n/a'}
+                  </p>
+                  <p className="text-[10.5px] text-[var(--ink-secondary)]">vs OpenCV</p>
+                </div>
+              </div>
+            </Card>
+          </section>
+        ) : null}
+
+        {/* Active Dataset Verdict Header Card */}
         <Card className="space-y-4 p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -284,7 +407,7 @@ export default function App() {
                 {formatVerdictLabel(verdict)}
               </Badge>
               <Badge variant="default">
-                {`${primaryHorizon} hour primary horizon`}
+                {`${primaryHorizonLabel} primary horizon`}
               </Badge>
               {data.audit?.sites?.[0] ? (
                 <Badge variant="teal">{`Site: ${data.audit.sites[0]}`}</Badge>
@@ -305,11 +428,11 @@ export default function App() {
             </Button>
           </div>
 
-          <h1 className="max-w-[820px] text-[26px] font-medium leading-[1.18] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[32px]">
+          <h1 className="max-w-[820px] text-[24px] font-medium leading-[1.18] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[30px]">
             {headline}
           </h1>
 
-          <p className="max-w-[780px] text-[15px] leading-[1.55] text-[var(--ink-secondary)]">
+          <p className="max-w-[780px] text-[14.5px] leading-[1.55] text-[var(--ink-secondary)]">
             {primaryDecision &&
             primaryDecision.delta_mae !== null &&
             primaryDecision.delta_mae !== undefined
@@ -322,95 +445,89 @@ export default function App() {
                 )} to ${formatSigned(primaryDecision.ci_high, dec)}. ${formatVerdictReason(
                   primaryDecision.verdict_reason
                 )}`
-              : 'Real sensor records and BoostCompTrack vision results are evaluated separately. Select any dataset above to inspect forecasts and audits.'}
+              : 'Real sensor records and standalone camera intelligence benchmarks are evaluated separately. Select any dataset above to inspect forecasts and audits.'}
           </p>
-
-          <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] px-4 py-3 text-[13.5px] leading-relaxed text-[var(--ink-primary)]">
-            <span className="font-medium">Next step for a French trout farm: </span>
-            <span className="text-[var(--ink-secondary)]">{nextStep}</span>
-          </div>
         </Card>
 
-        {/* Three tabular KPI cards */}
-        <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Card className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-                {`Best ${primaryHorizon} hour error (MAE)`}
-              </p>
-              <Badge variant="brand">{formatModelShort(bestModelId)}</Badge>
-            </div>
-            <p className="text-[30px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
-              {bestOneHourRow ? formatNumber(bestOneHourRow.mae, dec) : 'n/a'}
-            </p>
-            <p className="text-[12.5px] text-[var(--ink-secondary)]">
-              {bestOneHourRow
-                ? `${formatModelName(bestOneHourRow.model_id)} (${unitLabel})`
-                : `Awaiting benchmark output (${unitLabel})`}
-            </p>
-          </Card>
-
-          <Card className="space-y-2">
-            <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-              {primaryDecision
-                ? `Key comparison (${formatComparisonLabel(primaryDecision)})`
-                : 'Key paired comparison'}
-            </p>
-            <p
-              className={`text-[30px] font-medium tracking-[-0.02em] tabular-nums ${
-                primaryDecision?.delta_mae !== null && primaryDecision?.delta_mae !== undefined
-                  ? primaryDecision.delta_mae > 0
-                    ? 'text-[var(--teal-text)]'
-                    : primaryDecision.delta_mae < 0
-                    ? 'text-[var(--error-text)]'
-                    : 'text-[var(--ink-primary)]'
-                  : 'text-[var(--ink-primary)]'
-              }`}
-            >
-              {formatSigned(primaryDecision?.delta_mae, dec)}
-            </p>
-            <p className="text-[12.5px] text-[var(--ink-secondary)] tabular-nums">
-              {secondaryComparison && secondaryComparison.delta_mae !== null
-                ? `${formatComparisonLabel(secondaryComparison)}: ${formatSigned(
-                    secondaryComparison.delta_mae,
-                    dec
-                  )} ${unitLabel}`
-                : primaryDecision?.ci_low !== null && primaryDecision?.ci_low !== undefined
-                ? `95% CI: ${formatSigned(primaryDecision.ci_low, dec)} to ${formatSigned(
-                    primaryDecision.ci_high,
-                    dec
-                  )}`
-                : 'Positive values favor the second model'}
-            </p>
-          </Card>
-
-          <Card className="flex items-center justify-between gap-4">
-            <div className="space-y-2">
-              <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-                {hasSonarBehavior ? 'Paired sonar coverage' : 'Observed oxygen coverage'}
-              </p>
+        {/* Three tabular KPI cards (shown in Advanced mode for deeper metric context) */}
+        {advancedMode ? (
+          <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[12px] font-medium text-[var(--ink-muted)]">
+                  {`Best ${primaryHorizonLabel} error (MAE)`}
+                </p>
+                <Badge variant="brand">{formatModelShort(bestModelId)}</Badge>
+              </div>
               <p className="text-[30px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
-                {coveragePct !== null ? `${formatNumber(coveragePct, 1)}%` : 'n/a'}
+                {bestPrimaryRow ? formatNumber(bestPrimaryRow.mae, dec) : 'n/a'}
+              </p>
+              <p className="text-[12.5px] text-[var(--ink-secondary)]">
+                {bestPrimaryRow
+                  ? `${formatModelName(bestPrimaryRow.model_id)} (${unitLabel})`
+                  : `Awaiting benchmark output (${unitLabel})`}
+              </p>
+            </Card>
+
+            <Card className="space-y-2">
+              <p className="text-[12px] font-medium text-[var(--ink-muted)]">
+                {primaryDecision
+                  ? `Key comparison (${formatComparisonLabel(primaryDecision)})`
+                  : 'Key paired comparison'}
+              </p>
+              <p
+                className={`text-[30px] font-medium tracking-[-0.02em] tabular-nums ${
+                  primaryDecision?.delta_mae !== null && primaryDecision?.delta_mae !== undefined
+                    ? primaryDecision.delta_mae > 0
+                      ? 'text-[var(--teal-text)]'
+                      : primaryDecision.delta_mae < 0
+                      ? 'text-[var(--error-text)]'
+                      : 'text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-primary)]'
+                }`}
+              >
+                {formatSigned(primaryDecision?.delta_mae, dec)}
               </p>
               <p className="text-[12.5px] text-[var(--ink-secondary)] tabular-nums">
-                {hasSonarBehavior
-                  ? pairedHours !== null && observedHours !== null
-                    ? `${formatInteger(pairedHours)} of ${formatInteger(observedHours)} oxygen hours`
-                    : 'Awaiting audit export'
-                  : observedHours !== null && totalRows !== null
-                  ? `${formatInteger(observedHours)} of ${formatInteger(totalRows)} timeline hours`
-                  : 'Awaiting audit export'}
+                {primaryDecision?.ci_low !== null && primaryDecision?.ci_low !== undefined
+                  ? `95% CI: ${formatSigned(primaryDecision.ci_low, dec)} to ${formatSigned(
+                      primaryDecision.ci_high,
+                      dec
+                    )}`
+                  : 'Positive values favor the second model'}
               </p>
-            </div>
-            <ProgressRing
-              value={coverageValue}
-              max={coverageMax}
-              size={52}
-              strokeWidth={4.5}
-              color="#FA500F"
-            />
-          </Card>
-        </section>
+            </Card>
+
+            <Card className="flex items-center justify-between gap-4">
+              <div className="space-y-2">
+                <p className="text-[12px] font-medium text-[var(--ink-muted)]">
+                  {hasSonarBehavior ? 'Paired sonar coverage' : 'Observed coverage'}
+                </p>
+                <p className="text-[30px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
+                  {coveragePct !== null ? `${formatNumber(coveragePct, 1)}%` : 'n/a'}
+                </p>
+                <p className="text-[12.5px] text-[var(--ink-secondary)] tabular-nums">
+                  {hasSonarBehavior
+                    ? pairedHours !== null && observedHours !== null
+                      ? `${formatInteger(pairedHours)} of ${formatInteger(observedHours)} oxygen hours`
+                      : 'Awaiting audit export'
+                    : isMinuteDataset
+                    ? `${formatInteger(observedRows)} of ${formatInteger(totalRows)} ticks`
+                    : observedHours !== null && totalRows !== null
+                    ? `${formatInteger(observedHours)} of ${formatInteger(totalRows)} timeline hours`
+                    : 'Awaiting audit export'}
+                </p>
+              </div>
+              <ProgressRing
+                value={coverageValue}
+                max={coverageMax}
+                size={52}
+                strokeWidth={4.5}
+                color="#FA500F"
+              />
+            </Card>
+          </section>
+        ) : null}
 
         {/* Simple Mode vs Advanced Mode */}
         {!advancedMode ? (
@@ -421,7 +538,7 @@ export default function App() {
                   {`Test split forecast preview (${formatDatasetShortLabel(data.activeDatasetId)}).`}
                 </h2>
                 <span className="text-[12.5px] text-[var(--ink-muted)]">
-                  {`Observed oxygen, ${formatModelShort(referenceModelId)}, and ${formatModelShort(bestModelId)}`}
+                  {`Observed oxygen, ${formatModelShort(referenceModelId)}, and ${formatModelShort(bestModelId)} (${primaryHorizonLabel})`}
                 </span>
               </div>
 
@@ -430,14 +547,22 @@ export default function App() {
                   points={primarySeries}
                   oxygenUnit={oxygenUnit}
                   horizonH={primaryHorizon}
+                  horizonLabel={primaryHorizonLabel}
                   referenceModelId={referenceModelId}
                   bestModelId={bestModelId}
                   hasSonarBehavior={hasSonarBehavior}
+                  showQuantiles={true}
+                  showEarlyWarning={true}
+                  earlyWarningThreshold={
+                    data.forecast?.early_warning_threshold ??
+                    data.summary?.low_oxygen_threshold?.threshold ??
+                    null
+                  }
                 />
               ) : (
                 <EmptyState
                   title="Waiting for exported forecast series."
-                  description="Audit figures and vision benchmark results are ready. Toggle Advanced mode to explore them while the forecast benchmark finishes."
+                  description="Toggle Advanced mode to explore Track 2 camera benchmarks, data audits, and the Dual Track pilot protocol."
                   action={
                     <Button variant="secondary" size="sm" onClick={() => setAdvancedMode(true)}>
                       Open Advanced mode
@@ -450,10 +575,10 @@ export default function App() {
             <Card variant="warm" className="flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
                 <h3 className="text-[16px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
-                  Explore diagnostics, vision upgrades, and the pilot protocol.
+                  Explore Track 1 replay, Track 2 camera lab, data audit, and pilot protocol.
                 </h3>
                 <p className="text-[13px] text-[var(--ink-secondary)]">
-                  Switch on Advanced mode for quantile uncertainty bands, 16 model comparisons, early warning benchmarks, YOLOv8n plus ByteTrack metrics, and the French trout raceway protocol.
+                  Enable Advanced mode for all 5 datasets, offline proactive aeration replay, UFFIA feeding appetite, BoostCompTrack 40 s tracking, 181 entry provenance manifest, and the Dual Track French trout pilot.
                 </p>
               </div>
               <Button
@@ -468,7 +593,6 @@ export default function App() {
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Dedicated Advanced Controls card */}
             <Card className="space-y-4">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-[#FA500F]" />
@@ -525,6 +649,8 @@ export default function App() {
               activeDatasetId={data.activeDatasetId}
               activeDatasetMeta={data.activeDatasetMeta}
               datasetsIndex={data.datasets}
+              aerationReplay={data.aerationReplay}
+              track2Camera={data.track2Camera}
               pilotProtocol={data.pilotProtocol}
               summary={data.summary}
               metrics={data.metrics}
@@ -544,7 +670,7 @@ export default function App() {
       <footer className="mt-12 border-t border-[var(--border-light)] bg-[var(--bg-canvas)]">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-[12px] text-[var(--ink-muted)] sm:px-6">
           <span>
-            Fishstral research studio. Real data from GIFAS 5870744, Preore 5907365, Royer 7309038, and BoostCompTrack 16880877 (CC BY 4.0).
+            Fishstral Dual Track studio. Sources: Preore 5907365, Oman IoT 10.3390/s26134242, GIFAS 5870744, Royer 7309038, UFFIA 11059975, and BoostCompTrack 16880877.
           </span>
           <span className="font-mono tabular-nums">
             Timestral 5M and Timestral 28M

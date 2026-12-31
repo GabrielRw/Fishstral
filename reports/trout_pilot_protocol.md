@@ -1,97 +1,94 @@
-# French Rainbow Trout Raceway Passive Pilot Protocol
+# Dual Track French Rainbow Trout Raceway Passive Pilot Protocol
 
-## Purpose and Empirical Motivation
+## Purpose and Dual Track Architecture
 
-This protocol specifies a concrete, passive, non interfering pilot deployment for a French rainbow trout (*Oncorhynchus mykiss*) concrete raceway farm. It is designed directly around four empirical findings from our multi site benchmark (`reports/benchmark.md`, `reports/trout_benchmark.md`, and `reports/vision.md`):
+This protocol defines a passive, read only, non interfering pilot deployment for a French rainbow trout (*Oncorhynchus mykiss*) concrete raceway farm. It operationalizes the **Dual Track Architecture** established in `reports/decision_memo.md`:
 
-1. **Inlet oxygen plus temperature materially improves raceway forecasting**: On Preore, adding causal inlet dissolved oxygen and temperature reduced `T1_28M` MAE by `0.0087 mg/L` at 1h (95 percent CI `[+0.0035, +0.0149]`) and `0.0393 mg/L` at 6h (CI `[+0.0160, +0.0654]`).
-2. **Hourly cadence cannot catch sudden hypoxia spikes**: All 7 test episodes below `7.0 mg/L` across Preore and Royer were abrupt single hour drops exceeding `3.0 mg/L` yielding `0.0` raw recall for every 1 hour model. Higher cadence sampling (1 to 5 minutes) and valve or feeding event logs are essential.
-3. **Daylight and turbidity create missing data bias**: In GIFAS marine sonar logs, missingness skewed heavily between day and night (`p < 0.001`), threatening non random missingness (MNAR). Consistent raceway lighting and infrared imaging are mandatory.
-4. **Learned detection substantially outperforms classical vision**: Fine tuning `YOLOv8n` plus two stage `ByteTrack` improved held out cross camera F1 at IoU `0.50` by `3.83x` (`0.1326` to `0.5085`) and reduced count MAE by `46.3` percent (`55.12` to `29.62`), while revealing remaining occlusion and distant fish limits that require site calibration.
+* **Track 1 (Sensor first short horizon oxygen control)**: Captures hydraulic inertia, inlet and outlet dissolved oxygen, water temperature, discharge flow, feeding timestamps, and aerator or LOX valve state at 1 to 5 minute UTC cadence to forecast routine oxygen trends and trigger advisory early warnings.
+* **Track 2 (School level camera intelligence for what probes miss)**: Runs calibrated overhead feeding and angled raceway cameras continuously with `YOLOv8n + ByteTrack` and lightweight motion features to detect feeding cessation, sudden agitation, surface crowding, and inlet piling that isolated water probes cannot observe.
 
-## Phase 1: Site Layout and Sensor Instrumentation
+Every empirical requirement below traces directly to observed Fishstral findings:
 
-Select two adjacent, hydraulically comparable raceways (one primary monitored unit plus one shadow control unit for seasonal transfer checks). All sensors log strictly to a passive local edge gateway with zero write access to existing farm control PLCs.
+1. **Inlet oxygen and temperature improve raceway forecasts at every horizon**: On Preore 20 min, `T1_28M` achieved `0.1918 mg/L` MAE at 20 min and beat univariate `T0_28M` with strictly positive 95 percent CIs across 20 to 180 min (`+0.0053` to `+0.0608 mg/L`). Meanwhile `Timestral 5M` statistically tied `28M` (`+0.0029 mg/L`, `inconclusive`) in half the CPU runtime (`37.49` s vs `78.19` s).
+2. **Abrupt daytime operational shocks defeat oxygen history alone**: Severe drops below `7.0 mg/L` scored **`0.0` percent pre onset recall** even at 20 minute cadence (0 of 6 episodes on Preore 20 min; 0 of 7 across hourly Preore and Royer). Sub 5 minute sampling plus passive feeder, flow, and valve logs are mandatory to attribute and detect shocks.
+3. **Industrial optical probes are mandatory**: On Oman IoT 5 min, low cost analog galvanic sensor noise (`MAD sigma 0.583 mg/L`, `4.9x` Preore) prevented reliable hypoxia alerting. Only industrial optical DO probes support short horizon control.
+4. **Offline replay and fault injection require live passive gating**: Both the aeration trigger replay (`is_offline_replay: true`, `38.5` percent median / `100.0` percent `q10` preemption at `9.63 mg/L`) and continuous camera fault injection (`is_offline_fault_injection: true`) are offline studies, never closed loop validation.
+5. **Short camera baselines trigger drift false alarms**: A 20 second normal sea cage baseline produced **`11 / 20` raw MAD false alarms (`55.0` percent)** versus **`0 / 20` for `IsolationForest` alone** and `2 / 20` (`10.0` percent) with 3 second persistence. Production monitoring requires multi day baselines and persistence filtering.
+6. **Same tank feeding accuracy is an upper bound**: UFFIA feeding clips share one fixed overhead indoor tank within 7 minutes on June 24, 2022 (`RandomForest` `0.7917` acc, `0.9375` cessation AUROC at `6.72x` real time CPU). Cross tank evaluation must be designed upfront.
 
-### Required Instrumentation
+Note on provenance honesty: Royer and Pastres (`Zenodo 7309038`) is a strict 696 hour subset of Preore Campaign 1 and never serves as an independent farm benchmark.
 
-| Sensor Channel | Placement | Target Unit | Cadence | Purpose |
+## Track 1: Sensor First Raceway Instrumentation
+
+Select two adjacent, hydraulically comparable concrete raceways (one primary monitored unit plus one shadow control unit). Log strictly to a passive local edge gateway with zero write access to existing farm control PLCs.
+
+### Required Track 1 Sensor Channels
+
+| Channel | Placement | Unit | Cadence | Operational Role |
 | --- | --- | --- | --- | --- |
-| Optical dissolved oxygen (outlet) | Raceway exit weir, mid water depth, away from screen biofilm | `mg/L` and `pct_sat` | 1 min raw, 5 min aligned | Primary forecast target and farm welfare metric |
-| Optical dissolved oxygen (inlet) | Immediately downstream of intake mixing zone | `mg/L` and `pct_sat` | 1 min raw, 5 min aligned | Leading hydraulic covariate (`T1` and `T2`) |
+| Optical DO (outlet) | Exit weir, mid depth, clear of screen biofilm | `mg/L` and `pct_sat` | 1 min raw, 5 min aligned | Primary forecast target and welfare metric |
+| Optical DO (inlet) | Downstream of intake mixing zone | `mg/L` and `pct_sat` | 1 min raw, 5 min aligned | Leading hydraulic covariate (`T1` and `T2`) |
 | Water temperature (inlet and outlet) | Co located with both optical DO probes | `C` | 1 min raw, 5 min aligned | Solubility and metabolic rate forcing |
-| Raceway discharge flow meter | Intake channel weir or ultrasonic clamp on | `L/s` | 1 min raw, 5 min aligned | Residence time and oxygen mass balance |
-| Feeder controller log | Passive serial or dry contact tap | `kg/event` plus UTC timestamp | Event based | Explains post feeding respiratory oxygen drops |
-| Aerator and LOX valve state | Passive current clamp or relay status tap | binary plus duty cycle | 1 min | Separates natural hypoxia from actuator recovery |
-| Optional pH and turbidity | Outlet station | `pH`, `NTU` | 5 min | Confounder control and camera quality stratification |
+| Raceway discharge flow | Intake weir or ultrasonic clamp on meter | `L/s` | 1 min raw, 5 min aligned | Residence time and oxygen mass balance |
+| Feeder controller timestamps | Passive serial or dry contact tap | `kg` event plus UTC | Event driven | Attributes post feeding respiratory drops |
+| Aerator and LOX valve state | Passive current clamp or relay tap | binary plus duty cycle | 1 min | Separates natural hypoxia from actuation |
+| Optional pH, `NH4+`, turbidity | Outlet station | `pH`, `mg/L`, `NTU` | 5 min | Confounder control and camera QC strata |
 
-### Time Synchronization and Hygiene Rules
+### Time Synchronization and Data Hygiene Rules
 
-1. Run an NTP client pinned to a local GPS or LAN Stratum 1 server on the edge gateway; store all timestamps explicitly in UTC (`YYYY-MM-DDTHH:MM:SSZ`) with monotonic `available_at_utc` recorded on ingestion.
-2. Perform weekly probe wiping and two point air saturated calibration checks, recording exact maintenance windows in a structured JSON log so cleaning transients are flagged rather than silently deleted.
-3. Preserve raw missing readings as `NaN` with `oxygen_observed = False` and zero interpolation. Flag extreme step jumps (`> 3.0 mg/L` per hour) and chemical probe drift (analogous to Preore Campaign 3 exit nitrate drift reaching `1,441.19 mg/L`) automatically.
-4. Compute all rolling averages and lags strictly over completed intervals `[t minus dt, t)` aligned to `time_utc = t`.
+1. **NTP synced UTC clock**: Pin edge gateway and all cameras to a local GPS or LAN Stratum 1 NTP server. Record timestamps strictly in UTC (`YYYY-MM-DDTHH:MM:SSZ`) with monotonic `available_at_utc` captured on ingest. Keep drift under `1` second over 7 days.
+2. **Causal completed bins**: Compute every 5 minute feature, lag, and rolling statistic strictly over completed intervals `[t minus dt, t)` aligned to `time_utc = t`. Never interpolate or backfill missing oxygen readings; retain `NaN` with `oxygen_observed = False`.
+3. **Automated drift and shock QC**: Flag step jumps exceeding `2.0 mg/L` per 20 minutes or `3.0 mg/L` per hour, plus chronic probe drift (analogous to Preore exit `NO3` reaching `3,994.88 mg/L`). Record weekly probe cleaning and two point air saturation calibrations in structured JSON logs.
+4. **Probe noise verification**: Compute rolling 5 minute step difference robust MAD sigma weekly; require sigma `< 0.20 mg/L` (optical class) before enabling probabilistic forecast advisories.
 
-## Phase 2: Camera Setup and Spatial Calibration
+## Track 2: Calibrated Camera Intelligence Setup
 
-Install two pairs of IP68 waterproof global shutter cameras (25 to 30 fps capability, recorded at 1 to 2 fps for continuous behavioral feature extraction with 10 second high rate bursts during feeding or oxygen drops):
+Deploy IP68 global shutter cameras (25 to 30 fps capable; continuous logging at 2 to 5 fps for tracking and feeding, with 10 second high rate bursts during feeding or DO excursions):
 
-| Camera | Mounting Position | Field of View | Rationale |
+| Camera | Mounting Position | Field of View | Primary Track 2 Pillar |
 | --- | --- | --- | --- |
-| Cam A (Inlet overhead) | Rigid gantry 2.0 to 2.5 m above water surface | Inlet third plus mixing plume | Captures inlet crowding before outlet DO crashes |
-| Cam B (Outlet overhead) | Rigid gantry 2.0 to 2.5 m above water surface | Outlet third plus screen | Captures surface gasping and screen pinning |
-| Cam C (Angled side or submerged) | Raceway wall bracket, 30 to 45 deg pitch | Water column cross section | Disambiguates surface versus bottom occupancy |
+| Cam A (Overhead feeding zone) | Rigid gantry 2.0 to 2.5 m above water | Feeder splash area and upper third | Feeding appetite and cessation (Pillar A) |
+| Cam B (Overhead inlet or outlet) | Rigid gantry 2.0 to 2.5 m above water | Inlet mixing plume or outlet screen | Crowding index, spatial entropy, dispersion (Pillar B) |
+| Cam C (Angled raceway wall) | Wall bracket, 30 to 45 deg pitch | Water column cross section | Surface zone share and `YOLOv8n + ByteTrack` (Pillar B and C) |
 
-### Calibration and Illumination Plan
+### Spatial Calibration, Lighting, and Baseline Hygiene
 
-1. **Checkerboard homography calibration**: Prior to stocking or during low turbidity maintenance, capture a rigid waterproof checkerboard floating at water level across 9 grid positions per camera. Compute intrinsic distortion removal and pixel to metre planar homography matrices so every bounding box center maps directly to raceway coordinates `(x_m, y_m)` rather than uncalibrated pixels.
-2. **Active lighting and near IR plan**: Mount diffused 850 nm near IR illuminators angled at 45 degrees (minimizing specular glare and fish phototaxis) to maintain continuous 24 hour visibility. Track frame luminance and Laplacian blur variance continuously to quantify any residual day versus night missingness via Fisher exact test.
-3. **Glare and polarization**: Fit circular polarizing filters on overhead lenses and add matte sun hoods to eliminate midday surface sky reflections.
-4. **Site specific detector fine tuning**: Annotate 150 to 250 local raceway frames across day, night IR, feeding, clear water, and high turbidity conditions before freezing detector weights. Keep at least two distinct recording days strictly untouched for final held out vision testing.
+1. **Checkerboard homography calibration**: Before stocking or during clear water maintenance, capture a rigid floating waterproof checkerboard across 9 water level grid positions per camera. Derive intrinsic undistortion and pixel to metre planar homography matrices (target RMS error `< 0.03 m`) so centroids map to physical raceway coordinates `(x_m, y_m)` rather than uncalibrated pixels.
+2. **Active 850 nm near IR and polarization**: Install diffused 850 nm near IR illuminators angled at 45 degrees plus circular polarizing filters and matte sun hoods. Track luminance and Laplacian variance continuously to keep day versus night missingness gap under `10` percentage points (Fisher exact test), preventing the MNAR bias observed in GIFAS marine sonar.
+3. **Title card and non footage gating**: Enforce automated luma and Laplacian sharpness gates on every ingested camera window so blur fades, washdowns, or condensation outages are flagged `excluded_qc` rather than corrupting feature scalers.
+4. **Detector fine tuning and IDF1 ground truth**: Annotate 150 to 250 local raceway frames across day, night IR, feeding, and turbidity strata to fine tune `YOLOv8n` plus two stage `ByteTrack`. Reserve at least two distinct recording days with dense continuous 5 fps tracks to compute real `IDF1` (omitted as `null` on sparse BoostCompTrack snapshots). Never treat visible fish count as total stock biomass.
+5. **Multi day normal baseline for anomaly detection**: Replace the 20 second clip baseline that caused `55.0` percent raw MAD drift false alarms with a **rolling multi day baseline** (minimum 72 hours spanning day, night, and feeding cycles) stratified by light regime and feeder state.
+6. **Persistence filtering and one sided lethargy channel**: Pair `IsolationForest` with a minimum **3 second to 10 second consecutive persistence filter** (which cut raw 40 s clip false alarms from `55.0` to `10.0` percent) to suppress swimming turn jitter. Add a dedicated **one sided rolling mean drop detector** (30 to 60 second window) specifically to catch slow lethargy or freeze events that symmetric 1 second MAD rules missed (`peak z 2.71` on 65 percent flow drop).
+7. **Separate cross tank feeding evaluation**: Collect labeled `None`, `Weak`, `Medium`, and `Strong` feeding bouts across **both adjacent raceways and multiple weeks/lighting regimes**. Evaluate Track 2A feeding cessation strictly via **cross tank and cross day splits** (never same clip temporal splits), comparing multi feature CPU models (`RandomForest`, flow plus spatial entropy) against simple pixel differencing baselines that overfit fixed indoor lighting.
 
-## Phase 3: Extracted Behavioral Features
+## Pre Registered Causal Evaluation Design
 
-Run `YOLOv8n` fine tuned on local raceway frames paired with two stage `ByteTrack` association (configured for continuous video at 2 to 5 fps to obtain valid cross frame tracking metrics including IDF1, which could not be scored on BoostCompTrack sparse snapshots). Aggregate per frame detections into strictly causal 5 minute completed bins:
+Freeze all split boundaries, covariate sets, quantile policies, and statistical tests prior to inspecting test split data:
 
-| Feature Name | Definition (Calibrated Raceway Space) | Biological Hypothesis | Key Engineering Caveat |
+1. **Primary Track 1 evaluation**: Chronological `60 / 20 / 20` split on completed 5 minute bins with strict zero crossing target embargo. Evaluate horizons `15`, `30` (primary), `60`, and `180` minutes across `P`, `OLS`, `X_res`, `AquaPatch`, `Timestral 5M` (`T0`, `T1`), and `Timestral 28M` (`T0_28M`, `T1_28M`). Report both MAE and probabilistic calibration (80 and 90 percent coverage).
+2. **Primary Track 2 integration test (offline first)**: Test whether adding causal 5 minute Track 2 camera covariates (`inlet_crowding_index`, `spatial_entropy`, `surface_zone_share`, `school_dispersion_norm`, `feeding_cessation_score`, quality flags) improves `T2` over sensor only `T1` via moving block bootstrap (`2,000` resamples, seed `42`, autocorrelation block length, minimum `8` independent blocks). Declare **positive** only if the 95 percent CI sits strictly above zero.
+3. **Offline proactive aeration replay gate**: On held out test windows, replay candidate policies (`q10`, `q25`, median) **OR latched with reactive hardware probes**, measuring preemption rate, avoided exposure, duty overhead (`h/day`), and false alerts per day. Separate unlogged operational shocks (`< 7.0 mg/L`) from gradual drawdowns in every scorecard.
+4. **Minimum duration and excursion budget**: Operate passively for at least **90 continuous summer days**, targeting `>= 2,000` paired camera plus oxygen hours, `>= 30` independent temporal blocks, and `>= 15` natural low oxygen excursions below `7.5 mg/L` (never induce artificial hypoxia).
+
+## Offline to Live Safety Gates and Farm Isolation
+
+1. **Strict isolation from farm alarms and PLCs**: During the entire passive pilot, certified farm oxygen probes and hardware backup alarms remain solely authoritative. Zero pilot outputs may write to PLC registers, LOX valves, aerators, or feeders.
+2. **Separate engineering watchdog**: Route sensor dropout, camera blur, or NTP drift alerts solely to research engineers, never mixing them into farm operator alarm channels.
+3. **Shadow advisory progression**: Only after passing all readiness gates and accumulating 90 days of verified shadow performance may a separate phase review read only operator dashboards (still requiring human confirmation and a reactive hardware OR latch).
+4. **Full SHA256 reproducibility**: Log SHA256 manifests for raw sensor tables, video clips, checkerboard images, fine tuned weights, configs, and exported JSON metrics.
+
+## Go or No Go Readiness Checklist
+
+| Gate | Track | Requirement | Verification Artifact |
 | --- | --- | --- | --- |
-| `inlet_crowding_index` | `(n_inlet_third minus n_outlet_third) / max(n_inlet_third, n_outlet_third)` | Trout crowd oxygenated inflow before outlet DO drops | Requires verified flow direction sign per camera |
-| `spatial_entropy` | Normalized Shannon entropy over 3x3 raceway spatial grid (`0` to `1`) | Stress collapses normal uniform cruising into tight clusters | Sensitive to feeding pellet dispersion timing |
-| `surface_zone_share` | Fraction of tracked fish in upper water column third (angled camera) | Severe hypoxia triggers aquatic surface respiration | Needs angled camera; overhead view alone conflates depth |
-| `school_dispersion_norm` | Mean nearest neighbor distance divided by raceway width | Tightening indicates alarm or hypoxia crowding | Biased downward when distant small fish are occluded |
-| `optical_flow_burst_velocity` | 95th percentile Farneback flow inside fish boxes (`m/s` after homography) | Pre hypoxia agitation or burst swimming spikes | Flag high flow frames caused by aeration bubbles |
-| `feeding_cessation_score` | Ratio of post feed motion burst to trailing 14 day feeding baseline | Early anorexia precedes sublethal stress episodes | Must condition on logged feeder event timestamps |
-
-Note on tracking continuity: BoostCompTrack evaluation proved that `YOLOv8n` plus `ByteTrack` jumped from `0.0516` to `0.4405` recall on occluded fish (`8.5x`), yet small distant fish recall remained `0.1729` and turbidity still elevated count MAE (`39.75` vs `19.50` in higher contrast). Consequently, `visible_count` must **never** be treated as total stock biomass, and every camera frame must output a quality mask (`turbidity_std`, `occlusion_frac`, `glare_pct`).
-
-## Phase 4: Pre Registered Statistical Design
-
-Freeze all splits, covariates, thresholds, and decision rules **prior to inspecting any test split outcomes**:
-
-1. **Primary hypothesis**: Does adding causal vision behavioral features (`T2`) reduce dissolved oxygen forecast MAE compared to an identical model using only sensor, flow, feeding, and actuator logs (`T1`)?
-2. **Primary horizon and cadence**: Evaluate at `15 min`, `30 min`, `60 min`, and `180 min` ahead on completed 5 minute bins, with `30 min` as the primary operational decision horizon (and `60 min` reported for continuity with GIFAS and Preore).
-3. **Causal embargo splits**: Chronological `60 / 20 / 20` split (`dev`, `val`, `test`) over unique observed UTC bins with strict target embargo so zero `dev` targets cross into `val` and zero `val` targets cross into `test`. Reserve `test` strictly untouched until final reporting.
-4. **Model suite**: Include Persistence (`P`), Direct OLS (`OLS`), residual target XGBoost (`X_res`, `X+_res`), dual branch `AquaPatch`, and zero shot `Timestral-28M` (`T0_28M`, `T1_28M`, `T2_28M`) with identical pinned SHA revisions.
-5. **Statistical decision rule**: Compute paired `delta_MAE = MAE(T1_28M) minus MAE(T2_28M)` using moving block bootstrap (`2,000` resamples, seed `42`, lag autocorrelation selected block length). Declare **positive** only if the 95 percent CI lies strictly above zero across at least `8` independent temporal blocks; **negative** if strictly below zero; otherwise **inconclusive**.
-6. **Early warning evaluation**: Derive `p05` and `p10` thresholds strictly on `dev` plus `val`, alongside fixed welfare references (`7.0 mg/L` stress watch and `5.5 mg/L` critical threshold). Score event recall, pre onset recall, false alerts per day, mean warning lead time, and matched `<= 1.0` false alert per day budget recall.
-7. **Minimum sample and episode budget**: Based on Preore (25 episodes at `p10` over 27 days, only 2 episodes below `7.0 mg/L`) and GIFAS (`200` paired hours yielding inconclusive 1h CIs), collect at least **90 continuous days** across summer warm water months (targeting `>= 2,000` paired camera plus oxygen hours, `>= 30` independent temporal blocks, and `>= 15` distinct low oxygen excursions below `7.5 mg/L` or `>= 5` controlled natural dips below `7.0 mg/L`). Do **not** induce artificial hypoxia to generate events.
-
-## Phase 5: Safety Isolation and Governance
-
-1. **Passive read only deployment**: The pilot system operates strictly in shadow mode. Zero alerts drive automated LOX valves, aerators, feeders, or PLC interlocks during the pilot phase.
-2. **Existing farm alarms remain authoritative**: Farm staff continue responding solely to existing certified oxygen probes and hardware backup alarms. Pilot dashboards carry an explicit banner stating research shadow status.
-3. **Failure handling and uptime monitoring**: Dead sensor or camera watchdog notifications go exclusively to the research engineering team, never suppressing or crowding out operational farm alarm channels.
-4. **Data retention and auditability**: Maintain SHA256 manifests for raw video clips, sensor CSVs, calibration checkerboards, model checkpoints, and prediction parquet outputs so every decision statistic remains fully reproducible.
-
-## Phase 6: Go or No Go Readiness Checklist
-
-| Gate | Requirement | Verification Artifact |
-| --- | --- | --- |
-| G1 | Passive tap verified with zero PLC write path | Electrical schematic and farm manager sign off |
-| G2 | NTP UTC drift `< 1 s` across gateway and cameras | Edge clock audit log over 7 days |
-| G3 | Optical probes calibrated and inlet/outlet co aligned | Weekly calibration JSON plus probe QC report |
-| G4 | Checkerboard homography RMS error `< 0.03 m` | Per camera calibration report and overlay check |
-| G5 | Night IR missingness differential `< 10` percentage points | Day vs night Fisher exact diagnostic |
-| G6 | Local `YOLOv8n` plus `ByteTrack` held out F1 `>= 0.70` and IDF1 `>= 0.65` | Continuous 5 fps held out video eval report |
-| G7 | Pre registered split boundaries and bootstrap script frozen | Versioned config YAML plus SHA256 manifest |
-| G8 | Minimum `90` day summer collection completed with `>= 15` excursions | Audit summary and decision memo |
+| G1 | Governance | Passive read only tap verified, zero PLC write path | Electrical schematic and farm manager sign off |
+| G2 | Track 1 | NTP UTC drift `< 1 s` across gateway and all cameras for 7 days | Edge clock audit log |
+| G3 | Track 1 | Optical DO probe noise MAD sigma `< 0.20 mg/L` and inlet/outlet co aligned | Weekly calibration JSON and QC report |
+| G4 | Track 1 | Feeder, flow (`L/s`), and aerator/LOX state logging verified | Event correlation audit against DO drops |
+| G5 | Track 2 | Checkerboard homography RMS error `< 0.03 m` on all cameras | Per camera calibration report and overlay |
+| G6 | Track 2 | Night IR missingness gap `< 10` percentage points vs day | Day vs night Fisher exact diagnostic |
+| G7 | Track 2 | Local `YOLOv8n + ByteTrack` held out F1 `>= 0.70` and `IDF1 >= 0.65` | Continuous 5 fps held out video eval |
+| G8 | Track 2 | Multi day baseline plus 3 s+ persistence keeps normal FA `< 1 / hour` | 72 h untouched baseline report |
+| G9 | Track 2 | Cross tank feeding cessation AUROC `>= 0.85` across two raceways | Cross tank and cross day evaluation report |
+| G10 | Statistical | Split boundaries, `T1` vs `T2` test, and bootstrap frozen | Versioned YAML plus SHA256 manifest |
+| G11 | Duration | Minimum 90 summer days and `>= 15` natural excursions below `7.5 mg/L` | Final audit report and Dual Track memo |

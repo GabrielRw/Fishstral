@@ -1,6 +1,14 @@
-export type DatasetId = 'gifas' | 'preore' | 'royer';
+export type DatasetId = 'preore_20min' | 'iot_5min' | 'preore' | 'gifas' | 'royer';
 
 export type VerdictType = 'positive' | 'negative' | 'inconclusive' | 'pending';
+
+export type ManifestGroupKey =
+  | 'gifas'
+  | 'trout'
+  | 'vision'
+  | 'highfreq'
+  | 'feeding'
+  | 'continuous_video';
 
 export interface DatasetOverlapAudit {
   royer_is_strict_subset_of_preore_c1?: boolean;
@@ -17,13 +25,19 @@ export interface DatasetOverlapAudit {
 export interface DatasetEntry {
   id: DatasetId;
   label: string;
+  track?: string;
+  cadence_label?: string;
+  cadence_minutes?: number;
   water_type?: string;
   oxygen_unit?: string;
   source_doi?: string;
   primary_horizon_h?: number;
+  primary_horizon_min?: number;
   best_model_1h?: string;
+  best_model_primary?: string;
   n_models?: number;
   observed_oxygen_hours?: number;
+  observed_oxygen_rows?: number;
   has_sonar_behavior?: boolean;
   independent_site?: boolean;
   overlap_note?: string | null;
@@ -61,12 +75,14 @@ export interface PilotPhase {
 
 export interface PilotReadinessGate {
   id: string;
+  track?: string;
   requirement: string;
   artifact: string;
 }
 
 export interface PilotProtocolData {
   title?: string;
+  architecture?: string;
   exported_utc?: string;
   mode?: string;
   target_species?: string;
@@ -75,6 +91,10 @@ export interface PilotProtocolData {
   target_independent_blocks?: number;
   target_low_oxygen_excursions?: number;
   cadence?: PilotCadence;
+  tracks?: {
+    track_1?: string;
+    track_2?: string;
+  };
   phases?: PilotPhase[];
   readiness_gates?: PilotReadinessGate[];
 }
@@ -100,6 +120,7 @@ export interface SplitBoundaries {
 export interface PrimaryDecision {
   comparison?: string | null;
   horizon_h?: number | null;
+  horizon_min?: number | null;
   split?: string | null;
   subset_name?: string | null;
   oxygen_unit?: string | null;
@@ -137,20 +158,29 @@ export interface LowOxygenThreshold {
 export interface SummaryData {
   status?: string;
   dataset_id?: DatasetId;
+  track?: string;
+  cadence_minutes?: number | null;
+  cadence_label?: string | null;
   exported_utc?: string | null;
   oxygen_unit?: string;
   primary_horizon_h?: number | null;
+  primary_horizon_min?: number | null;
   horizons?: number[];
+  horizons_min?: number[];
+  horizon_labels?: Record<string, string>;
   models_evaluated?: string[];
   primary_decision?: PrimaryDecision;
   best_model_primary_horizon?: string | null;
+  best_model_1h?: string | null;
   split_boundaries?: SplitBoundaries;
   embargo_check?: Record<string, unknown>;
   low_oxygen_threshold?: LowOxygenThreshold | null;
+  p05_threshold?: LowOxygenThreshold | null;
   early_warning_episode_count?: number | null;
   early_warning_scarcity?: boolean | null;
   paired_oxygen_and_sonar_hours?: number | null;
   observed_oxygen_hours?: number | null;
+  observed_oxygen_rows?: number | null;
   total_hours?: number | null;
   independent_site?: boolean;
   overlap_note?: string | null;
@@ -172,6 +202,7 @@ export interface MetricRow {
   split?: string;
   subset_name: string;
   horizon_h: number;
+  horizon_min?: number | null;
   model_id: string;
   oxygen_unit?: string;
   n_origins: number;
@@ -222,6 +253,7 @@ export interface EarlyWarningBlock {
   threshold?: number | null;
   split?: string;
   horizon_h?: number | null;
+  horizon_min?: number | null;
   subset_name?: string;
   false_alert_budget_per_day?: number | null;
   episode_count?: number | null;
@@ -232,6 +264,8 @@ export interface EarlyWarningBlock {
 }
 
 export interface EarlyWarningThresholdGroup {
+  label?: string;
+  threshold?: number | null;
   threshold_info?: LowOxygenThreshold;
   horizons?: Record<string, EarlyWarningBlock>;
 }
@@ -239,7 +273,10 @@ export interface EarlyWarningThresholdGroup {
 export interface MetricsData {
   status?: string;
   oxygen_unit?: string;
+  cadence_minutes?: number | null;
   horizons?: number[];
+  horizons_min?: number[];
+  horizon_labels?: Record<string, string>;
   metrics: MetricRow[];
   weekly: WeeklyDeltaPoint[];
   comparisons: ComparisonRow[];
@@ -251,6 +288,7 @@ export interface MetricsData {
 export interface ForecastPoint {
   time_utc: string;
   horizon_h: number;
+  horizon_min?: number | null;
   observed_oxygen: number | null;
   oxygen_observed: boolean;
   school_depth_m: number | null;
@@ -291,7 +329,10 @@ export interface ForecastData {
   status?: string;
   oxygen_unit: string;
   primary_horizon_h: number | null;
+  primary_horizon_min?: number | null;
   horizons: number[];
+  horizons_min?: number[];
+  horizon_labels?: Record<string, string>;
   models?: string[];
   split_boundaries: SplitBoundaries;
   early_warning_threshold: number | null;
@@ -344,14 +385,18 @@ export interface AuditData {
   probes?: string[];
   probe_depths_m?: number[];
   oxygen_unit?: string;
+  cadence_minutes?: number | null;
   start_utc?: string | null;
   end_utc?: string | null;
   total_rows?: number | null;
   observed_oxygen_hours?: number | null;
+  observed_oxygen_rows?: number | null;
   sonar_present_hours?: number | null;
   paired_oxygen_and_sonar_hours?: number | null;
   median_step_hours?: number | null;
+  median_step_minutes?: number | null;
   longest_oxygen_gap_hours?: number | null;
+  step_diff_mad_sigma?: number | null;
   oxygen_min?: number | null;
   oxygen_max?: number | null;
   oxygen_mean?: number | null;
@@ -363,6 +408,244 @@ export interface AuditData {
   missing_sonar_diagnostic?: MissingSonarDiagnostic | null;
   quality_flags_counts?: Record<string, number>;
   audit_markdown?: string | null;
+}
+
+export interface AerationReplayPolicy {
+  episodes_total: number;
+  episodes_preempted: number;
+  preemption_rate: number;
+  mean_lead_min: number | null;
+  median_lead_min: number | null;
+  total_episode_exposure_min: number;
+  reactive_exposure_min: number;
+  policy_exposure_min: number;
+  avoided_exposure_min: number;
+  avoided_exposure_pct_of_reactive: number;
+  n_triggers: number;
+  n_false_alerts: number;
+  trigger_hours_per_day: number;
+  duty_overhead_hours_per_day: number;
+  false_alerts_per_day: number;
+  label: string;
+  kind: 'reactive' | 'proactive' | string;
+  eligible_origins?: number;
+}
+
+export interface AerationReplayThreshold {
+  label: string;
+  threshold_mg_l: number;
+  derivation?: string;
+  n_ticks_below: number;
+  episodes_total: number;
+  policies: Record<string, AerationReplayPolicy>;
+}
+
+export interface AerationReplayData {
+  status?: string;
+  is_offline_replay: boolean;
+  dataset_id?: string;
+  site_id?: string;
+  oxygen_unit?: string;
+  split?: string;
+  test_start_utc?: string;
+  test_end_utc?: string;
+  n_test_ticks?: number;
+  total_test_days?: number;
+  cadence_min?: number;
+  valve_ramp_min?: number;
+  lookahead_minutes?: number[];
+  preemption_window_min?: number;
+  disclaimer?: string;
+  welfare_reference_7_0?: {
+    threshold_mg_l?: number;
+    n_ticks_below?: number;
+    episodes_total?: number;
+    note?: string;
+  };
+  thresholds: Record<string, AerationReplayThreshold>;
+}
+
+export interface FeedingClassifierMetrics {
+  accuracy: number;
+  macro_f1: number;
+  confusion_matrix?: number[][];
+  labels?: string[];
+  per_class?: Record<
+    string,
+    { precision?: number; recall?: number; f1?: number; support?: number }
+  >;
+}
+
+export interface FeedingBinaryStats {
+  auroc?: number;
+  f1?: number;
+  precision?: number;
+  recall?: number;
+  support_positive?: number;
+  support_negative?: number;
+}
+
+export interface FeedingFeatureImportanceRow {
+  feature: string;
+  rf_gini_importance?: number;
+  rf_train_perm_importance_mean?: number;
+  rf_train_perm_importance_std?: number;
+  lr_mean_abs_std_coef?: number;
+  lr_train_perm_importance_mean?: number;
+  lr_train_perm_importance_std?: number;
+}
+
+export interface PillarAFeedingSummary {
+  generated_utc?: string;
+  source_repo?: string;
+  source_commit_sha?: string;
+  paper_citation?: string;
+  split_info?: {
+    raw_total_windows?: number;
+    excluded_intro_windows?: number;
+    total_windows?: number;
+    train_windows?: number;
+    embargo_windows?: number;
+    test_windows?: number;
+    embargo_seconds?: number;
+    min_gap_end_to_start_s?: number;
+    zero_overlap_verified?: boolean;
+  };
+  classifiers?: Record<string, FeedingClassifierMetrics>;
+  binary_tasks?: {
+    feeding_vs_cessation?: Record<
+      string,
+      {
+        feeding_positive?: FeedingBinaryStats;
+        cessation_positive?: FeedingBinaryStats;
+      }
+    >;
+    strong_vs_reduced?: Record<string, FeedingBinaryStats>;
+    notes?: string;
+  };
+  feature_importance?: {
+    source_split?: string;
+    ranked_by_rf_gini?: FeedingFeatureImportanceRow[];
+  };
+  latency?: {
+    device?: string;
+    working_resolution?: string;
+    sample_fps?: number;
+    total_windows?: number;
+    end_to_end_ms_per_window?: number;
+    end_to_end_ms_per_frame?: number;
+    realtime_factor_vs_1s_window?: number;
+    decode_resize_ms_per_window?: number;
+    feature_compute_ms_per_window?: number;
+  };
+  caveats?: string[];
+}
+
+export interface ContinuousFaultInjectionResult {
+  is_offline_fault_injection?: boolean;
+  description?: string;
+  injected_channels?: string[];
+  onset_second?: number;
+  detected?: boolean;
+  detection_delay_s?: number | null;
+  confounded_by_baseline_drift_at_onset?: boolean;
+  injected_channel_detected?: boolean;
+  injected_channel_delay_s?: number | null;
+  injected_channel_peak_z?: number | null;
+  onset_score_delta_vs_normal?: number | null;
+  mean_score_delta_vs_normal?: number | null;
+  max_score_delta_vs_normal?: number | null;
+  pre_injection_false_alarms?: number | null;
+  post_injection_recall?: number | null;
+  post_injection_alert_count?: number | null;
+  post_injection_seconds?: number | null;
+  peak_mad_z?: number | null;
+  peak_isoforest_score?: number | null;
+  peak_anomaly_score?: number | null;
+  first_trigger_dominant_feature?: string | null;
+}
+
+export interface PillarBContinuousSummary {
+  generated_utc?: string;
+  dataset?: {
+    name?: string;
+    doi?: string;
+    license?: string;
+    clip_file?: string;
+  };
+  video?: {
+    file_name?: string;
+    resolution_width?: number;
+    resolution_height?: number;
+    native_fps?: number;
+    reported_duration_s?: number;
+    effective_duration_s?: number;
+    sample_fps?: number;
+    total_frames_processed?: number;
+  };
+  tracking_metrics?: {
+    visible_count_mean?: number;
+    visible_count_max?: number;
+    active_tracks_mean?: number;
+    active_tracks_max?: number;
+    total_tracks_created?: number;
+    unique_confirmed_tracks?: number;
+    mean_track_len_frames?: number;
+    max_track_len_frames?: number;
+    mean_track_duration_s?: number;
+    max_track_duration_s?: number;
+    stage1_matches?: number;
+    stage2_recoveries?: number;
+    stage2_recovery_share?: number;
+  };
+  latency_ms_per_frame?: {
+    detect_ms?: { mean?: number; median?: number; p95?: number };
+    track_ms?: { mean?: number; median?: number; p95?: number };
+    features_ms?: { mean?: number; median?: number; p95?: number };
+    total_ms?: { mean?: number; median?: number; p95?: number };
+    effective_fps?: number;
+  };
+  baseline_normal_evaluation?: {
+    evaluation_seconds?: number[];
+    n_evaluation_seconds?: number;
+    in_sample_baseline_alerts?: number;
+    false_alarm_count?: number;
+    false_alarm_rate?: number;
+    false_alerts_per_minute?: number;
+    mad_only_false_alarms?: number;
+    isoforest_only_false_alarms?: number;
+    false_alarms_by_dominant_feature?: Record<string, number>;
+    persistence_ablation_post_hoc?: {
+      note?: string;
+      consecutive_2s_alerts?: number;
+      consecutive_2s_rate?: number;
+      consecutive_3s_alerts?: number;
+      consecutive_3s_rate?: number;
+    };
+  };
+  is_offline_fault_injection?: boolean;
+  offline_fault_injection_note?: string;
+  offline_fault_injection_results?: Record<string, ContinuousFaultInjectionResult>;
+}
+
+export interface Track2CameraData {
+  status?: string;
+  exported_utc?: string;
+  pairing_status?: string;
+  headline?: string;
+  pillar_a_feeding?: {
+    summary?: PillarAFeedingSummary;
+  };
+  pillar_b_continuous_anomaly?: {
+    is_offline_fault_injection?: boolean;
+    summary?: PillarBContinuousSummary;
+    timeline_rows?: number;
+    caveat?: string;
+  };
+  pillar_c_cross_camera_vision?: {
+    summary?: VisionData;
+    caveat?: string;
+  };
 }
 
 export interface VisionSessionMetrics {
@@ -514,17 +797,26 @@ export interface ManifestEntry {
   sha256?: string | null;
   kind?: string | null;
   notes?: string | null;
+  manifest_group?: ManifestGroupKey | string;
 }
 
 export interface ProvenanceData {
   status?: string;
   exported_utc?: string;
+  manifest_group_counts?: Record<string, number>;
   data_manifest_count?: number;
   data_manifest: ManifestEntry[];
   trout_manifest_count?: number;
   trout_manifest: ManifestEntry[];
   vision_manifest_count?: number;
   vision_manifest: ManifestEntry[];
+  highfreq_manifest_count?: number;
+  highfreq_manifest: ManifestEntry[];
+  feeding_manifest_count?: number;
+  feeding_manifest: ManifestEntry[];
+  continuous_video_manifest_count?: number;
+  continuous_video_manifest: ManifestEntry[];
+  all_manifest_entries?: ManifestEntry[];
   total_manifest_entries?: number;
   benchmark_config: {
     model_repo?: string | null;
@@ -553,6 +845,8 @@ export interface FishstralBundle {
   activeDatasetId: DatasetId;
   activeDatasetMeta: DatasetEntry | null;
   setActiveDatasetId: (id: DatasetId) => void;
+  aerationReplay: AerationReplayData | null;
+  track2Camera: Track2CameraData | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;

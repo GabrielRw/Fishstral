@@ -1,6 +1,7 @@
 {
-  "title": "French Rainbow Trout Raceway Passive Pilot Protocol",
-  "exported_utc": "2026-12-31T09:22:58Z",
+  "title": "Dual Track French Rainbow Trout Raceway Passive Pilot Protocol",
+  "architecture": "dual_track",
+  "exported_utc": "2026-12-31T09:58:44Z",
   "mode": "passive_shadow_only",
   "target_species": "Oncorhynchus mykiss (rainbow trout)",
   "minimum_duration_days": 90,
@@ -10,102 +11,132 @@
   "cadence": {
     "raw_sensor_minutes": 1,
     "aligned_model_bin_minutes": 5,
-    "video_continuous_fps": 2,
+    "video_continuous_fps": 5,
     "video_event_burst_fps": 25,
     "primary_horizon_minutes": 30,
     "continuity_horizon_minutes": 60
   },
+  "tracks": {
+    "track_1": "Sensor first short horizon oxygen control using industrial optical DO probes, inlet hydraulics, flow, feeding timestamps, and actuator logs at 1 to 5 minute NTP synced UTC cadence.",
+    "track_2": "School level camera intelligence using calibrated overhead feeding and angled raceway cameras, multi day baseline anomaly models, persistence filtering, and cross tank feeding evaluation."
+  },
   "phases": [
     {
       "id": "phase_1",
-      "name": "Site layout and sensor instrumentation",
+      "name": "Track 1 sensor instrumentation and clock sync",
       "items": [
-        "Select two adjacent hydraulically comparable concrete raceways (monitored plus shadow control).",
-        "Install optical dissolved oxygen probes at both outlet weir and inlet mixing zone (mg/L and pct_sat, 1 min raw).",
-        "Co locate temperature probes, intake flow meter (L/s), feeder dry contact logs, and aerator or LOX valve status clamps.",
-        "Sync edge gateway and cameras via NTP UTC with zero write access to existing farm control PLCs."
+        "Select two adjacent hydraulically comparable concrete raceways (monitored unit plus shadow control).",
+        "Install industrial optical dissolved oxygen probes at outlet weir and inlet mixing zone (mg/L and pct_sat, 1 min raw, 5 min aligned, MAD sigma under 0.20 mg/L).",
+        "Co locate temperature probes, intake flow meter (L/s), feeder dry contact timestamps, and aerator or LOX valve relay taps.",
+        "Pin edge gateway and all cameras to NTP UTC with drift under 1 second over 7 days and zero write access to existing farm PLCs."
       ]
     },
     {
       "id": "phase_2",
-      "name": "Camera setup and spatial calibration",
+      "name": "Track 2 camera setup, calibration, and lighting",
       "items": [
-        "Mount overhead IP68 global shutter cameras over inlet third and outlet third plus one angled wall camera.",
-        "Capture rigid floating checkerboard at 9 grid positions to derive intrinsic undistortion and pixel to metre homography.",
-        "Deploy diffused 850 nm near IR illuminators and circular polarizing filters to avoid day versus night missingness.",
-        "Annotate 150 to 250 local raceway frames across day, night IR, feeding, and turbidity regimes before freezing weights."
+        "Mount overhead feeding camera (Pillar A), overhead inlet or outlet camera (Pillar B), and angled raceway wall camera (Pillar B and C).",
+        "Capture rigid floating checkerboard at 9 water level positions per camera to derive planar homography (RMS error under 0.03 m).",
+        "Deploy diffused 850 nm near IR illuminators and circular polarizing filters to keep day versus night missingness gap under 10 percentage points.",
+        "Annotate 150 to 250 local raceway frames across lighting and turbidity regimes and apply automated luma and Laplacian sharpness QC gates."
       ]
     },
     {
       "id": "phase_3",
-      "name": "Behavioral feature extraction",
+      "name": "Track 2 continuous anomaly and cross tank feeding pipeline",
       "items": [
-        "Run fine tuned YOLOv8n plus two stage ByteTrack (3.83x F1 jump over classical OpenCV on BoostCompTrack).",
-        "Extract inlet crowding index, 3x3 spatial entropy, surface zone share, dispersion, optical flow burst velocity, and feeding cessation score.",
-        "Treat visible count strictly as a relative activity index, never total stock biomass.",
-        "Emit per frame turbidity, occlusion, and glare quality flags into causal 5 minute completed bins."
+        "Run fine tuned YOLOv8n plus two stage ByteTrack continuously at 5 fps with dense held out days to compute real IDF1.",
+        "Replace short 20 second baselines with rolling multi day baselines (minimum 72 hours) stratified by light regime and feeder state.",
+        "Pair IsolationForest with a 3 to 10 second consecutive persistence filter and add a dedicated one sided 30 to 60 second rolling mean lethargy detector.",
+        "Evaluate feeding appetite and cessation strictly across separate raceways and lighting days rather than same clip temporal splits."
       ]
     },
     {
       "id": "phase_4",
-      "name": "Pre registered statistical design",
+      "name": "Pre registered causal evaluations and replay gates",
       "items": [
-        "Freeze chronological 60 / 20 / 20 split boundaries with strict target embargo prior to test evaluation.",
-        "Compare T1 (sensor, flow, feeding, valve state) against T2 (adding vision behavioral features) on Timestral 28M.",
-        "Apply moving block bootstrap (2,000 resamples, seed 42, autocorrelation block length) with minimum 8 independent blocks.",
-        "Score early warning recall, pre onset recall, false alerts per day, and lead time on dev and val percentile thresholds plus 7.0 mg/L."
+        "Freeze chronological 60 / 20 / 20 split boundaries with strict zero crossing target embargo prior to test evaluation.",
+        "Evaluate Track 1 horizons (15, 30, 60, 180 min) and test Track 2 covariate value (T1 versus T2) via moving block bootstrap (2,000 resamples, seed 42, minimum 8 independent blocks).",
+        "Score offline proactive aeration replay policies (q10, q25, median) OR latched with reactive hardware probes, separating abrupt operational shocks below 7.0 mg/L.",
+        "Collect at least 90 continuous summer days targeting 2,000 paired hours and 15 natural excursions below 7.5 mg/L with zero induced hypoxia."
       ]
     },
     {
       "id": "phase_5",
       "name": "Safety isolation and governance",
       "items": [
-        "Keep certified farm oxygen probes and hardware backup alarms fully authoritative.",
-        "Allow zero automated valve, aerator, or feeder actuation from pilot forecasts.",
-        "Route research uptime alerts solely to engineering staff with SHA256 manifests for full auditability."
+        "Keep certified farm oxygen probes and hardware backup alarms solely authoritative throughout the passive pilot.",
+        "Allow zero automated PLC, LOX valve, aerator, or feeder actuation from pilot forecasts.",
+        "Route engineering watchdog alerts separately from operator alarm channels and retain full SHA256 manifests."
       ]
     }
   ],
   "readiness_gates": [
     {
       "id": "G1",
-      "requirement": "Passive tap verified with zero PLC write path",
+      "track": "governance",
+      "requirement": "Passive read only tap verified with zero PLC write path",
       "artifact": "Electrical schematic and farm sign off"
     },
     {
       "id": "G2",
-      "requirement": "NTP UTC drift under 1 second over 7 days",
-      "artifact": "Edge clock audit log"
+      "track": "track_1",
+      "requirement": "NTP UTC drift under 1 second across gateway and cameras",
+      "artifact": "7 day edge clock audit log"
     },
     {
       "id": "G3",
-      "requirement": "Optical probes calibrated and co aligned",
-      "artifact": "Weekly calibration JSON log"
+      "track": "track_1",
+      "requirement": "Optical DO probe MAD sigma under 0.20 mg/L and inlet/outlet co aligned",
+      "artifact": "Weekly calibration JSON and QC report"
     },
     {
       "id": "G4",
-      "requirement": "Homography RMS error under 0.03 m",
-      "artifact": "Checkerboard calibration report"
+      "track": "track_1",
+      "requirement": "Feeder, flow (L/s), and aerator or LOX state logs verified",
+      "artifact": "Event correlation audit against DO drops"
     },
     {
       "id": "G5",
-      "requirement": "Night IR missingness gap under 10 percentage points",
-      "artifact": "Day versus night Fisher exact test"
+      "track": "track_2",
+      "requirement": "Checkerboard homography RMS error under 0.03 m on all cameras",
+      "artifact": "Per camera calibration report"
     },
     {
       "id": "G6",
-      "requirement": "Local YOLOv8n plus ByteTrack F1 at least 0.70 and IDF1 at least 0.65",
-      "artifact": "Held out 5 fps video report"
+      "track": "track_2",
+      "requirement": "Night IR missingness gap under 10 percentage points versus day",
+      "artifact": "Day versus night Fisher exact test"
     },
     {
       "id": "G7",
-      "requirement": "Split boundaries and bootstrap script frozen",
-      "artifact": "Versioned YAML plus SHA256 manifest"
+      "track": "track_2",
+      "requirement": "Local YOLOv8n plus ByteTrack F1 at least 0.70 and IDF1 at least 0.65",
+      "artifact": "Continuous 5 fps held out video report"
     },
     {
       "id": "G8",
-      "requirement": "Minimum 90 days and 15 natural excursions under 7.5 mg/L",
-      "artifact": "Pilot audit and decision memo"
+      "track": "track_2",
+      "requirement": "Multi day baseline plus 3 s persistence keeps normal FA under 1 per hour",
+      "artifact": "72 h untouched baseline report"
+    },
+    {
+      "id": "G9",
+      "track": "track_2",
+      "requirement": "Cross tank feeding cessation AUROC at least 0.85 across two raceways",
+      "artifact": "Cross tank evaluation report"
+    },
+    {
+      "id": "G10",
+      "track": "statistical",
+      "requirement": "Split boundaries, T1 versus T2 test, and bootstrap frozen",
+      "artifact": "Versioned YAML plus SHA256 manifest"
+    },
+    {
+      "id": "G11",
+      "track": "duration",
+      "requirement": "Minimum 90 summer days and 15 natural excursions below 7.5 mg/L",
+      "artifact": "Final audit report and Dual Track memo"
     }
   ]
 }

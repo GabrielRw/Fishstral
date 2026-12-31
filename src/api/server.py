@@ -25,7 +25,7 @@ DATA_DIR = REPO_ROOT / "data"
 CONFIG_PATH = REPO_ROOT / "configs" / "benchmark.yaml"
 
 SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+\.png$")
-ALLOWED_DATASETS = {"gifas", "preore", "royer"}
+ALLOWED_DATASETS = {"gifas", "preore", "royer", "preore_20min", "iot_5min"}
 DATASET_RESOURCE_FILES = {
     "summary": "summary.json",
     "metrics": "metrics.json",
@@ -285,6 +285,9 @@ def get_health() -> dict[str, Any]:
         or (DATA_DIR / "manifest.csv").is_file(),
         "datasets": (WEB_DATA_DIR / "datasets.json").is_file(),
         "pilot_protocol": (WEB_DATA_DIR / "pilot_protocol.json").is_file(),
+        "aeration_replay": (WEB_DATA_DIR / "aeration_replay.json").is_file()
+        or (RESULTS_DIR / "aeration_replay.json").is_file(),
+        "track2_camera": (WEB_DATA_DIR / "track2_camera.json").is_file(),
     }
     return {
         "status": "ok",
@@ -309,7 +312,7 @@ def get_datasets() -> dict[str, Any]:
 
 @app.get("/api/datasets/{dataset_id}/{resource}")
 def get_dataset_resource(dataset_id: str, resource: str) -> dict[str, Any]:
-    """Safely serve exported JSON bundles for GIFAS, Preore, or Royer."""
+    """Safely serve exported JSON bundles for all five benchmark datasets."""
     if dataset_id not in ALLOWED_DATASETS:
         raise HTTPException(status_code=404, detail="Dataset not found.")
     filename = DATASET_RESOURCE_FILES.get(resource)
@@ -325,7 +328,7 @@ def get_dataset_resource(dataset_id: str, resource: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise HTTPException(status_code=404, detail="Exported dataset bundle not found.")
 
-    if dataset_id == "gifas" and resource == "summary":
+    if resource == "summary":
         memo_text = _read_text_if_exists(REPORTS_DIR / "decision_memo.md")
         if memo_text and "decision_memo_markdown" not in data:
             data["decision_memo_markdown"] = memo_text
@@ -338,13 +341,40 @@ def get_dataset_resource(dataset_id: str, resource: str) -> dict[str, Any]:
 
 @app.get("/api/pilot-protocol")
 def get_pilot_protocol() -> dict[str, Any]:
-    """Return French rainbow trout raceway passive pilot protocol."""
+    """Return Dual Track French rainbow trout raceway passive pilot protocol."""
     data = _read_json(WEB_DATA_DIR / "pilot_protocol.json")
     if isinstance(data, dict):
         return data
     return _pending_payload(
         "pilot_protocol",
         "Pilot protocol bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/aeration-replay")
+def get_aeration_replay() -> dict[str, Any]:
+    """Return offline proactive aeration trigger replay bundle."""
+    data = _read_json(WEB_DATA_DIR / "aeration_replay.json")
+    if isinstance(data, dict):
+        return data
+    live = _read_json(RESULTS_DIR / "aeration_replay.json")
+    if isinstance(live, dict):
+        return live
+    return _pending_payload(
+        "aeration_replay",
+        "Offline aeration replay bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/track2-camera")
+def get_track2_camera() -> dict[str, Any]:
+    """Return Track 2 camera intelligence bundle covering feeding, continuous tracking, and detector benchmarks."""
+    data = _read_json(WEB_DATA_DIR / "track2_camera.json")
+    if isinstance(data, dict):
+        return data
+    return _pending_payload(
+        "track2_camera",
+        "Track 2 camera intelligence bundle has not been exported yet.",
     )
 
 

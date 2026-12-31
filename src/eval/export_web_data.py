@@ -1,4 +1,4 @@
-"""Export multi dataset Fishstral evaluation outputs and figures for the web app."""
+"""Export Dual Track Fishstral evaluation outputs and figures for the web app."""
 
 from __future__ import annotations
 
@@ -17,8 +17,12 @@ import pandas as pd
 import yaml
 
 from src.eval.metrics import (
+    SUBSET_SENSOR_ALL,
     compute_missing_sonar_diagnostic,
+    compute_paired_delta_mae,
+    derive_low_oxygen_threshold,
     detect_low_oxygen_episodes,
+    evaluate_early_warning,
     filter_valid_observations,
 )
 from src.eval.multi_dataset import build_boundaries_from_trout_config
@@ -54,6 +58,17 @@ TROUT_MODELS_EXPORT: tuple[str, ...] = (
     "T1",
     "T0_28M",
     "T1_28M",
+)
+
+HIGHFREQ_COMPARISON_PAIRS: tuple[tuple[str, str, str], ...] = (
+    ("P", "T1_28M", "P_minus_T1_28M"),
+    ("OLS", "T1_28M", "OLS_minus_T1_28M"),
+    ("X_res", "T1_28M", "X_res_minus_T1_28M"),
+    ("AquaPatch", "T1_28M", "AquaPatch_minus_T1_28M"),
+    ("T0", "T1", "T0_minus_T1"),
+    ("T0_28M", "T1_28M", "T0_28M_minus_T1_28M"),
+    ("X", "X_res", "X_minus_X_res"),
+    ("T1", "T1_28M", "T1_minus_T1_28M"),
 )
 
 
@@ -106,6 +121,25 @@ def _load_json(path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _norm_horizon_h(value: Any) -> int | float:
+    fval = float(value)
+    rval = round(fval, 6)
+    if abs(rval - round(rval)) < 1e-6:
+        return int(round(rval))
+    return rval
+
+
+def _horizon_to_min(horizon_h: float | int) -> int:
+    return int(round(float(horizon_h) * 60.0))
+
+
+def _horizon_label(horizon_h: float | int, prefer_minutes: bool = False) -> str:
+    mins = _horizon_to_min(horizon_h)
+    if prefer_minutes or mins < 60 or mins % 60 != 0:
+        return f"{mins} min"
+    return f"{mins // 60} h"
+
+
 def _collect_package_versions() -> dict[str, str]:
     pkgs = [
         "torch",
@@ -139,26 +173,26 @@ def _model_json_key(model_id: str) -> str:
 def _build_forecast_series_payload(
     data_df: pd.DataFrame,
     preds_df: pd.DataFrame,
-    primary_horizon_h: int | None,
+    primary_horizon_h: int | float | None,
     split_boundaries: dict[str, Any],
     early_warning_threshold: float | None,
     model_list: Sequence[str],
     quantile_models: Sequence[str] = ("T1", "T2", "T1_28M", "T2_28M"),
+    prefer_minutes: bool = False,
 ) -> dict[str, Any]:
-    """Build hourly test split forecast series with predictions and quantile bands."""
+    """Build test split forecast series supporting both hourly and minute horizons."""
     p_df = data_df.copy()
     p_df["time_utc"] = pd.to_datetime(p_df["time_utc"], utc=True)
 
     pred = preds_df.copy()
     pred["origin_utc"] = pd.to_datetime(pred["origin_utc"], utc=True)
     pred["target_utc"] = pd.to_datetime(pred["target_utc"], utc=True)
-    pred["horizon_h"] = pd.to_numeric(pred["horizon_h"], errors="raise").astype(int)
+    pred["horizon_h"] = pd.to_numeric(pred["horizon_h"], errors="raise").map(_norm_horizon_h)
 
     test_pred = pred.loc[pred["split"].astype(str) == "test"].copy()
     horizons = sorted(test_pred["horizon_h"].unique().tolist())
-    primary_h = primary_horizon_h
-    if primary_h not in horizons and horizons:
-        primary_h = horizons[0]
+    norm_primary = _norm_horizon_h(primary_horizon_h) if primary_horizon_h is not None else None
+    primary_h = norm_primary if norm_primary in horizons else (horizons[0] if horizons else None)
 
     unit_vals = p_df["oxygen_unit"].dropna().astype(str).unique().tolist()
     oxygen_unit = unit_vals[0] if unit_vals else ""
@@ -168,8 +202,15 @@ def _build_forecast_series_payload(
     active_q_models = [m for m in quantile_models if m in present_models]
 
     series_by_horizon: dict[str, list[dict[str, Any]]] = {}
+    horizon_labels: dict[str, str] = {}
+    horizons_min: list[int] = []
     for h in horizons:
-        h_df = test_pred.loc[test_pred["horizon_h"] == int(h)].copy()
+        h_min = _horizon_to_min(h)
+        horizons_min.append(h_min)
+        h_key = str(h)
+        horizon_labels[h_key] = _horizon_label(h, prefer_minutes=prefer_minutes)
+
+        h_df = test_pred.loc[test_pred["horizon_h"] == h].copy()
         target_times = sorted(h_df["target_utc"].unique().tolist())
         by_model: dict[str, pd.DataFrame] = {}
         for m in present_models:
@@ -195,7 +236,8 @@ def _build_forecast_series_payload(
         for ts in target_times:
             row: dict[str, Any] = {
                 "time_utc": pd.Timestamp(ts).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "horizon_h": int(h),
+                "horizon_h": h,
+                "horizon_min": h_min,
                 "actual_oxygen": truth_map.get(ts, None),
                 "oxygen_observed": None,
                 "school_depth_m": None,
@@ -226,7 +268,11 @@ def _build_forecast_series_payload(
 
             for m in present_models:
                 key = _model_json_key(m)
-                row[key] = by_model[m].loc[ts, "point_estimate"] if (m in by_model and ts in by_model[m].index) else None
+                row[key] = (
+                    by_model[m].loc[ts, "point_estimate"]
+                    if (m in by_model and ts in by_model[m].index)
+                    else None
+                )
 
             for q_model in active_q_models:
                 q_key = _model_json_key(q_model)
@@ -239,13 +285,16 @@ def _build_forecast_series_payload(
                         row[f"{q_key}_{q_col}"] = None
 
             rows.append(row)
-        series_by_horizon[str(h)] = rows
+        series_by_horizon[h_key] = rows
 
     primary_series = series_by_horizon.get(str(primary_h), []) if primary_h is not None else []
     return {
         "oxygen_unit": oxygen_unit,
         "primary_horizon_h": primary_h,
+        "primary_horizon_min": _horizon_to_min(primary_h) if primary_h is not None else None,
         "horizons": horizons,
+        "horizons_min": horizons_min,
+        "horizon_labels": horizon_labels,
         "models": present_models,
         "split_boundaries": split_boundaries,
         "early_warning_threshold": early_warning_threshold,
@@ -259,6 +308,7 @@ def _build_audit_payload(
     boundaries: Any,
     low_o2_threshold_info: dict[str, Any] | None,
     missing_diag: dict[str, Any] | None = None,
+    cadence_minutes: int = 60,
 ) -> dict[str, Any]:
     work = data_df.copy()
     work["time_utc"] = pd.to_datetime(work["time_utc"], utc=True)
@@ -277,9 +327,15 @@ def _build_audit_payload(
     diffs_h = obs_df["time_utc"].sort_values().diff().dt.total_seconds().dropna() / 3600.0
     longest_gap_h = float(diffs_h.max()) if not diffs_h.empty else None
     median_step_h = float(diffs_h.median()) if not diffs_h.empty else None
+    median_step_min = float(median_step_h * 60.0) if median_step_h is not None else None
 
     threshold = (low_o2_threshold_info or {}).get("threshold")
-    episodes = detect_low_oxygen_episodes(obs_df, threshold=float(threshold)) if threshold is not None else []
+    max_gap_h = max(2.0 * (cadence_minutes / 60.0), 0.25) if cadence_minutes < 60 else 2.0
+    episodes = (
+        detect_low_oxygen_episodes(obs_df, threshold=float(threshold), max_gap_hours=max_gap_h)
+        if threshold is not None
+        else []
+    )
 
     if missing_diag is None:
         missing_diag = compute_missing_sonar_diagnostic(work, low_oxygen_threshold=threshold)
@@ -299,20 +355,27 @@ def _build_audit_payload(
         for val in work["quality_flags"].fillna("none").astype(str):
             flag_counts[val] = flag_counts.get(val, 0) + 1
 
+    step_diffs = o2.diff().dropna()
+    mad_sigma = float(np.median(np.abs(step_diffs - np.median(step_diffs))) * 1.4826) if not step_diffs.empty else None
+
     return {
         "sites": sites,
         "cages": cages,
         "probes": probes,
         "probe_depths_m": depths,
         "oxygen_unit": unit_vals[0] if unit_vals else "",
+        "cadence_minutes": int(cadence_minutes),
         "start_utc": work["time_utc"].min(),
         "end_utc": work["time_utc"].max(),
         "total_rows": int(len(work)),
         "observed_oxygen_hours": int(len(obs_df)),
+        "observed_oxygen_rows": int(len(obs_df)),
         "sonar_present_hours": int(sonar_present.sum()),
         "paired_oxygen_and_sonar_hours": int(both_present.sum()),
         "median_step_hours": median_step_h,
+        "median_step_minutes": median_step_min,
         "longest_oxygen_gap_hours": longest_gap_h,
+        "step_diff_mad_sigma": mad_sigma,
         "oxygen_min": float(o2.min()) if not o2.empty else None,
         "oxygen_max": float(o2.max()) if not o2.empty else None,
         "oxygen_mean": float(o2.mean()) if not o2.empty else None,
@@ -330,6 +393,244 @@ def _build_audit_payload(
     }
 
 
+def _check_embargo(preds_df: pd.DataFrame, boundaries: Any) -> dict[str, Any]:
+    pred = preds_df.copy()
+    pred["origin_utc"] = pd.to_datetime(pred["origin_utc"], utc=True)
+    pred["target_utc"] = pd.to_datetime(pred["target_utc"], utc=True)
+    val_start = pd.Timestamp(boundaries.val_start_utc)
+    test_start = pd.Timestamp(boundaries.test_start_utc)
+    dev_cross = int(((pred["split"] == "dev") & (pred["target_utc"] >= val_start)).sum())
+    val_cross = int(((pred["split"] == "val") & (pred["target_utc"] >= test_start)).sum())
+    test_before = int(((pred["split"] == "test") & (pred["origin_utc"] < test_start)).sum())
+    return {
+        "dev_into_val": dev_cross,
+        "val_into_test": val_cross,
+        "test_origin_before_start": test_before,
+        "passed": (dev_cross == 0 and val_cross == 0 and test_before == 0),
+    }
+
+
+def _build_highfreq_bundle(
+    ds_id: str,
+    data_path: Path,
+    preds_path: Path,
+    metrics_csv_path: Path,
+    config_path: Path,
+    exported_utc: str,
+    headline: str,
+    caveats: list[str],
+    cadence_min: int,
+    primary_horizon_min: int,
+    overlap_note: str | None,
+    independent_site: bool,
+    copied_figures: list[str],
+    allow_synthetic: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Build summary, metrics, forecast_series, audit, and dataset index entry for high frequency datasets."""
+    df = pd.read_parquet(data_path)
+    _reject_synthetic(df, allow_synthetic=allow_synthetic)
+    preds = pd.read_parquet(preds_path)
+    cfg = _load_yaml(config_path)
+    bounds = build_boundaries_from_trout_config(df, cfg)
+    split_dict = split_boundaries_to_dict(bounds)
+
+    metrics_df = pd.read_csv(metrics_csv_path) if metrics_csv_path.exists() else pd.DataFrame()
+    if not metrics_df.empty:
+        metrics_df["horizon_h"] = pd.to_numeric(metrics_df["horizon_h"], errors="coerce").map(_norm_horizon_h)
+        if "horizon_min" not in metrics_df.columns:
+            metrics_df["horizon_min"] = metrics_df["horizon_h"].map(_horizon_to_min)
+        metrics_records = metrics_df.to_dict(orient="records")
+    else:
+        metrics_records = []
+
+    preds_norm = preds.copy()
+    preds_norm["horizon_h"] = pd.to_numeric(preds_norm["horizon_h"], errors="raise").map(_norm_horizon_h)
+    horizons = sorted(preds_norm["horizon_h"].unique().tolist())
+    horizons_min = [_horizon_to_min(h) for h in horizons]
+    primary_h = _norm_horizon_h(primary_horizon_min / 60.0)
+    if primary_h not in horizons and horizons:
+        primary_h = horizons[0]
+
+    split_series = assign_split(df, bounds, time_col="time_utc")
+    p10_info = derive_low_oxygen_threshold(df, split_series=split_series, quantile=0.10, source_splits=("dev", "val"))
+    p05_info = derive_low_oxygen_threshold(df, split_series=split_series, quantile=0.05, source_splits=("dev", "val"))
+    cadence_h = cadence_min / 60.0
+    max_gap_h = max(2.0 * cadence_h, 0.25)
+
+    ew_all: dict[str, Any] = {}
+    thr_specs: list[tuple[str, float, str]] = []
+    if p10_info.get("threshold") is not None:
+        thr_specs.append(("dev_val_p10", float(p10_info["threshold"]), "dev plus val 10th percentile"))
+    if ds_id == "preore_20min":
+        thr_specs.append(("operational_8_5", 8.5, "Fixed operational watch level"))
+    thr_specs.append(("welfare_7_0", 7.0, "Fixed trout welfare reference"))
+
+    for key, thr_val, thr_label in thr_specs:
+        by_h: dict[str, Any] = {}
+        for h in horizons:
+            h_min = _horizon_to_min(h)
+            by_h[f"m{h_min}"] = evaluate_early_warning(
+                preds_df=preds_norm,
+                threshold=thr_val,
+                split="test",
+                horizon_h=h,
+                subset_name=SUBSET_SENSOR_ALL,
+                max_gap_hours=max_gap_h,
+                cadence_hours=cadence_h,
+            )
+        ew_all[key] = {
+            "label": thr_label,
+            "threshold": thr_val,
+            "horizons": by_h,
+        }
+
+    primary_ew_key = "dev_val_p10" if "dev_val_p10" in ew_all else "welfare_7_0"
+    primary_ew_h = ((ew_all.get(primary_ew_key) or {}).get("horizons") or {}).get(f"m{primary_horizon_min}", {})
+
+    comparisons: list[dict[str, Any]] = []
+    present_models = set(preds_norm["model_id"].astype(str).unique())
+    eval_horizons: list[int | float | None] = list(horizons) + [None]
+    for h in eval_horizons:
+        for model_a, model_b, label in HIGHFREQ_COMPARISON_PAIRS:
+            if {model_a, model_b}.issubset(present_models):
+                comp = compute_paired_delta_mae(
+                    preds_df=preds_norm,
+                    model_a=model_a,
+                    model_b=model_b,
+                    split="test",
+                    subset_name=SUBSET_SENSOR_ALL,
+                    horizon_h=h,
+                    n_resamples=2000,
+                    seed=42,
+                    min_independent_blocks=8,
+                    label=label,
+                )
+                comp["horizon_min"] = _horizon_to_min(h) if h is not None else None
+                comparisons.append(comp)
+
+    best_by_h: dict[str, dict[str, Any]] = {}
+    if not metrics_df.empty:
+        for h in horizons:
+            sub = metrics_df.loc[metrics_df["horizon_h"] == h].dropna(subset=["mae"]).sort_values("mae")
+            if not sub.empty:
+                top = sub.iloc[0]
+                best_by_h[str(_horizon_to_min(h))] = {
+                    "model_id": str(top["model_id"]),
+                    "mae": float(top["mae"]),
+                }
+
+    best_primary = (best_by_h.get(str(primary_horizon_min)) or {}).get("model_id")
+    best_1h = (best_by_h.get("60") or {}).get("model_id") or best_primary
+    primary_decision = next(
+        (c for c in comparisons if c.get("comparison") == "P_minus_T1_28M" and c.get("horizon_min") == primary_horizon_min),
+        {},
+    )
+
+    embargo_check = _check_embargo(preds_norm, bounds)
+    models_eval = [m for m in TROUT_MODELS_EXPORT if m in present_models]
+    source_doi = (cfg.get("dataset") or {}).get("source_doi")
+    obs_rows = int(filter_valid_observations(df).shape[0])
+
+    summary = {
+        "dataset_id": ds_id,
+        "track": "track_1",
+        "cadence_minutes": int(cadence_min),
+        "cadence_label": f"{cadence_min} min",
+        "exported_utc": exported_utc,
+        "oxygen_unit": "mg/L",
+        "primary_horizon_h": primary_h,
+        "primary_horizon_min": int(primary_horizon_min),
+        "horizons": horizons,
+        "horizons_min": horizons_min,
+        "horizon_labels": {str(h): _horizon_label(h, prefer_minutes=True) for h in horizons},
+        "models_evaluated": models_eval,
+        "primary_decision": primary_decision,
+        "best_model_primary_horizon": best_primary,
+        "best_model_1h": best_1h,
+        "best_model_by_horizon_min": best_by_h,
+        "split_boundaries": split_dict,
+        "embargo_check": embargo_check,
+        "low_oxygen_threshold": p10_info,
+        "p05_threshold": p05_info,
+        "early_warning_episode_count": primary_ew_h.get("episode_count"),
+        "early_warning_scarcity": primary_ew_h.get("episode_scarcity"),
+        "paired_oxygen_and_sonar_hours": 0,
+        "observed_oxygen_hours": round(obs_rows * cadence_h, 2),
+        "observed_oxygen_rows": obs_rows,
+        "independent_site": independent_site,
+        "overlap_note": overlap_note,
+        "headline": headline,
+        "caveats": caveats,
+        "figures": copied_figures,
+    }
+
+    metrics_payload = {
+        "oxygen_unit": "mg/L",
+        "cadence_minutes": int(cadence_min),
+        "horizons": horizons,
+        "horizons_min": horizons_min,
+        "horizon_labels": summary["horizon_labels"],
+        "metrics": metrics_records,
+        "weekly_metrics": [],
+        "comparisons": comparisons,
+        "early_warning": primary_ew_h,
+        "early_warning_all_thresholds": ew_all,
+    }
+
+    series_payload = _build_forecast_series_payload(
+        data_df=df,
+        preds_df=preds_norm,
+        primary_horizon_h=primary_h,
+        split_boundaries=split_dict,
+        early_warning_threshold=p10_info.get("threshold"),
+        model_list=TROUT_MODELS_EXPORT,
+        quantile_models=("T1", "T1_28M"),
+        prefer_minutes=True,
+    )
+
+    audit_payload = _build_audit_payload(
+        data_df=df,
+        boundaries=bounds,
+        low_o2_threshold_info=p10_info,
+        missing_diag=None,
+        cadence_minutes=cadence_min,
+    )
+
+    label_map = {
+        "preore_20min": "Preore Raceway 20 min (Trout)",
+        "iot_5min": "Oman IoT Pond 5 min (Tilapia)",
+    }
+    index_entry = {
+        "id": ds_id,
+        "label": label_map.get(ds_id, ds_id),
+        "track": "track_1",
+        "cadence_label": f"{cadence_min} min",
+        "cadence_minutes": int(cadence_min),
+        "water_type": "freshwater_raceway" if ds_id == "preore_20min" else "freshwater_pond_iot",
+        "oxygen_unit": "mg/L",
+        "source_doi": source_doi,
+        "primary_horizon_h": primary_h,
+        "primary_horizon_min": int(primary_horizon_min),
+        "best_model_1h": best_1h,
+        "best_model_primary": best_primary,
+        "n_models": len(models_eval),
+        "observed_oxygen_hours": summary["observed_oxygen_hours"],
+        "observed_oxygen_rows": obs_rows,
+        "has_sonar_behavior": False,
+        "independent_site": independent_site,
+        "overlap_note": overlap_note,
+        "headline": headline,
+        "caveats": caveats,
+        "paths": {
+            "summary": f"data/{ds_id}/summary.json",
+            "metrics": f"data/{ds_id}/metrics.json",
+            "forecast_series": f"data/{ds_id}/forecast_series.json",
+            "audit": f"data/{ds_id}/audit.json",
+        },
+    }
+    return summary, metrics_payload, series_payload, audit_payload, index_entry
+
+
 def _build_vision_payload(results_dir: Path) -> dict[str, Any]:
     vision_path = results_dir / "vision_summary.json"
     if not vision_path.exists():
@@ -343,32 +644,123 @@ def _build_vision_payload(results_dir: Path) -> dict[str, Any]:
     return payload
 
 
+def _build_aeration_replay_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    replay_path = results_dir / "aeration_replay.json"
+    if not replay_path.exists():
+        raise FileNotFoundError(f"Missing required aeration replay file: {replay_path}")
+    payload = _load_json(replay_path)
+    if payload.get("is_offline_replay") is not True:
+        raise ValueError("aeration_replay.json must declare is_offline_replay: true")
+    payload["exported_utc"] = exported_utc
+    return payload
+
+
+def _build_track2_camera_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    feeding_summary = _load_json(results_dir / "feeding_summary.json")
+    anomaly_summary = _load_json(results_dir / "anomaly_summary.json")
+    vision_summary = _build_vision_payload(results_dir)
+
+    if anomaly_summary and anomaly_summary.get("is_offline_fault_injection") is not True:
+        raise ValueError("anomaly_summary.json must declare is_offline_fault_injection: true")
+
+    feeding_windows_path = results_dir / "feeding_windows.csv"
+    feeding_timeline: list[dict[str, Any]] = []
+    feeding_split_counts: dict[str, int] = {}
+    if feeding_windows_path.exists():
+        fw_df = pd.read_csv(feeding_windows_path)
+        feeding_split_counts = {str(k): int(v) for k, v in fw_df["split"].value_counts().to_dict().items()}
+        keep_cols = [
+            c
+            for c in (
+                "clip_id",
+                "label",
+                "second_idx",
+                "window_start_s",
+                "window_end_s",
+                "split",
+                "is_excluded_intro",
+                "flow_mean",
+                "diff_mean",
+                "diff_p95",
+                "grid_motion_entropy",
+                "splash_energy",
+            )
+            if c in fw_df.columns
+        ]
+        feeding_timeline = fw_df[keep_cols].to_dict(orient="records")
+
+    continuous_tracks_path = results_dir / "continuous_tracks.csv"
+    continuous_timeline: list[dict[str, Any]] = []
+    if continuous_tracks_path.exists():
+        ct_df = pd.read_csv(continuous_tracks_path)
+        continuous_timeline = ct_df.to_dict(orient="records")
+
+    return {
+        "exported_utc": exported_utc,
+        "pairing_status": "strictly_standalone_unpaired_with_water_logs",
+        "headline": "Dual Track camera intelligence covers feeding cessation, continuous occlusion tracking, and cross camera detector gains strictly separate from water probes.",
+        "pillar_a_feeding": {
+            "summary": feeding_summary,
+            "window_count": len(feeding_timeline),
+            "split_counts": feeding_split_counts,
+            "timeline": feeding_timeline,
+            "caveat": "All four UFFIA demo clips share the same fixed overhead indoor tank within 7 minutes on June 24, 2022. Results are a same tank temporal upper bound requiring cross tank validation.",
+        },
+        "pillar_b_continuous_anomaly": {
+            "is_offline_fault_injection": bool(anomaly_summary.get("is_offline_fault_injection", False)),
+            "summary": anomaly_summary,
+            "timeline_rows": len(continuous_timeline),
+            "timeline": continuous_timeline,
+            "caveat": "The 20 second normal baseline produced 11 of 20 raw MAD false alarms (55.0 percent) versus 0 of 20 IsolationForest alone and 2 of 20 at 3 second persistence. Fault injection results are offline mathematical checks, not field hypoxia events.",
+        },
+        "pillar_c_cross_camera_vision": {
+            "summary": vision_summary,
+            "caveat": "BoostCompTrack lacks persistent cross frame ground truth track IDs, so IDF1 is omitted as null. Legacy pixtral-large-24-11 is retired and live API calls remain not_run_missing_api_key.",
+        },
+    }
+
+
 def _build_provenance_payload(
-    manifest_path: Path,
-    vision_manifest_path: Path,
+    manifest_paths: dict[str, Path],
     config: dict[str, Any],
-    trout_manifest_path: Path | None = None,
 ) -> dict[str, Any]:
-    data_files = pd.read_csv(manifest_path).to_dict(orient="records") if manifest_path.exists() else []
-    trout_files = (
-        pd.read_csv(trout_manifest_path).to_dict(orient="records")
-        if trout_manifest_path is not None and trout_manifest_path.exists()
-        else []
-    )
-    vision_files = pd.read_csv(vision_manifest_path).to_dict(orient="records") if vision_manifest_path.exists() else []
+    groups: dict[str, list[dict[str, Any]]] = {}
+    counts: dict[str, int] = {}
+    combined: list[dict[str, Any]] = []
+
+    for group_name, m_path in manifest_paths.items():
+        rows: list[dict[str, Any]] = []
+        if m_path.exists():
+            df = pd.read_csv(m_path)
+            records = df.to_dict(orient="records")
+            for rec in records:
+                rec["manifest_group"] = group_name
+                rows.append(rec)
+        groups[group_name] = rows
+        counts[group_name] = len(rows)
+        combined.extend(rows)
 
     model_cfg = config.get("timestral") or config.get("model") or {}
     model_28m_cfg = config.get("timestral_28m") or {}
     bench_cfg = config.get("benchmark") or {}
     return {
         "exported_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "data_manifest_count": len(data_files),
-        "data_manifest": data_files,
-        "trout_manifest_count": len(trout_files),
-        "trout_manifest": trout_files,
-        "vision_manifest_count": len(vision_files),
-        "vision_manifest": vision_files,
-        "total_manifest_entries": len(data_files) + len(trout_files) + len(vision_files),
+        "manifest_groups": list(manifest_paths.keys()),
+        "manifest_group_counts": counts,
+        "data_manifest_count": counts.get("gifas", 0),
+        "data_manifest": groups.get("gifas", []),
+        "trout_manifest_count": counts.get("trout", 0),
+        "trout_manifest": groups.get("trout", []),
+        "vision_manifest_count": counts.get("vision", 0),
+        "vision_manifest": groups.get("vision", []),
+        "highfreq_manifest_count": counts.get("highfreq", 0),
+        "highfreq_manifest": groups.get("highfreq", []),
+        "feeding_manifest_count": counts.get("feeding", 0),
+        "feeding_manifest": groups.get("feeding", []),
+        "continuous_video_manifest_count": counts.get("continuous_video", 0),
+        "continuous_video_manifest": groups.get("continuous_video", []),
+        "all_manifest_entries": combined,
+        "total_manifest_entries": len(combined),
         "benchmark_config": {
             "model_repo": model_cfg.get("model_repo") or config.get("model_repo"),
             "model_revision_sha": model_cfg.get("revision") or config.get("revision_sha"),
@@ -388,7 +780,8 @@ def _build_provenance_payload(
 
 def _build_pilot_protocol_payload(exported_utc: str) -> dict[str, Any]:
     return {
-        "title": "French Rainbow Trout Raceway Passive Pilot Protocol",
+        "title": "Dual Track French Rainbow Trout Raceway Passive Pilot Protocol",
+        "architecture": "dual_track",
         "exported_utc": exported_utc,
         "mode": "passive_shadow_only",
         "target_species": "Oncorhynchus mykiss (rainbow trout)",
@@ -399,71 +792,78 @@ def _build_pilot_protocol_payload(exported_utc: str) -> dict[str, Any]:
         "cadence": {
             "raw_sensor_minutes": 1,
             "aligned_model_bin_minutes": 5,
-            "video_continuous_fps": 2,
+            "video_continuous_fps": 5,
             "video_event_burst_fps": 25,
             "primary_horizon_minutes": 30,
             "continuity_horizon_minutes": 60,
         },
+        "tracks": {
+            "track_1": "Sensor first short horizon oxygen control using industrial optical DO probes, inlet hydraulics, flow, feeding timestamps, and actuator logs at 1 to 5 minute NTP synced UTC cadence.",
+            "track_2": "School level camera intelligence using calibrated overhead feeding and angled raceway cameras, multi day baseline anomaly models, persistence filtering, and cross tank feeding evaluation.",
+        },
         "phases": [
             {
                 "id": "phase_1",
-                "name": "Site layout and sensor instrumentation",
+                "name": "Track 1 sensor instrumentation and clock sync",
                 "items": [
-                    "Select two adjacent hydraulically comparable concrete raceways (monitored plus shadow control).",
-                    "Install optical dissolved oxygen probes at both outlet weir and inlet mixing zone (mg/L and pct_sat, 1 min raw).",
-                    "Co locate temperature probes, intake flow meter (L/s), feeder dry contact logs, and aerator or LOX valve status clamps.",
-                    "Sync edge gateway and cameras via NTP UTC with zero write access to existing farm control PLCs.",
+                    "Select two adjacent hydraulically comparable concrete raceways (monitored unit plus shadow control).",
+                    "Install industrial optical dissolved oxygen probes at outlet weir and inlet mixing zone (mg/L and pct_sat, 1 min raw, 5 min aligned, MAD sigma under 0.20 mg/L).",
+                    "Co locate temperature probes, intake flow meter (L/s), feeder dry contact timestamps, and aerator or LOX valve relay taps.",
+                    "Pin edge gateway and all cameras to NTP UTC with drift under 1 second over 7 days and zero write access to existing farm PLCs.",
                 ],
             },
             {
                 "id": "phase_2",
-                "name": "Camera setup and spatial calibration",
+                "name": "Track 2 camera setup, calibration, and lighting",
                 "items": [
-                    "Mount overhead IP68 global shutter cameras over inlet third and outlet third plus one angled wall camera.",
-                    "Capture rigid floating checkerboard at 9 grid positions to derive intrinsic undistortion and pixel to metre homography.",
-                    "Deploy diffused 850 nm near IR illuminators and circular polarizing filters to avoid day versus night missingness.",
-                    "Annotate 150 to 250 local raceway frames across day, night IR, feeding, and turbidity regimes before freezing weights.",
+                    "Mount overhead feeding camera (Pillar A), overhead inlet or outlet camera (Pillar B), and angled raceway wall camera (Pillar B and C).",
+                    "Capture rigid floating checkerboard at 9 water level positions per camera to derive planar homography (RMS error under 0.03 m).",
+                    "Deploy diffused 850 nm near IR illuminators and circular polarizing filters to keep day versus night missingness gap under 10 percentage points.",
+                    "Annotate 150 to 250 local raceway frames across lighting and turbidity regimes and apply automated luma and Laplacian sharpness QC gates.",
                 ],
             },
             {
                 "id": "phase_3",
-                "name": "Behavioral feature extraction",
+                "name": "Track 2 continuous anomaly and cross tank feeding pipeline",
                 "items": [
-                    "Run fine tuned YOLOv8n plus two stage ByteTrack (3.83x F1 jump over classical OpenCV on BoostCompTrack).",
-                    "Extract inlet crowding index, 3x3 spatial entropy, surface zone share, dispersion, optical flow burst velocity, and feeding cessation score.",
-                    "Treat visible count strictly as a relative activity index, never total stock biomass.",
-                    "Emit per frame turbidity, occlusion, and glare quality flags into causal 5 minute completed bins.",
+                    "Run fine tuned YOLOv8n plus two stage ByteTrack continuously at 5 fps with dense held out days to compute real IDF1.",
+                    "Replace short 20 second baselines with rolling multi day baselines (minimum 72 hours) stratified by light regime and feeder state.",
+                    "Pair IsolationForest with a 3 to 10 second consecutive persistence filter and add a dedicated one sided 30 to 60 second rolling mean lethargy detector.",
+                    "Evaluate feeding appetite and cessation strictly across separate raceways and lighting days rather than same clip temporal splits.",
                 ],
             },
             {
                 "id": "phase_4",
-                "name": "Pre registered statistical design",
+                "name": "Pre registered causal evaluations and replay gates",
                 "items": [
-                    "Freeze chronological 60 / 20 / 20 split boundaries with strict target embargo prior to test evaluation.",
-                    "Compare T1 (sensor, flow, feeding, valve state) against T2 (adding vision behavioral features) on Timestral 28M.",
-                    "Apply moving block bootstrap (2,000 resamples, seed 42, autocorrelation block length) with minimum 8 independent blocks.",
-                    "Score early warning recall, pre onset recall, false alerts per day, and lead time on dev and val percentile thresholds plus 7.0 mg/L.",
+                    "Freeze chronological 60 / 20 / 20 split boundaries with strict zero crossing target embargo prior to test evaluation.",
+                    "Evaluate Track 1 horizons (15, 30, 60, 180 min) and test Track 2 covariate value (T1 versus T2) via moving block bootstrap (2,000 resamples, seed 42, minimum 8 independent blocks).",
+                    "Score offline proactive aeration replay policies (q10, q25, median) OR latched with reactive hardware probes, separating abrupt operational shocks below 7.0 mg/L.",
+                    "Collect at least 90 continuous summer days targeting 2,000 paired hours and 15 natural excursions below 7.5 mg/L with zero induced hypoxia.",
                 ],
             },
             {
                 "id": "phase_5",
                 "name": "Safety isolation and governance",
                 "items": [
-                    "Keep certified farm oxygen probes and hardware backup alarms fully authoritative.",
-                    "Allow zero automated valve, aerator, or feeder actuation from pilot forecasts.",
-                    "Route research uptime alerts solely to engineering staff with SHA256 manifests for full auditability.",
+                    "Keep certified farm oxygen probes and hardware backup alarms solely authoritative throughout the passive pilot.",
+                    "Allow zero automated PLC, LOX valve, aerator, or feeder actuation from pilot forecasts.",
+                    "Route engineering watchdog alerts separately from operator alarm channels and retain full SHA256 manifests.",
                 ],
             },
         ],
         "readiness_gates": [
-            {"id": "G1", "requirement": "Passive tap verified with zero PLC write path", "artifact": "Electrical schematic and farm sign off"},
-            {"id": "G2", "requirement": "NTP UTC drift under 1 second over 7 days", "artifact": "Edge clock audit log"},
-            {"id": "G3", "requirement": "Optical probes calibrated and co aligned", "artifact": "Weekly calibration JSON log"},
-            {"id": "G4", "requirement": "Homography RMS error under 0.03 m", "artifact": "Checkerboard calibration report"},
-            {"id": "G5", "requirement": "Night IR missingness gap under 10 percentage points", "artifact": "Day versus night Fisher exact test"},
-            {"id": "G6", "requirement": "Local YOLOv8n plus ByteTrack F1 at least 0.70 and IDF1 at least 0.65", "artifact": "Held out 5 fps video report"},
-            {"id": "G7", "requirement": "Split boundaries and bootstrap script frozen", "artifact": "Versioned YAML plus SHA256 manifest"},
-            {"id": "G8", "requirement": "Minimum 90 days and 15 natural excursions under 7.5 mg/L", "artifact": "Pilot audit and decision memo"},
+            {"id": "G1", "track": "governance", "requirement": "Passive read only tap verified with zero PLC write path", "artifact": "Electrical schematic and farm sign off"},
+            {"id": "G2", "track": "track_1", "requirement": "NTP UTC drift under 1 second across gateway and cameras", "artifact": "7 day edge clock audit log"},
+            {"id": "G3", "track": "track_1", "requirement": "Optical DO probe MAD sigma under 0.20 mg/L and inlet/outlet co aligned", "artifact": "Weekly calibration JSON and QC report"},
+            {"id": "G4", "track": "track_1", "requirement": "Feeder, flow (L/s), and aerator or LOX state logs verified", "artifact": "Event correlation audit against DO drops"},
+            {"id": "G5", "track": "track_2", "requirement": "Checkerboard homography RMS error under 0.03 m on all cameras", "artifact": "Per camera calibration report"},
+            {"id": "G6", "track": "track_2", "requirement": "Night IR missingness gap under 10 percentage points versus day", "artifact": "Day versus night Fisher exact test"},
+            {"id": "G7", "track": "track_2", "requirement": "Local YOLOv8n plus ByteTrack F1 at least 0.70 and IDF1 at least 0.65", "artifact": "Continuous 5 fps held out video report"},
+            {"id": "G8", "track": "track_2", "requirement": "Multi day baseline plus 3 s persistence keeps normal FA under 1 per hour", "artifact": "72 h untouched baseline report"},
+            {"id": "G9", "track": "track_2", "requirement": "Cross tank feeding cessation AUROC at least 0.85 across two raceways", "artifact": "Cross tank evaluation report"},
+            {"id": "G10", "track": "statistical", "requirement": "Split boundaries, T1 versus T2 test, and bootstrap frozen", "artifact": "Versioned YAML plus SHA256 manifest"},
+            {"id": "G11", "track": "duration", "requirement": "Minimum 90 summer days and 15 natural excursions below 7.5 mg/L", "artifact": "Final audit report and Dual Track memo"},
         ],
     }
 
@@ -491,9 +891,12 @@ def export_web_data(
     out_data: Path,
     out_figures: Path,
     trout_manifest_path: Path | None = Path("data/trout_manifest.csv"),
+    highfreq_manifest_path: Path | None = Path("data/highfreq_manifest.csv"),
+    feeding_manifest_path: Path | None = Path("data/feeding_manifest.csv"),
+    continuous_video_manifest_path: Path | None = Path("data/continuous_video_manifest.csv"),
     allow_synthetic: bool = False,
 ) -> dict[str, Any]:
-    """Export multi dataset JSON bundles, protocol checklist, and all report figures."""
+    """Export Dual Track JSON bundles, camera outputs, protocol, provenance, and all report figures."""
     paired_df = pd.read_parquet(data_path)
     _reject_synthetic(paired_df, allow_synthetic=allow_synthetic)
     preds_df = pd.read_parquet(predictions_path)
@@ -506,6 +909,26 @@ def export_web_data(
 
     metrics_records = pd.read_csv(metrics_csv).to_dict(orient="records") if metrics_csv.exists() else []
     weekly_records = pd.read_csv(weekly_csv).to_dict(orient="records") if weekly_csv.exists() else []
+
+    manifest_paths: dict[str, Path] = {
+        "gifas": manifest_path,
+        "vision": vision_manifest_path,
+    }
+    if trout_manifest_path is not None:
+        manifest_paths["trout"] = trout_manifest_path
+    if highfreq_manifest_path is not None:
+        manifest_paths["highfreq"] = highfreq_manifest_path
+    if feeding_manifest_path is not None:
+        manifest_paths["feeding"] = feeding_manifest_path
+    if continuous_video_manifest_path is not None:
+        manifest_paths["continuous_video"] = continuous_video_manifest_path
+
+    provenance_payload = _build_provenance_payload(
+        manifest_paths=manifest_paths,
+        config=config,
+    )
+    exported_utc = provenance_payload["exported_utc"]
+    copied_figures = _copy_figures(reports_dir / "figures", out_figures)
 
     gifas_boundaries = split_boundaries_from_config(paired_df, config=config, time_col="time_utc")
     gifas_forecast_series = _build_forecast_series_payload(
@@ -521,23 +944,21 @@ def export_web_data(
         boundaries=gifas_boundaries,
         low_o2_threshold_info=decision_summary.get("low_oxygen_threshold"),
         missing_diag=decision_summary.get("missing_sonar_diagnostic"),
+        cadence_minutes=60,
     )
     vision_payload = _build_vision_payload(results_dir)
-    provenance_payload = _build_provenance_payload(
-        manifest_path=manifest_path,
-        trout_manifest_path=trout_manifest_path,
-        vision_manifest_path=vision_manifest_path,
-        config=config,
-    )
-    copied_figures = _copy_figures(reports_dir / "figures", out_figures)
 
     primary_h = decision_summary.get("primary_horizon_h")
     gifas_best_model = decision_summary.get("best_model_primary_horizon")
     gifas_summary = {
         "dataset_id": "gifas",
-        "exported_utc": provenance_payload["exported_utc"],
+        "track": "dual_pivot_baseline",
+        "cadence_minutes": 60,
+        "cadence_label": "1 h",
+        "exported_utc": exported_utc,
         "oxygen_unit": decision_summary.get("oxygen_unit") or gifas_audit["oxygen_unit"],
         "primary_horizon_h": primary_h,
+        "primary_horizon_min": _horizon_to_min(primary_h) if primary_h is not None else 60,
         "horizons": decision_summary.get("horizons") or gifas_forecast_series["horizons"],
         "models_evaluated": decision_summary.get("models_evaluated") or list(GIFAS_MODELS_EXPORT),
         "primary_decision": decision_summary.get("primary_decision", {}),
@@ -555,9 +976,9 @@ def export_web_data(
             or "unknown"
         ),
         "figures": copied_figures,
-        "headline": "Primary 1h behavior test inconclusive on both Timestral 5M and 28M; residual XGBoost cuts 1h MAE by 1.12 pct sat.",
+        "headline": "Primary 1 hour fish depth test is inconclusive (+0.0184 pct_sat 5M, +0.0169 pct_sat 28M); residual XGBoost cuts 1 hour MAE by 1.1157 pct_sat.",
         "caveats": [
-            "Sonar missingness differs sharply between day and night hours.",
+            "Sonar missingness differs sharply between day and night hours (37.9 percent overall).",
             "Zero low oxygen episodes fell inside the paired autumn test split.",
             "BoostCompTrack vision frames are strictly unpaired camera feasibility evidence.",
         ],
@@ -587,67 +1008,118 @@ def export_web_data(
     _write_json(out_data / "gifas" / "forecast_series.json", gifas_forecast_series)
     _write_json(out_data / "gifas" / "audit.json", gifas_audit)
 
-    # Write dataset scoped Preore and Royer bundles when present.
-    dataset_index: list[dict[str, Any]] = [
-        {
-            "id": "gifas",
-            "label": "GIFAS Sea Cage (Salmon)",
-            "water_type": "marine_sea_cage",
-            "oxygen_unit": "pct_sat",
-            "source_doi": "10.5281/zenodo.5870744",
-            "primary_horizon_h": 1,
-            "best_model_1h": gifas_best_model,
-            "n_models": len(gifas_summary["models_evaluated"]),
-            "observed_oxygen_hours": gifas_audit["observed_oxygen_hours"],
-            "has_sonar_behavior": True,
-            "independent_site": True,
-            "overlap_note": None,
-            "headline": gifas_summary["headline"],
-            "caveats": gifas_summary["caveats"],
-            "paths": {
-                "summary": "data/gifas/summary.json",
-                "metrics": "data/gifas/metrics.json",
-                "forecast_series": "data/gifas/forecast_series.json",
-                "audit": "data/gifas/audit.json",
-            },
-        }
-    ]
+    dataset_index: list[dict[str, Any]] = []
 
-    for ds_id, d_path, p_path, c_path, label, headline, caveats, overlap_note, indep in (
+    # Export Track 1 high frequency datasets first: preore_20min, iot_5min.
+    hf_specs = (
+        (
+            "preore_20min",
+            Path("data/preore_20min.parquet"),
+            results_dir / "preore_20min_predictions.parquet",
+            results_dir / "preore_20min_metrics.csv",
+            Path("configs/preore_20min.yaml"),
+            20,
+            20,
+            "Timestral 28M with inlet DO and temperature achieves 0.1918 mg/L MAE at 20 min, winning every horizon; 5M ties 28M in half the CPU time.",
+            [
+                "Higher resolution source behind Preore Campaign 3, not an independent site relative to hourly Preore.",
+                "Exit nitrate drifted up to 3,994.88 mg/L and was strictly excluded from covariates.",
+                "Severe drops below 7.0 mg/L scored 0.0 percent pre onset recall (0 of 6 episodes) even at 20 min cadence.",
+            ],
+            "Higher resolution source behind Preore Campaign 3 (Zenodo 5907365), disjoint in time from Royer (Campaign 1).",
+            True,
+        ),
+        (
+            "iot_5min",
+            Path("data/iot_5min.parquet"),
+            results_dir / "iot_5min_predictions.parquet",
+            results_dir / "iot_5min_metrics.csv",
+            Path("configs/iot_5min.yaml"),
+            5,
+            5,
+            "Analog probe noise (MAD sigma 0.583 mg/L) dominates 5 min swings; AquaPatch wins 5 min, OLS wins 15 min, X wins 30 min, and Timestral wins 60 min.",
+            [
+                "Low cost analog galvanic probe noise is 4.9x higher than Preore optical probe noise.",
+                "Operational flag columns in aggregated_data.csv are identically zero and were excluded.",
+                "Zero test rows fall below 7.0 mg/L; covariates add no measurable gain over 42.92 hours.",
+            ],
+            None,
+            True,
+        ),
+    )
+
+    for (
+        ds_id,
+        d_path,
+        p_path,
+        m_path,
+        c_path,
+        cad_min,
+        prim_min,
+        headline,
+        caveats,
+        overlap_note,
+        indep,
+    ) in hf_specs:
+        if not (d_path.exists() and p_path.exists()):
+            continue
+        hf_sum, hf_met, hf_ser, hf_aud, hf_entry = _build_highfreq_bundle(
+            ds_id=ds_id,
+            data_path=d_path,
+            preds_path=p_path,
+            metrics_csv_path=m_path,
+            config_path=c_path,
+            exported_utc=exported_utc,
+            headline=headline,
+            caveats=caveats,
+            cadence_min=cad_min,
+            primary_horizon_min=prim_min,
+            overlap_note=overlap_note,
+            independent_site=indep,
+            copied_figures=copied_figures,
+            allow_synthetic=allow_synthetic,
+        )
+        _write_json(out_data / ds_id / "summary.json", hf_sum)
+        _write_json(out_data / ds_id / "metrics.json", hf_met)
+        _write_json(out_data / ds_id / "forecast_series.json", hf_ser)
+        _write_json(out_data / ds_id / "audit.json", hf_aud)
+        dataset_index.append(hf_entry)
+
+    # Export Preore (hourly).
+    trout_specs = (
         (
             "preore",
             Path("data/preore.parquet"),
             results_dir / "preore_predictions.parquet",
             Path("configs/preore.yaml"),
             "Preore Raceway (Trout)",
-            "Timestral 28M with inlet oxygen and temperature achieves 0.2311 mg/L MAE at 1h, beating Persistence by 20.8 percent and cutting 6h error by 41.9 percent.",
+            "Timestral 28M with inlet oxygen and temperature achieves 0.2311 mg/L MAE at 1 hour, beating Persistence by 20.8 percent and cutting 6 hour error by 41.9 percent.",
             [
                 "Exit nitrate drifted up to 1,441.19 mg/L in Campaign 3 and was excluded from covariates.",
-                "Seasonal gaps of 2,471h and 4,707h separate the three campaigns.",
+                "Seasonal gaps of 2,471 h and 4,707 h separate the three campaigns.",
                 "Zero sonar or video behavioral streams exist in this archive.",
             ],
             None,
             True,
+            "track_1",
         ),
-        (
-            "royer",
-            Path("data/royer.parquet"),
-            results_dir / "royer_predictions.parquet",
-            Path("configs/royer.yaml"),
-            "Royer Subset (Preore C1)",
-            "Strict 696h subset of Preore Campaign 1. Timestral 28M achieves 0.4248 mg/L MAE at 1h, beating Persistence by 17.5 percent.",
-            [
-                "Strict subset of Preore Campaign 1 augmented with VAKI_WEIGHT_g and LEO_BIOMASS_kg; not an independent farm.",
-                "All 5 test dips below 7.0 mg/L are single hour shocks missed by every 1h model.",
-                "Zero sonar or video behavioral streams exist in this archive.",
-            ],
-            "Royer and Pastres (Zenodo 7309038, 696h) is a strict subset of Preore Campaign 1 (Zenodo 5907365), not an independent farm.",
-            False,
-        ),
-    ):
+    )
+
+    def _export_trout_entry(
+        ds_id: str,
+        d_path: Path,
+        p_path: Path,
+        c_path: Path,
+        label: str,
+        headline: str,
+        caveats: list[str],
+        overlap_note: str | None,
+        indep: bool,
+        track: str,
+    ) -> None:
         ds_info = trout_comparison.get(ds_id)
         if not (d_path.exists() and p_path.exists() and ds_info):
-            continue
+            return
         t_df = pd.read_parquet(d_path)
         _reject_synthetic(t_df, allow_synthetic=allow_synthetic)
         t_preds = pd.read_parquet(p_path)
@@ -659,9 +1131,13 @@ def export_web_data(
 
         t_summary = {
             "dataset_id": ds_id,
-            "exported_utc": provenance_payload["exported_utc"],
+            "track": track,
+            "cadence_minutes": 60,
+            "cadence_label": "1 h",
+            "exported_utc": exported_utc,
             "oxygen_unit": "mg/L",
             "primary_horizon_h": 1,
+            "primary_horizon_min": 60,
             "horizons": ds_info.get("horizons", [1, 3, 6, 12, 24]),
             "models_evaluated": ds_info.get("models_evaluated", list(TROUT_MODELS_EXPORT)),
             "primary_decision": next(
@@ -705,6 +1181,7 @@ def export_web_data(
             boundaries=t_bounds,
             low_o2_threshold_info=p05_info,
             missing_diag=None,
+            cadence_minutes=60,
         )
 
         _write_json(out_data / ds_id / "summary.json", t_summary)
@@ -716,11 +1193,16 @@ def export_web_data(
             {
                 "id": ds_id,
                 "label": label,
+                "track": track,
+                "cadence_label": "1 h",
+                "cadence_minutes": 60,
                 "water_type": "freshwater_raceway",
                 "oxygen_unit": "mg/L",
                 "source_doi": ds_info.get("source_doi"),
                 "primary_horizon_h": 1,
+                "primary_horizon_min": 60,
                 "best_model_1h": best_1h,
+                "best_model_primary": best_1h,
                 "n_models": len(t_summary["models_evaluated"]),
                 "observed_oxygen_hours": t_summary["observed_oxygen_hours"],
                 "has_sonar_behavior": False,
@@ -737,32 +1219,87 @@ def export_web_data(
             }
         )
 
+    for spec in trout_specs:
+        _export_trout_entry(*spec)
+
+    # Append GIFAS in exact requested order: preore_20min, iot_5min, preore, gifas, royer.
+    dataset_index.append(
+        {
+            "id": "gifas",
+            "label": "GIFAS Sea Cage (Salmon)",
+            "track": "dual_pivot_baseline",
+            "cadence_label": "1 h",
+            "cadence_minutes": 60,
+            "water_type": "marine_sea_cage",
+            "oxygen_unit": "pct_sat",
+            "source_doi": "10.5281/zenodo.5870744",
+            "primary_horizon_h": 1,
+            "primary_horizon_min": 60,
+            "best_model_1h": gifas_best_model,
+            "best_model_primary": gifas_best_model,
+            "n_models": len(gifas_summary["models_evaluated"]),
+            "observed_oxygen_hours": gifas_audit["observed_oxygen_hours"],
+            "has_sonar_behavior": True,
+            "independent_site": True,
+            "overlap_note": None,
+            "headline": gifas_summary["headline"],
+            "caveats": gifas_summary["caveats"],
+            "paths": {
+                "summary": "data/gifas/summary.json",
+                "metrics": "data/gifas/metrics.json",
+                "forecast_series": "data/gifas/forecast_series.json",
+                "audit": "data/gifas/audit.json",
+            },
+        }
+    )
+
+    # Export Royer last (strict subset of Preore Campaign 1).
+    _export_trout_entry(
+        "royer",
+        Path("data/royer.parquet"),
+        results_dir / "royer_predictions.parquet",
+        Path("configs/royer.yaml"),
+        "Royer Subset (Preore C1)",
+        "Strict 696 hour subset of Preore Campaign 1, not an independent farm. Timestral 28M achieves 0.4248 mg/L MAE at 1 hour, beating Persistence by 17.5 percent.",
+        [
+            "Strict subset of Preore Campaign 1 augmented with VAKI_WEIGHT_g and LEO_BIOMASS_kg; not an independent farm.",
+            "All 5 test dips below 7.0 mg/L are abrupt shocks missed by every 1 hour model.",
+            "Zero sonar or video behavioral streams exist in this archive.",
+        ],
+        "Royer and Pastres (Zenodo 7309038, 696 hours) is a strict subset of Preore Campaign 1 (Zenodo 5907365), not an independent farm.",
+        False,
+        "track_1_subset",
+    )
+
     datasets_payload = {
-        "exported_utc": provenance_payload["exported_utc"],
-        "default_dataset_id": "gifas",
+        "exported_utc": exported_utc,
+        "default_dataset_id": "preore_20min" if any(d["id"] == "preore_20min" for d in dataset_index) else "gifas",
         "overlap_audit": trout_comparison.get("overlap_audit", {}),
         "datasets": dataset_index,
     }
-    pilot_payload = _build_pilot_protocol_payload(provenance_payload["exported_utc"])
+    pilot_payload = _build_pilot_protocol_payload(exported_utc)
+    aeration_payload = _build_aeration_replay_payload(results_dir, exported_utc)
+    track2_payload = _build_track2_camera_payload(results_dir, exported_utc)
 
     _write_json(out_data / "datasets.json", datasets_payload)
     _write_json(out_data / "pilot_protocol.json", pilot_payload)
+    _write_json(out_data / "aeration_replay.json", aeration_payload)
+    _write_json(out_data / "track2_camera.json", track2_payload)
 
     return {
         "datasets": [d["id"] for d in dataset_index],
         "figures": copied_figures,
         "manifest_counts": {
-            "gifas": provenance_payload["data_manifest_count"],
-            "trout": provenance_payload["trout_manifest_count"],
-            "vision": provenance_payload["vision_manifest_count"],
+            **provenance_payload["manifest_group_counts"],
             "total": provenance_payload["total_manifest_entries"],
         },
+        "extra_exports": ["aeration_replay.json", "track2_camera.json", "pilot_protocol.json", "provenance.json"],
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Export multi dataset Fishstral evaluation JSON files and figures into web/public."
+        description="Export Dual Track Fishstral evaluation JSON files and figures into web/public."
     )
     parser.add_argument("--data", type=Path, default=Path("data/paired.parquet"))
     parser.add_argument("--predictions", type=Path, default=Path("results/predictions.parquet"))
@@ -771,6 +1308,9 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
     parser.add_argument("--trout-manifest", type=Path, default=Path("data/trout_manifest.csv"))
     parser.add_argument("--vision-manifest", type=Path, default=Path("data/vision_manifest.csv"))
+    parser.add_argument("--highfreq-manifest", type=Path, default=Path("data/highfreq_manifest.csv"))
+    parser.add_argument("--feeding-manifest", type=Path, default=Path("data/feeding_manifest.csv"))
+    parser.add_argument("--continuous-video-manifest", type=Path, default=Path("data/continuous_video_manifest.csv"))
     parser.add_argument("--config", type=Path, default=Path("configs/benchmark.yaml"))
     parser.add_argument("--out-data", type=Path, default=Path("web/public/data"))
     parser.add_argument("--out-figures", type=Path, default=Path("web/public/figures"))
@@ -789,6 +1329,9 @@ def main() -> None:
         manifest_path=args.manifest,
         trout_manifest_path=args.trout_manifest,
         vision_manifest_path=args.vision_manifest,
+        highfreq_manifest_path=args.highfreq_manifest,
+        feeding_manifest_path=args.feeding_manifest,
+        continuous_video_manifest_path=args.continuous_video_manifest,
         config_path=args.config,
         out_data=args.out_data,
         out_figures=args.out_figures,
@@ -796,7 +1339,7 @@ def main() -> None:
     )
     print(
         f"Exported datasets={result['datasets']}, figures={len(result['figures'])}, "
-        f"manifests={result['manifest_counts']}."
+        f"manifests={result['manifest_counts']}, extra={result['extra_exports']}."
     )
 
 

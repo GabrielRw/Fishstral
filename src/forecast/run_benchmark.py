@@ -30,6 +30,7 @@ from src.forecast.interface import (
     compute_split_boundaries,
     ensure_utc_series,
     ensure_utc_timestamp,
+    hours_to_timedelta,
     infer_cadence_hours,
     mask_unobserved_oxygen,
     validate_input_frame,
@@ -74,7 +75,7 @@ def _select_split_origins(
             continue
         if only_evaluable_origins and obs_lookup is not None:
             has_any_target = any(
-                np.isfinite(obs_lookup.get(ts_val + pd.Timedelta(hours=float(h)), np.nan))
+                np.isfinite(obs_lookup.get(ts_val + hours_to_timedelta(float(h)), np.nan))
                 for h in horizons
             )
             if not has_any_target:
@@ -297,6 +298,8 @@ def run_benchmark(
     active_behavior_covs = _filter_dev_available_covariates(df_dev, behavior_covs)
 
     xgb_cfg = XGBoostConfig.from_dict(config.get("xgboost", {}))
+    ols_lags_raw = (config.get("ols") or {}).get("oxygen_lags_hours")
+    ols_lags = tuple(float(x) for x in ols_lags_raw) if ols_lags_raw else None
     aquapatch_cfg = AquaPatchConfig.from_dict(config.get("aquapatch", {}))
 
     forecaster_cache: dict[tuple[str, str | None, str, int], Any] = {}
@@ -309,6 +312,7 @@ def run_benchmark(
                 xgb_config=xgb_cfg,
                 sensor_covariates=active_sensor_covs,
                 behavior_covariates=active_behavior_covs,
+                ols_lags_hours=ols_lags,
             )
             t0 = time.perf_counter()
             model.fit(

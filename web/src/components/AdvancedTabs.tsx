@@ -12,6 +12,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import type {
+  AerationReplayData,
   AuditData,
   ComparisonRow,
   DatasetEntry,
@@ -20,18 +21,22 @@ import type {
   EarlyWarningBlock,
   ForecastData,
   ManifestEntry,
+  ManifestGroupKey,
   MetricRow,
   MetricsData,
   PilotProtocolData,
   ProvenanceData,
   SummaryData,
+  Track2CameraData,
   VisionData,
 } from '../lib/types';
 import {
   formatBytes,
   formatComparisonLabel,
   formatDecimalsForUnit,
+  formatHorizonLabel,
   formatInteger,
+  formatManifestGroupLabel,
   formatModelName,
   formatModelShort,
   formatNumber,
@@ -45,6 +50,7 @@ import {
   formatUtcShort,
   formatVerdictLabel,
   formatVerdictReason,
+  lookupHorizonSeries,
 } from '../lib/format';
 import {
   Alert,
@@ -61,7 +67,8 @@ import {
 import { ForecastChart } from './ForecastChart';
 import { WeeklyDeltaChart } from './WeeklyDeltaChart';
 import { FigureFrame } from './FigureFrame';
-import { VisionLabPanel } from './VisionLabPanel';
+import { AerationReplayCard } from './AerationReplayCard';
+import { Track2CameraPanel } from './Track2CameraPanel';
 import { PilotProtocolPanel } from './PilotProtocolPanel';
 
 export interface AdvancedControlsState {
@@ -76,6 +83,8 @@ export interface AdvancedTabsProps {
   activeDatasetId: DatasetId;
   activeDatasetMeta: DatasetEntry | null;
   datasetsIndex: DatasetsIndex | null;
+  aerationReplay: AerationReplayData | null;
+  track2Camera: Track2CameraData | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;
@@ -89,14 +98,33 @@ export interface AdvancedTabsProps {
   figureUrl: (name: string) => string;
 }
 
-type AdvancedTabId = 'forecast' | 'audit' | 'vision' | 'decision';
-type ManifestGroupFilter = 'all' | 'GIFAS' | 'Trout' | 'Vision';
+type AdvancedTabId = 'track1' | 'track2' | 'audit' | 'pilot';
+type ManifestGroupFilter = 'all' | ManifestGroupKey;
+
+const MANIFEST_GROUPS: ManifestGroupKey[] = [
+  'gifas',
+  'trout',
+  'vision',
+  'highfreq',
+  'feeding',
+  'continuous_video',
+];
 
 function verdictBadgeVariant(verdict: string | null | undefined) {
   const lower = (verdict ?? '').toLowerCase();
   if (lower === 'positive') return 'success' as const;
   if (lower === 'negative') return 'error' as const;
   if (lower === 'inconclusive') return 'new' as const;
+  return 'default' as const;
+}
+
+function manifestBadgeVariant(group: ManifestGroupKey | string) {
+  if (group === 'gifas') return 'teal' as const;
+  if (group === 'trout') return 'brand' as const;
+  if (group === 'vision') return 'lavender' as const;
+  if (group === 'highfreq') return 'blue' as const;
+  if (group === 'feeding') return 'olive' as const;
+  if (group === 'continuous_video') return 'dark' as const;
   return 'default' as const;
 }
 
@@ -130,6 +158,7 @@ function SimpleMarkdown({ markdown }: { markdown: string }) {
   const blocks: ReactNode[] = [];
   let listItems: string[] = [];
   let listOrdered = false;
+  let tableLines: string[] = [];
 
   const flushList = (keySuffix: number) => {
     if (listItems.length === 0) return;
@@ -159,8 +188,62 @@ function SimpleMarkdown({ markdown }: { markdown: string }) {
     listItems = [];
   };
 
+  const flushTable = (keySuffix: number) => {
+    if (tableLines.length < 2) {
+      tableLines = [];
+      return;
+    }
+    const parseRow = (line: string) =>
+      line
+        .trim()
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((c) => c.trim());
+    const headers = parseRow(tableLines[0]);
+    const bodyRows = tableLines.slice(2).map(parseRow);
+    blocks.push(
+      <div
+        key={`tbl-${keySuffix}`}
+        className="overflow-x-auto rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+      >
+        <table className="w-full border-collapse text-left text-[12.5px] tabular-nums">
+          <thead>
+            <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-soft)] text-[11px] uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+              {headers.map((h, i) => (
+                <th key={i} className="px-3 py-2 font-medium">
+                  {renderInlineMarkdown(h)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border-subtle)]">
+            {bodyRows.map((row, ri) => (
+              <tr key={ri}>
+                {row.map((cell, ci) => (
+                  <td key={ci} className="px-3 py-2 text-[var(--ink-secondary)]">
+                    {renderInlineMarkdown(cell)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+    tableLines = [];
+  };
+
   lines.forEach((rawLine, idx) => {
     const line = rawLine.trim();
+    if (line.startsWith('|') && line.endsWith('|')) {
+      flushList(idx);
+      tableLines.push(line);
+      return;
+    }
+    if (tableLines.length > 0) {
+      flushTable(idx);
+    }
     if (!line) {
       flushList(idx);
       return;
@@ -179,7 +262,7 @@ function SimpleMarkdown({ markdown }: { markdown: string }) {
       blocks.push(
         <h4
           key={idx}
-          className="pt-2.5 text-[15px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]"
+          className="pt-3 text-[15px] font-medium tracking-[-0.01em] text-[var(--ink-primary)]"
         >
           {renderInlineMarkdown(line.slice(3))}
         </h4>
@@ -220,8 +303,9 @@ function SimpleMarkdown({ markdown }: { markdown: string }) {
     );
   });
   flushList(lines.length);
+  flushTable(lines.length);
 
-  return <div className="space-y-2">{blocks}</div>;
+  return <div className="space-y-2.5">{blocks}</div>;
 }
 
 interface EarlyWarningRow {
@@ -238,6 +322,8 @@ export function AdvancedTabs({
   activeDatasetId,
   activeDatasetMeta,
   datasetsIndex,
+  aerationReplay,
+  track2Camera,
   pilotProtocol,
   summary,
   metrics,
@@ -250,11 +336,11 @@ export function AdvancedTabs({
   onSelectHorizon,
   figureUrl,
 }: AdvancedTabsProps) {
-  const [activeTab, setActiveTab] = useState<AdvancedTabId>('forecast');
-  const [subsetFilter, setSubsetFilter] = useState<string>('paired_sonar');
+  const [activeTab, setActiveTab] = useState<AdvancedTabId>('track1');
+  const [subsetFilter, setSubsetFilter] = useState<string>('sensor_all_hours');
   const [manifestQuery, setManifestQuery] = useState('');
   const [manifestGroup, setManifestGroup] = useState<ManifestGroupFilter>('all');
-  const [ewThresholdKey, setEwThresholdKey] = useState<string>('p05_dev_val');
+  const [ewThresholdKey, setEwThresholdKey] = useState<string>('dev_val_p10');
 
   const hasSonarBehavior = Boolean(
     activeDatasetMeta?.has_sonar_behavior ?? activeDatasetId === 'gifas'
@@ -267,6 +353,8 @@ export function AdvancedTabs({
     (activeDatasetId === 'gifas' ? 'pct_sat' : 'mg/L');
   const unitLabel = formatUnitLabel(oxygenUnit);
   const dec = formatDecimalsForUnit(oxygenUnit);
+  const horizonLabels = forecast?.horizon_labels ?? metrics?.horizon_labels ?? summary?.horizon_labels;
+  const selectedHorizonLabel = formatHorizonLabel(selectedHorizon, horizonLabels);
 
   const availableSubsets = useMemo(() => {
     const raw = new Set<string>();
@@ -291,7 +379,7 @@ export function AdvancedTabs({
   const ewThresholdKeys = useMemo(() => {
     const map = metrics?.early_warning_all_thresholds;
     if (!map) return [];
-    const order = ['p10_dev_val', 'p05_dev_val', 'ref_7mg_l'];
+    const order = ['dev_val_p10', 'operational_8_5', 'welfare_7_0', 'p10_dev_val', 'p05_dev_val', 'ref_7mg_l'];
     const keys = Object.keys(map);
     keys.sort((a, b) => {
       const ia = order.indexOf(a);
@@ -313,25 +401,29 @@ export function AdvancedTabs({
   const horizonOptions = useMemo(() => {
     const raw = forecast?.horizons ?? metrics?.horizons ?? summary?.horizons ?? [1, 3, 6, 12, 24];
     const unique = Array.from(new Set(raw)).sort((a, b) => a - b);
-    return unique.map((h) => ({ value: String(h), label: `${h} hour horizon` }));
-  }, [forecast, metrics, summary]);
+    return unique.map((h) => ({
+      value: String(h),
+      label: `${formatHorizonLabel(h, horizonLabels)} horizon`,
+    }));
+  }, [forecast, metrics, summary, horizonLabels]);
 
-  const activeSeries = useMemo(() => {
-    if (!forecast) return [];
-    return forecast.series_by_horizon[String(selectedHorizon)] ?? [];
-  }, [forecast, selectedHorizon]);
+  const activeSeries = useMemo(
+    () => lookupHorizonSeries(forecast?.series_by_horizon, selectedHorizon),
+    [forecast, selectedHorizon]
+  );
 
   const bestModelId =
     summary?.best_model_primary_horizon ??
+    activeDatasetMeta?.best_model_primary ??
     activeDatasetMeta?.best_model_1h ??
-    (hasSonarBehavior ? 'T2_28M' : 'T1_28M');
+    (hasSonarBehavior ? 'T2_28M' : activeDatasetId === 'iot_5min' ? 'AquaPatch' : 'T1_28M');
   const referenceModelId = hasSonarBehavior ? 'T1' : 'P';
 
   const filteredMetricRows = useMemo(() => {
     if (!metrics) return [];
     return metrics.metrics
       .filter((r) => {
-        if (r.horizon_h !== selectedHorizon) return false;
+        if (Math.abs(r.horizon_h - selectedHorizon) >= 0.005) return false;
         if (r.subset_name !== subsetFilter) return false;
         if (!controls.showDelayed && r.model_id.includes('lag1')) return false;
         return true;
@@ -361,26 +453,42 @@ export function AdvancedTabs({
 
   const weeklyForHorizon = useMemo(() => {
     if (!metrics) return [];
-    return metrics.weekly.filter((w) => w.horizon_h === selectedHorizon);
+    return metrics.weekly.filter((w) => Math.abs(w.horizon_h - selectedHorizon) < 0.005);
   }, [metrics, selectedHorizon]);
 
   const comparisonRows = useMemo<Array<ComparisonRow & { id: string }>>(() => {
     const all = metrics?.comparisons ?? [];
-    const matched = all.filter((c) => c.horizon_h === selectedHorizon);
-    const list = matched.length > 0 ? matched : all.filter((c) => c.horizon_h === 1);
+    const matched = all.filter(
+      (c) => c.horizon_h !== null && c.horizon_h !== undefined && Math.abs(c.horizon_h - selectedHorizon) < 0.005
+    );
+    const list =
+      matched.length > 0
+        ? matched
+        : all.filter((c) => c.horizon_h === 1 || c.horizon_h === summary?.primary_horizon_h);
     return list.map((c, idx) => ({
       ...c,
       id: `${c.comparison ?? 'cmp'}-${c.horizon_h ?? idx}-${idx}`,
     }));
-  }, [metrics?.comparisons, selectedHorizon]);
+  }, [metrics?.comparisons, selectedHorizon, summary?.primary_horizon_h]);
 
   const activeEwBlock = useMemo<EarlyWarningBlock | null>(() => {
     const map = metrics?.early_warning_all_thresholds;
     if (map && ewThresholdKey && map[ewThresholdKey]) {
       const group = map[ewThresholdKey];
       const horizons = group.horizons ?? {};
-      const exactKey = `h${selectedHorizon}`;
-      if (horizons[exactKey]) return horizons[exactKey];
+      const minKey = `m${Math.round(selectedHorizon * 60)}`;
+      const hourKey = `h${selectedHorizon}`;
+      if (horizons[minKey]) return horizons[minKey];
+      if (horizons[hourKey]) return horizons[hourKey];
+      for (const block of Object.values(horizons)) {
+        if (
+          block?.horizon_h !== null &&
+          block?.horizon_h !== undefined &&
+          Math.abs(block.horizon_h - selectedHorizon) < 0.01
+        ) {
+          return block;
+        }
+      }
       if (horizons.h1) return horizons.h1;
       const firstKey = Object.keys(horizons)[0];
       if (firstKey) return horizons[firstKey];
@@ -405,30 +513,48 @@ export function AdvancedTabs({
   }, [activeEwBlock, controls.showDelayed]);
 
   const combinedManifest = useMemo(() => {
-    const all: Array<ManifestEntry & { id: string; group: ManifestGroupFilter }> = [];
-    for (const item of provenance?.data_manifest ?? []) {
-      all.push({
-        ...item,
-        group: 'GIFAS',
-        id: `gifas-${item.local_path ?? item.file_name ?? all.length}`,
+    const all: Array<ManifestEntry & { id: string; group: ManifestGroupKey }> = [];
+    if (provenance?.all_manifest_entries && provenance.all_manifest_entries.length > 0) {
+      provenance.all_manifest_entries.forEach((item, idx) => {
+        const g = (item.manifest_group ?? 'gifas') as ManifestGroupKey;
+        all.push({
+          ...item,
+          group: g,
+          id: `${g}-${item.local_path ?? item.file_name ?? idx}-${idx}`,
+        });
       });
+      return all;
     }
-    for (const item of provenance?.trout_manifest ?? []) {
-      all.push({
-        ...item,
-        group: 'Trout',
-        id: `trout-${item.local_path ?? item.file_name ?? all.length}`,
-      });
-    }
-    for (const item of provenance?.vision_manifest ?? []) {
-      all.push({
-        ...item,
-        group: 'Vision',
-        id: `vision-${item.local_path ?? item.file_name ?? all.length}`,
+    const sources: Array<{ group: ManifestGroupKey; rows: ManifestEntry[] }> = [
+      { group: 'gifas', rows: provenance?.data_manifest ?? [] },
+      { group: 'trout', rows: provenance?.trout_manifest ?? [] },
+      { group: 'vision', rows: provenance?.vision_manifest ?? [] },
+      { group: 'highfreq', rows: provenance?.highfreq_manifest ?? [] },
+      { group: 'feeding', rows: provenance?.feeding_manifest ?? [] },
+      { group: 'continuous_video', rows: provenance?.continuous_video_manifest ?? [] },
+    ];
+    for (const src of sources) {
+      src.rows.forEach((item, idx) => {
+        all.push({
+          ...item,
+          group: src.group,
+          id: `${src.group}-${item.local_path ?? item.file_name ?? idx}-${idx}`,
+        });
       });
     }
     return all;
   }, [provenance]);
+
+  const manifestCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const g of MANIFEST_GROUPS) {
+      counts[g] = 0;
+    }
+    for (const row of combinedManifest) {
+      counts[row.group] = (counts[row.group] ?? 0) + 1;
+    }
+    return counts;
+  }, [combinedManifest]);
 
   const filteredManifest = useMemo(() => {
     const q = manifestQuery.trim().toLowerCase();
@@ -465,7 +591,7 @@ export function AdvancedTabs({
         const isBest = bestMaeForView !== null && r.mae !== null && Math.abs(r.mae - bestMaeForView) < 1e-9;
         return (
           <span
-            className={`font-mono tabular-nums font-medium ${
+            className={`font-mono font-medium tabular-nums ${
               isBest ? 'text-[var(--teal-text)]' : 'text-[var(--ink-primary)]'
             }`}
           >
@@ -531,7 +657,7 @@ export function AdvancedTabs({
       align: 'right',
       render: (c) => (
         <span
-          className={`font-mono tabular-nums font-medium ${
+          className={`font-mono font-medium tabular-nums ${
             c.delta_mae !== null && c.delta_mae !== undefined
               ? c.delta_mae > 0
                 ? 'text-[var(--teal-text)]'
@@ -612,22 +738,18 @@ export function AdvancedTabs({
       header: 'Matched budget recall',
       align: 'right',
       render: (r) => (
-        <span className="font-mono tabular-nums font-medium">{formatPercent(r.matchedBudgetRecall, 1)}</span>
+        <span className="font-mono font-medium tabular-nums">{formatPercent(r.matchedBudgetRecall, 1)}</span>
       ),
     },
   ];
 
-  const manifestColumns: DataTableColumn<ManifestEntry & { id: string; group: ManifestGroupFilter }>[] = [
+  const manifestColumns: DataTableColumn<ManifestEntry & { id: string; group: ManifestGroupKey }>[] = [
     {
       key: 'group',
-      header: 'Dataset',
+      header: 'Group',
       render: (r) => (
-        <Badge
-          variant={
-            r.group === 'GIFAS' ? 'teal' : r.group === 'Trout' ? 'brand' : 'lavender'
-          }
-        >
-          {r.group}
+        <Badge variant={manifestBadgeVariant(r.group)}>
+          {formatManifestGroupLabel(r.group)}
         </Badge>
       ),
     },
@@ -669,26 +791,39 @@ export function AdvancedTabs({
   ];
 
   const tabs: TabItem<AdvancedTabId>[] = [
-    { id: 'forecast', label: 'Forecast lab', icon: <Activity className="h-3.5 w-3.5" /> },
+    { id: 'track1', label: 'Track 1: Oxygen lab', icon: <Activity className="h-3.5 w-3.5" /> },
+    { id: 'track2', label: 'Track 2: Camera lab', icon: <Camera className="h-3.5 w-3.5" /> },
     { id: 'audit', label: 'Data audit', icon: <Database className="h-3.5 w-3.5" /> },
-    { id: 'vision', label: 'Vision lab', icon: <Camera className="h-3.5 w-3.5" /> },
-    { id: 'decision', label: 'Decision and checks', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
+    { id: 'pilot', label: 'Dual track pilot', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
   ];
 
   const pd = summary?.primary_decision;
   const missingDiag = audit?.missing_sonar_diagnostic ?? metrics?.missing_sonar_diagnostic;
   const splitBounds = summary?.split_boundaries ?? forecast?.split_boundaries ?? audit?.split_boundaries;
+  const primaryHorizonLabel = formatHorizonLabel(
+    pd?.horizon_h ?? summary?.primary_horizon_h ?? 1,
+    horizonLabels,
+    pd?.horizon_min ?? summary?.primary_horizon_min
+  );
 
   const forecastFigureFile =
-    activeDatasetId === 'preore'
+    activeDatasetId === 'preore_20min'
+      ? 'preore_20min_forecast.png'
+      : activeDatasetId === 'iot_5min'
+      ? 'iot_5min_forecast.png'
+      : activeDatasetId === 'preore'
       ? 'preore_forecast.png'
       : activeDatasetId === 'royer'
       ? 'royer_forecast.png'
       : 'test_week_forecast.png';
 
   const forecastFigureCaption =
-    activeDatasetId === 'preore'
-      ? 'Preore held out trout raceway forecast comparing observed exit oxygen against Persistence, baselines, and Timestral 28M with inlet covariates.'
+    activeDatasetId === 'preore_20min'
+      ? 'Preore 20 min native raceway forecast comparing observed exit oxygen against Persistence, baselines, and Timestral 28M with inlet covariates.'
+      : activeDatasetId === 'iot_5min'
+      ? 'Oman IoT 5 min tilapia stream forecast showing how analog probe noise dominates short horizon swings relative to smooth models.'
+      : activeDatasetId === 'preore'
+      ? 'Preore hourly trout raceway forecast comparing observed exit oxygen against Persistence, baselines, and Timestral 28M.'
       : activeDatasetId === 'royer'
       ? 'Royer subset (Preore Campaign 1, 696 hours) held out forecast comparing observed outlet oxygen against Persistence and Timestral 28M.'
       : 'GIFAS held out test slice forecast showing observed oxygen at 12 m, sensor only T1, and behavior informed T2 with uncertainty envelope.';
@@ -698,13 +833,13 @@ export function AdvancedTabs({
       return ['Waiting for rolling origin test evaluation outputs to compute block bootstrap bounds.'];
     }
     return [
-      `Primary comparison: ${formatComparisonLabel(pd)} at ${pd.horizon_h ?? 1} hour horizon.`,
+      `Primary comparison: ${formatComparisonLabel(pd)} at ${primaryHorizonLabel} horizon.`,
       `Observed MAE difference: ${formatSigned(pd.delta_mae, dec)} ${unitLabel} with 95% confidence interval from ${formatSigned(pd.ci_low, dec)} to ${formatSigned(pd.ci_high, dec)}.`,
-      `Lag 1 error autocorrelation: ${formatNumber(pd.lag1_autocorr, 3)}. Estimated block length: ${formatInteger(pd.block_length)} hours.`,
+      `Lag 1 error autocorrelation: ${formatNumber(pd.lag1_autocorr, 3)}. Estimated block length: ${formatInteger(pd.block_length)} ticks.`,
       `Independent temporal blocks available: ${formatInteger(pd.n_independent_blocks)} (decision threshold requires at least 8 blocks).`,
       `Decision rule outcome: ${formatVerdictReason(pd.verdict_reason)}`,
     ];
-  }, [pd, unitLabel, dec]);
+  }, [pd, unitLabel, dec, primaryHorizonLabel]);
 
   const devPct =
     splitBounds?.dev_fraction !== null && splitBounds?.dev_fraction !== undefined
@@ -719,11 +854,18 @@ export function AdvancedTabs({
       ? Math.round(splitBounds.test_fraction * 100)
       : 20;
 
+  const isMinuteDataset = (audit?.cadence_minutes ?? activeDatasetMeta?.cadence_minutes ?? 60) < 60;
+  const observedLabel = isMinuteDataset ? 'Observed oxygen ticks' : 'Observed oxygen hours';
+  const totalCount =
+    isMinuteDataset
+      ? audit?.observed_oxygen_rows ?? summary?.observed_oxygen_rows ?? audit?.total_rows
+      : audit?.observed_oxygen_hours ?? summary?.observed_oxygen_hours;
+
   return (
     <div className="space-y-6">
       <Tabs items={tabs} activeId={activeTab} onChange={setActiveTab} variant="underline" />
 
-      {activeTab === 'forecast' ? (
+      {activeTab === 'track1' ? (
         <div className="space-y-6">
           <Card className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -735,7 +877,7 @@ export function AdvancedTabs({
                   {`Chronological held out evaluation in ${unitLabel}. Toggle overlays in Advanced controls above.`}
                 </p>
               </div>
-              <div className="w-[180px]">
+              <div className="w-[196px]">
                 <Select
                   id="forecast-horizon-select"
                   label="Forecast horizon"
@@ -751,6 +893,7 @@ export function AdvancedTabs({
               points={activeSeries}
               oxygenUnit={oxygenUnit}
               horizonH={selectedHorizon}
+              horizonLabel={selectedHorizonLabel}
               referenceModelId={referenceModelId}
               bestModelId={bestModelId}
               hasSonarBehavior={hasSonarBehavior}
@@ -772,7 +915,7 @@ export function AdvancedTabs({
                   {`Model evaluation table (${filteredMetricRows.length} models).`}
                 </h3>
                 <p className="text-[12.5px] text-[var(--ink-muted)]">
-                  {`${formatSubsetName(subsetFilter)} at ${selectedHorizon} hour horizon (${unitLabel}). Lowest MAE is highlighted.`}
+                  {`${formatSubsetName(subsetFilter)} at ${selectedHorizonLabel} horizon (${unitLabel}). Lowest MAE is highlighted.`}
                 </p>
               </div>
               {availableSubsets.length > 1 ? (
@@ -797,7 +940,6 @@ export function AdvancedTabs({
             />
           </Card>
 
-          {/* Paired Bootstrap Comparisons Table */}
           <Card className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -818,7 +960,6 @@ export function AdvancedTabs({
             />
           </Card>
 
-          {/* Weekly Delta + Bootstrap Summary */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {weeklyForHorizon.length > 0 ? (
               <Card className="space-y-3">
@@ -859,7 +1000,7 @@ export function AdvancedTabs({
                   <div className="flex items-center gap-1.5">
                     {pd?.block_length ? (
                       <Badge variant="default">
-                        <span className="tabular-nums">{`${pd.block_length} h block`}</span>
+                        <span className="tabular-nums">{`${pd.block_length} tick block`}</span>
                       </Badge>
                     ) : null}
                     <Badge variant="teal">
@@ -892,7 +1033,6 @@ export function AdvancedTabs({
             </div>
           </div>
 
-          {/* Early Warning Benchmark */}
           {activeEwBlock ? (
             <Card className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -904,7 +1044,7 @@ export function AdvancedTabs({
                     </h3>
                   </div>
                   <p className="text-[12.5px] text-[var(--ink-muted)] tabular-nums">
-                    {`Threshold ${formatNumber(activeEwBlock.threshold, oxygenUnit === 'mg/L' ? 3 : 2)} ${unitLabel}, ${formatInteger(activeEwBlock.episode_count)} episodes over ${formatNumber(activeEwBlock.total_evaluated_days, 1)} evaluated days (${activeEwBlock.horizon_h ?? 1} hour horizon).`}
+                    {`Threshold ${formatNumber(activeEwBlock.threshold, oxygenUnit === 'mg/L' ? 3 : 2)} ${unitLabel}, ${formatInteger(activeEwBlock.episode_count)} episodes over ${formatNumber(activeEwBlock.total_evaluated_days, 1)} evaluated days (${formatHorizonLabel(activeEwBlock.horizon_h ?? selectedHorizon, horizonLabels)} horizon).`}
                   </p>
                 </div>
                 {ewThresholdKeys.length > 0 ? (
@@ -935,7 +1075,8 @@ export function AdvancedTabs({
             </Card>
           ) : null}
 
-          {/* Dataset specific Forecast Figure + Cross Dataset MAE Comparison */}
+          <AerationReplayCard replay={aerationReplay} figureUrl={figureUrl} />
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <FigureFrame
               src={figureUrl(forecastFigureFile)}
@@ -944,11 +1085,15 @@ export function AdvancedTabs({
             />
             <FigureFrame
               src={figureUrl('cross_dataset_mae.png')}
-              alt="Cross dataset MAE comparison chart across GIFAS, Preore, and Royer"
-              caption="Cross site MAE comparison showing Persistence, Ridge linear (OLS), Residual XGBoost, AquaPatch, Timestral 5M, and Timestral 28M across all three datasets."
+              alt="Cross dataset MAE comparison chart across all five benchmark datasets"
+              caption="Cross site MAE comparison showing Persistence, Ridge linear (OLS), Residual XGBoost, AquaPatch, Timestral 5M, and Timestral 28M across all datasets."
             />
           </div>
         </div>
+      ) : null}
+
+      {activeTab === 'track2' ? (
+        <Track2CameraPanel track2={track2Camera} vision={vision} figureUrl={figureUrl} />
       ) : null}
 
       {activeTab === 'audit' ? (
@@ -963,25 +1108,31 @@ export function AdvancedTabs({
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Card className="space-y-2">
-              <p className="text-[12px] font-medium text-[var(--ink-muted)]">Observed oxygen hours</p>
+              <p className="text-[12px] font-medium text-[var(--ink-muted)]">{observedLabel}</p>
               <p className="text-[28px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
-                {formatInteger(audit?.observed_oxygen_hours ?? summary?.observed_oxygen_hours)}
+                {formatInteger(totalCount)}
               </p>
               <p className="text-[12px] text-[var(--ink-secondary)]">
-                {`Out of ${formatInteger(audit?.total_rows ?? summary?.total_hours)} total hourly timestamps`}
+                {`Out of ${formatInteger(audit?.total_rows ?? summary?.total_hours)} total timeline rows (${activeDatasetMeta?.cadence_label ?? '1 h'} cadence)`}
               </p>
             </Card>
 
             <Card className="flex items-center justify-between gap-4">
               <div className="space-y-2">
                 <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-                  {hasSonarBehavior ? 'Paired oxygen and sonar' : 'Observed coverage rate'}
+                  {hasSonarBehavior
+                    ? 'Paired oxygen and sonar'
+                    : audit?.step_diff_mad_sigma !== undefined && audit?.step_diff_mad_sigma !== null
+                    ? 'Probe step MAD sigma'
+                    : 'Observed coverage rate'}
                 </p>
                 <p className="text-[28px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
                   {hasSonarBehavior
                     ? formatInteger(
                         audit?.paired_oxygen_and_sonar_hours ?? summary?.paired_oxygen_and_sonar_hours
                       )
+                    : audit?.step_diff_mad_sigma !== undefined && audit?.step_diff_mad_sigma !== null
+                    ? `${formatNumber(audit.step_diff_mad_sigma, 3)} ${unitLabel}`
                     : audit?.total_rows && audit?.observed_oxygen_hours
                     ? `${formatNumber((audit.observed_oxygen_hours / audit.total_rows) * 100, 1)}%`
                     : 'n/a'}
@@ -989,6 +1140,10 @@ export function AdvancedTabs({
                 <p className="text-[12px] text-[var(--ink-secondary)]">
                   {hasSonarBehavior
                     ? `Target probe depth ${audit?.probe_depths_m?.[0] ?? 12} m (${unitLabel})`
+                    : audit?.step_diff_mad_sigma !== undefined && audit?.step_diff_mad_sigma !== null
+                    ? activeDatasetId === 'iot_5min'
+                      ? 'Analog galvanic probe (4.9x noisier than optical)'
+                      : 'Optical DO probe step noise floor'
                     : `Unit: ${unitLabel} (no sonar stream)`}
                 </p>
               </div>
@@ -996,7 +1151,7 @@ export function AdvancedTabs({
                 value={
                   hasSonarBehavior
                     ? audit?.paired_oxygen_and_sonar_hours ?? summary?.paired_oxygen_and_sonar_hours ?? 0
-                    : audit?.observed_oxygen_hours ?? 0
+                    : totalCount ?? 0
                 }
                 max={
                   hasSonarBehavior
@@ -1012,11 +1167,17 @@ export function AdvancedTabs({
               <p className="text-[12px] font-medium text-[var(--ink-muted)]">Longest oxygen gap</p>
               <p className="text-[28px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
                 {audit?.longest_oxygen_gap_hours !== undefined && audit?.longest_oxygen_gap_hours !== null
-                  ? `${formatNumber(audit.longest_oxygen_gap_hours, 0)} h`
+                  ? audit.longest_oxygen_gap_hours < 1
+                    ? `${Math.round(audit.longest_oxygen_gap_hours * 60)} min`
+                    : `${formatNumber(audit.longest_oxygen_gap_hours, 0)} h`
                   : 'n/a'}
               </p>
               <p className="text-[12px] text-[var(--ink-secondary)]">
-                {activeDatasetId === 'preore'
+                {activeDatasetId === 'preore_20min'
+                  ? 'Contiguous 4,954 ticks with zero gaps'
+                  : activeDatasetId === 'iot_5min'
+                  ? 'Contiguous 515 windows over 42.92 h'
+                  : activeDatasetId === 'preore'
                   ? 'Seasonal hiatus separating three campaigns'
                   : activeDatasetId === 'royer'
                   ? 'Continuous 29 day Campaign 1 record'
@@ -1025,9 +1186,17 @@ export function AdvancedTabs({
             </Card>
           </div>
 
-          {activeDatasetId === 'gifas' ? (
+          {activeDatasetId === 'preore_20min' ? (
+            <Alert variant="warning" title="Masked acute dips and nitrate drift caveats.">
+              Native 20 min sampling exposes nearly 1.0 mg/L of acute hypoxia masked by hourly averaging (5.84 mg/L raw min vs 6.81 mg/L hourly mean). Exit nitrate drifted up to 3,994.88 mg/L and was excluded from covariates.
+            </Alert>
+          ) : activeDatasetId === 'iot_5min' ? (
+            <Alert variant="warning" title="Analog galvanic probe noise floor.">
+              Low cost analog probe step difference MAD sigma is 0.583 mg/L (4.9x higher than Preore optical probe noise). Operational flags in aggregated_data.csv are identically zero and were excluded. Zero test rows drop below 7.0 mg/L.
+            </Alert>
+          ) : activeDatasetId === 'gifas' ? (
             <Alert variant="warning" title="Sensor outage and air exposure caveats.">
-              Between August 25 and August 27, 2019, salinity plunged below 25 PSU and air temperature spiked while oxygen jumped upon resubmersion. Those readings remain flagged transparently rather than silently imputed. No real telemetry delay log is included in the Zenodo archive.
+              Between August 25 and August 27, 2019, salinity plunged below 25 PSU and air temperature spiked while oxygen jumped upon resubmersion. Those readings remain flagged transparently rather than silently imputed.
             </Alert>
           ) : activeDatasetId === 'preore' ? (
             <Alert variant="warning" title="Campaign gaps and nitrate drift caveats.">
@@ -1039,7 +1208,6 @@ export function AdvancedTabs({
             </Alert>
           )}
 
-          {/* Dataset specific audit figures */}
           {activeDatasetId === 'gifas' ? (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <FigureFrame
@@ -1053,6 +1221,18 @@ export function AdvancedTabs({
                 caption="One paired week comparing dissolved oxygen at 12 m with weighted school depth."
               />
             </div>
+          ) : activeDatasetId === 'preore_20min' ? (
+            <FigureFrame
+              src={figureUrl('preore_20min_series.png')}
+              alt="Preore 20 minute native outlet and inlet dissolved oxygen series"
+              caption="Preore Campaign 3 native 20 min dissolved oxygen time series showing masked acute daytime drops relative to hourly averaging."
+            />
+          ) : activeDatasetId === 'iot_5min' ? (
+            <FigureFrame
+              src={figureUrl('iot_5min_series.png')}
+              alt="Oman IoT 5 minute Nile tilapia dissolved oxygen series"
+              caption="Oman IoT 5 min pond Segment S3 stream illustrating high analog probe step variance (MAD sigma 0.583 mg/L) over 42.92 hours."
+            />
           ) : activeDatasetId === 'preore' ? (
             <FigureFrame
               src={figureUrl('preore_coverage.png')}
@@ -1174,30 +1354,32 @@ export function AdvancedTabs({
                   {`Combined provenance manifest (${formatInteger(combinedManifest.length)} files).`}
                 </h3>
                 <p className="text-[12.5px] text-[var(--ink-muted)]">
-                  {`Showing ${formatInteger(filteredManifest.length)} verified entries across GIFAS, trout archives, and BoostCompTrack vision with SHA256 hashes.`}
+                  {`Showing ${formatInteger(filteredManifest.length)} verified entries across all six groups with SHA256 hashes.`}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Tabs
-                  variant="pill"
-                  activeId={manifestGroup}
-                  onChange={setManifestGroup}
-                  items={[
-                    { id: 'all', label: 'All', count: combinedManifest.length },
-                    { id: 'GIFAS', label: 'GIFAS', count: provenance?.data_manifest_count ?? 0 },
-                    { id: 'Trout', label: 'Trout', count: provenance?.trout_manifest_count ?? 0 },
-                    { id: 'Vision', label: 'Vision', count: provenance?.vision_manifest_count ?? 0 },
-                  ]}
+              <div className="w-[240px]">
+                <SearchInput
+                  value={manifestQuery}
+                  onChange={(e) => setManifestQuery(e.target.value)}
+                  placeholder="Filter manifest files"
+                  shortcut=""
                 />
-                <div className="w-[240px]">
-                  <SearchInput
-                    value={manifestQuery}
-                    onChange={(e) => setManifestQuery(e.target.value)}
-                    placeholder="Filter manifest files"
-                    shortcut=""
-                  />
-                </div>
               </div>
+            </div>
+            <div className="overflow-x-auto pb-1">
+              <Tabs
+                variant="pill"
+                activeId={manifestGroup}
+                onChange={setManifestGroup}
+                items={[
+                  { id: 'all', label: 'All', count: combinedManifest.length },
+                  ...MANIFEST_GROUPS.map((g) => ({
+                    id: g,
+                    label: formatManifestGroupLabel(g),
+                    count: manifestCounts[g] ?? 0,
+                  })),
+                ]}
+              />
             </div>
             <div className="max-h-[480px] overflow-y-auto rounded-[12px]">
               <DataTable
@@ -1210,11 +1392,7 @@ export function AdvancedTabs({
         </div>
       ) : null}
 
-      {activeTab === 'vision' ? (
-        <VisionLabPanel vision={vision} figureUrl={figureUrl} />
-      ) : null}
-
-      {activeTab === 'decision' ? (
+      {activeTab === 'pilot' ? (
         <div className="space-y-6">
           <PilotProtocolPanel protocol={pilotProtocol} />
 
@@ -1233,7 +1411,7 @@ export function AdvancedTabs({
                       <th className="px-3 py-2 font-medium">Split</th>
                       <th className="px-3 py-2 font-medium">Start UTC</th>
                       <th className="px-3 py-2 font-medium">End UTC</th>
-                      <th className="px-3 py-2 text-right font-medium">Hours</th>
+                      <th className="px-3 py-2 text-right font-medium">{isMinuteDataset ? 'Ticks' : 'Hours'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -1272,7 +1450,11 @@ export function AdvancedTabs({
                 </table>
               </div>
               <p className="text-[12px] text-[var(--ink-muted)]">
-                {`Embargo check passed: ${summary?.embargo_check?.passed ? 'Yes' : 'Pending'} (${formatInteger(summary?.embargo_check?.n_total_violations as number | undefined)} crossing targets across ${formatInteger(summary?.embargo_check?.n_rows_checked as number | undefined)} rows).`}
+                {`Embargo check passed: ${summary?.embargo_check?.passed ? 'Yes' : 'Pending'} (${formatInteger(
+                  (summary?.embargo_check?.n_total_violations ??
+                    ((Number(summary?.embargo_check?.dev_into_val ?? 0) +
+                      Number(summary?.embargo_check?.val_into_test ?? 0)))) as number
+                )} crossing targets).`}
               </p>
             </Card>
 
@@ -1317,7 +1499,7 @@ export function AdvancedTabs({
                 <div className="flex items-center justify-between gap-2 pb-1">
                   <span className="text-[var(--ink-muted)]">Context window</span>
                   <span className="font-mono tabular-nums text-[var(--ink-primary)]">
-                    {`${provenance?.benchmark_config?.context_window ?? 512} hours`}
+                    {`${provenance?.benchmark_config?.context_window ?? 512} steps`}
                   </span>
                 </div>
               </div>
@@ -1340,17 +1522,20 @@ export function AdvancedTabs({
             </div>
             <pre className="whitespace-pre-wrap break-words rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4 font-mono text-[12px] leading-relaxed text-[var(--ink-primary)]">
 {`python -m src.forecast.run_benchmark \\
-  --config configs/benchmark.yaml \\
-  --data data/paired.parquet \\
-  --out results/predictions.parquet \\
+  --config configs/preore_20min.yaml \\
+  --data data/preore_20min.parquet \\
+  --out results/preore_20min_predictions.parquet \\
   --split test --only-evaluable-origins
 
 python -m src.forecast.run_benchmark \\
-  --config configs/preore.yaml \\
-  --data data/preore.parquet \\
-  --out results/preore_predictions.parquet \\
+  --config configs/iot_5min.yaml \\
+  --data data/iot_5min.parquet \\
+  --out results/iot_5min_predictions.parquet \\
   --split test --only-evaluable-origins
 
+python -m src.forecast.aeration_replay
+python -m src.vision.feeding_benchmark
+python -m src.vision.continuous_anomaly
 python -m src.vision.benchmark_vision
 
 python -m src.eval.export_web_data \\
@@ -1363,7 +1548,7 @@ uvicorn src.api.server:app --reload --port 8000`}
 
           <Card className="space-y-3">
             <h3 className="text-[17px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
-              Decision memo.
+              Dual Track decision memo.
             </h3>
             {summary?.decision_memo_markdown ? (
               <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-5">
@@ -1372,7 +1557,11 @@ uvicorn src.api.server:app --reload --port 8000`}
             ) : (
               <div className="space-y-2.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
                 <p>
-                  <strong className="font-medium text-[var(--ink-primary)]">Dataset: </strong>
+                  <strong className="font-medium text-[var(--ink-primary)]">Architecture: </strong>
+                  Fishstral separates Track 1 (sensor first short horizon oxygen control at 1 to 20 min cadence with industrial optical probes and proactive quantile triggers) from Track 2 (standalone camera intelligence for feeding cessation, continuous occlusion tracking, and school anomalies).
+                </p>
+                <p>
+                  <strong className="font-medium text-[var(--ink-primary)]">Active dataset: </strong>
                   {activeDatasetMeta?.label ?? activeDatasetId} ({unitLabel}).
                 </p>
                 <p>
@@ -1384,7 +1573,8 @@ uvicorn src.api.server:app --reload --port 8000`}
                   {formatVerdictLabel(pd?.verdict)}. {formatVerdictReason(pd?.verdict_reason)}
                 </p>
                 <p>
-                  Recommendation for a French trout farm pilot: retain calibrated optical dissolved oxygen probes as the authoritative alerting anchor, execute the passive shadow protocol above, and gate any operational behavior covariate on positive out of sample block bootstrap evidence with sufficient natural low oxygen excursions.
+                  <strong className="font-medium text-[var(--ink-primary)]">Recommendation: </strong>
+                  Execute the Dual Track French rainbow trout raceway passive pilot using industrial optical DO probes, NTP synced UTC flow and feeder logs, calibrated overhead and angled cameras, multi day baseline anomaly models, and strict cross tank feeding evaluation.
                 </p>
               </div>
             )}

@@ -1,0 +1,315 @@
+{
+  "generated_utc": "2026-12-31T09:47:07Z",
+  "dataset": {
+    "name": "BoostCompTrack",
+    "doi": "10.5281/zenodo.16880877",
+    "license": "cc-by-4.0",
+    "clip_file": "20240508_121121_1715170281739114875_Korsneset_Merd07_22228352_B2Ave_cAIge.avi-0000_00h02m40s_00h00m40s_win.avi",
+    "md5": "65768e42ecd754662f1e3451dfdf44da",
+    "sha256": "a58dc321076649e8a64dd8e88603208bdc8d71a41c941f29c483225253ada7ce",
+    "size_bytes": 78879666,
+    "source_url_web": "https://zenodo.org/records/16880877/files/20240508_121121_1715170281739114875_Korsneset_Merd07_22228352_B2Ave_cAIge.avi-0000_00h02m40s_00h00m40s_win.avi?download=1",
+    "source_url_api": "https://zenodo.org/api/records/16880877/files/20240508_121121_1715170281739114875_Korsneset_Merd07_22228352_B2Ave_cAIge.avi-0000_00h02m40s_00h00m40s_win.avi/content",
+    "paired_with_gifas": false,
+    "paired_with_preore": false
+  },
+  "video": {
+    "file_name": "20240508_121121_1715170281739114875_Korsneset_Merd07_22228352_B2Ave_cAIge.avi-0000_00h02m40s_00h00m40s_win.avi",
+    "resolution_width": 1224,
+    "resolution_height": 1024,
+    "native_fps": 25.0,
+    "reported_native_frames": 1000,
+    "reported_duration_s": 40.0,
+    "effective_duration_s": 39.84,
+    "sample_fps": 5.0,
+    "frame_spacing_s": 0.2,
+    "total_frames_processed": 200
+  },
+  "detector_config": {
+    "weights_path": "/Volumes/Crucial X9/Fishstral/data/raw/vision/yolo_cs_train/runs/salmon_yolov8n/weights/best.pt",
+    "imgsz": 640,
+    "conf_threshold": 0.35,
+    "nms_iou_threshold": 0.5,
+    "max_detections_per_frame": 300,
+    "device": "mps",
+    "valid_pixel_threshold": 8,
+    "resolved_device": "mps"
+  },
+  "bytetrack_config": {
+    "track_high_thresh": 0.35,
+    "track_low_thresh": 0.1,
+    "new_track_thresh": 0.35,
+    "match_thresh_high": 0.25,
+    "match_thresh_low": 0.15,
+    "match_thresh_unconfirmed": 0.3,
+    "track_buffer": 3,
+    "min_hits": 1,
+    "fuse_score": true,
+    "process_noise": 0.01,
+    "measurement_noise": 0.1
+  },
+  "tracking_metrics": {
+    "visible_count_mean": 36.06,
+    "visible_count_max": 58,
+    "active_tracks_mean": 48.63,
+    "active_tracks_max": 81,
+    "total_tracks_created": 824,
+    "total_tracks_removed": 799,
+    "unique_confirmed_tracks": 824,
+    "unique_tentative_tracks": 0,
+    "mean_track_len_frames": 11.8,
+    "max_track_len_frames": 123,
+    "mean_track_duration_s": 2.36,
+    "max_track_duration_s": 24.6,
+    "stage1_matches": 6389,
+    "stage2_recoveries": 2514,
+    "unconfirmed_matches": 0,
+    "stage2_recovery_share": 0.2824
+  },
+  "latency_ms_per_frame": {
+    "detect_ms": {
+      "mean": 129.37,
+      "std": 108.3,
+      "median": 89.38,
+      "p95": 313.85
+    },
+    "track_ms": {
+      "mean": 3.4,
+      "std": 2.93,
+      "median": 2.43,
+      "p95": 9.23
+    },
+    "features_ms": {
+      "mean": 145.07,
+      "std": 103.54,
+      "median": 108.2,
+      "p95": 321.95
+    },
+    "total_ms": {
+      "mean": 277.85,
+      "std": 192.16,
+      "median": 203.17,
+      "p95": 632.34
+    },
+    "effective_fps": 3.6
+  },
+  "anomaly_detector": {
+    "feature_cols": [
+      "active_tracks_mean",
+      "optical_flow_mean_px",
+      "optical_flow_p95_px",
+      "surface_zone_share",
+      "inlet_crowding_index",
+      "spatial_entropy",
+      "school_dispersion_norm"
+    ],
+    "baseline_seconds": [
+      0,
+      19
+    ],
+    "n_baseline_seconds": 20,
+    "mad_z_threshold": 3.5,
+    "isoforest_seed": 42,
+    "isoforest_n_estimators": 200,
+    "isoforest_baseline_median": 0.4854,
+    "isoforest_baseline_max": 0.6027,
+    "isoforest_threshold": 0.6527,
+    "anomaly_score_definition": "max(mad_max_z / mad_z_threshold, isoforest_score / isoforest_threshold); alert triggered when anomaly_score >= 1.0",
+    "baseline_feature_stats": {
+      "active_tracks_mean": {
+        "median": 59.8,
+        "raw_mad_scaled": 18.236,
+        "std": 13.1532,
+        "effective_scale": 18.236
+      },
+      "optical_flow_mean_px": {
+        "median": 13.114,
+        "raw_mad_scaled": 4.2491,
+        "std": 3.8593,
+        "effective_scale": 4.2491
+      },
+      "optical_flow_p95_px": {
+        "median": 45.301,
+        "raw_mad_scaled": 16.7489,
+        "std": 12.6681,
+        "effective_scale": 16.7489
+      },
+      "surface_zone_share": {
+        "median": 0.5112,
+        "raw_mad_scaled": 0.0275,
+        "std": 0.0317,
+        "effective_scale": 0.03
+      },
+      "inlet_crowding_index": {
+        "median": -0.3861,
+        "raw_mad_scaled": 0.0927,
+        "std": 0.1354,
+        "effective_scale": 0.0927
+      },
+      "spatial_entropy": {
+        "median": 0.9291,
+        "raw_mad_scaled": 0.0209,
+        "std": 0.0151,
+        "effective_scale": 0.0209
+      },
+      "school_dispersion_norm": {
+        "median": 0.0517,
+        "raw_mad_scaled": 0.0061,
+        "std": 0.0078,
+        "effective_scale": 0.0061
+      }
+    }
+  },
+  "baseline_normal_evaluation": {
+    "evaluation_seconds": [
+      20,
+      39
+    ],
+    "n_evaluation_seconds": 20,
+    "in_sample_baseline_alerts": 1,
+    "false_alarm_count": 11,
+    "false_alarm_rate": 0.55,
+    "false_alerts_per_minute": 33.0,
+    "mad_only_false_alarms": 11,
+    "isoforest_only_false_alarms": 0,
+    "false_alarms_by_dominant_feature": {
+      "spatial_entropy": 1,
+      "surface_zone_share": 3,
+      "inlet_crowding_index": 5,
+      "school_dispersion_norm": 2
+    },
+    "persistence_ablation_post_hoc": {
+      "note": "Diagnostic comparison only; primary evaluation uses raw 1 second causal alerts.",
+      "consecutive_2s_alerts": 6,
+      "consecutive_2s_rate": 0.3,
+      "consecutive_3s_alerts": 2,
+      "consecutive_3s_rate": 0.1
+    },
+    "test_mad_max_z_mean": 3.6794,
+    "test_mad_max_z_max": 5.8044,
+    "test_isoforest_mean": 0.5629,
+    "test_isoforest_max": 0.6311,
+    "test_anomaly_score_mean": 1.1119,
+    "test_anomaly_score_max": 1.6584,
+    "flagged_seconds": [
+      21,
+      22,
+      24,
+      25,
+      26,
+      31,
+      34,
+      35,
+      37,
+      38,
+      39
+    ]
+  },
+  "is_offline_fault_injection": true,
+  "offline_fault_injection_note": "Offline sensitivity check computed on independent copies of the untouched normal baseline signal stream (seconds 20 to 39) with synthetic fault perturbations injected at second 26. These are NOT field hypoxia events.",
+  "offline_fault_injection_results": {
+    "sudden_freeze_lethargy": {
+      "is_offline_fault_injection": true,
+      "description": "65% drop in optical_flow_mean_px and optical_flow_p95_px starting at second 26",
+      "injected_channels": [
+        "optical_flow_mean_px",
+        "optical_flow_p95_px"
+      ],
+      "onset_second": 26,
+      "detected": true,
+      "detection_delay_s": 0,
+      "confounded_by_baseline_drift_at_onset": true,
+      "injected_channel_detected": false,
+      "injected_channel_delay_s": null,
+      "injected_channel_peak_z": 2.7069,
+      "onset_score_delta_vs_normal": 0.0,
+      "mean_score_delta_vs_normal": 0.0094,
+      "max_score_delta_vs_normal": 0.0521,
+      "pre_injection_false_alarms": 4,
+      "post_injection_recall": 0.5,
+      "post_injection_alert_count": 7,
+      "post_injection_seconds": 14,
+      "peak_mad_z": 5.8044,
+      "peak_isoforest_score": 0.6377,
+      "peak_anomaly_score": 1.6584,
+      "first_trigger_dominant_feature": "inlet_crowding_index"
+    },
+    "panic_burst_shock": {
+      "is_offline_fault_injection": true,
+      "description": "180% increase in optical_flow_mean_px and optical_flow_p95_px plus 20% shift in spatial_entropy (clipped to [0, 1]) starting at second 26",
+      "injected_channels": [
+        "optical_flow_mean_px",
+        "optical_flow_p95_px",
+        "spatial_entropy"
+      ],
+      "onset_second": 26,
+      "detected": true,
+      "detection_delay_s": 0,
+      "confounded_by_baseline_drift_at_onset": true,
+      "injected_channel_detected": true,
+      "injected_channel_delay_s": 0,
+      "injected_channel_peak_z": 8.1961,
+      "onset_score_delta_vs_normal": 0.2359,
+      "mean_score_delta_vs_normal": 0.3831,
+      "max_score_delta_vs_normal": 1.2362,
+      "pre_injection_false_alarms": 4,
+      "post_injection_recall": 0.8571,
+      "post_injection_alert_count": 12,
+      "post_injection_seconds": 14,
+      "peak_mad_z": 8.1961,
+      "peak_isoforest_score": 0.6511,
+      "peak_anomaly_score": 2.3417,
+      "first_trigger_dominant_feature": "optical_flow_mean_px"
+    },
+    "surface_crowding_ramp": {
+      "is_offline_fault_injection": true,
+      "description": "linear 5 second ramp adding up to +0.35 to surface_zone_share (clipped to [0, 1]) over seconds 26 to 30, held through second 39",
+      "injected_channels": [
+        "surface_zone_share"
+      ],
+      "onset_second": 26,
+      "detected": true,
+      "detection_delay_s": 0,
+      "confounded_by_baseline_drift_at_onset": true,
+      "injected_channel_detected": true,
+      "injected_channel_delay_s": 1,
+      "injected_channel_peak_z": 15.4867,
+      "onset_score_delta_vs_normal": 0.0,
+      "mean_score_delta_vs_normal": 1.6435,
+      "max_score_delta_vs_normal": 3.3334,
+      "pre_injection_false_alarms": 4,
+      "post_injection_recall": 1.0,
+      "post_injection_alert_count": 14,
+      "post_injection_seconds": 14,
+      "peak_mad_z": 15.4867,
+      "peak_isoforest_score": 0.6466,
+      "peak_anomaly_score": 4.4248,
+      "first_trigger_dominant_feature": "inlet_crowding_index"
+    },
+    "inlet_piling_shift": {
+      "is_offline_fault_injection": true,
+      "description": "+0.45 step shift in inlet_crowding_index (clipped to [-1, 1]) starting at second 26",
+      "injected_channels": [
+        "inlet_crowding_index"
+      ],
+      "onset_second": 26,
+      "detected": true,
+      "detection_delay_s": 0,
+      "confounded_by_baseline_drift_at_onset": true,
+      "injected_channel_detected": true,
+      "injected_channel_delay_s": 0,
+      "injected_channel_peak_z": 10.6607,
+      "onset_score_delta_vs_normal": 1.3876,
+      "mean_score_delta_vs_normal": 0.8489,
+      "max_score_delta_vs_normal": 1.3876,
+      "pre_injection_false_alarms": 4,
+      "post_injection_recall": 1.0,
+      "post_injection_alert_count": 14,
+      "post_injection_seconds": 14,
+      "peak_mad_z": 10.6607,
+      "peak_isoforest_score": 0.6532,
+      "peak_anomaly_score": 3.0459,
+      "first_trigger_dominant_feature": "inlet_crowding_index"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  AerationReplayData,
   AuditData,
   DataSourceMode,
   DatasetEntry,
@@ -15,6 +16,7 @@ import type {
   PilotProtocolData,
   ProvenanceData,
   SummaryData,
+  Track2CameraData,
   VisionData,
   WeeklyDeltaPoint,
 } from '../lib/types';
@@ -31,7 +33,7 @@ function isPending(obj: unknown): boolean {
   return rec.status === 'pending' || rec.status === 'unavailable' || rec.status === 'not_available';
 }
 
-async function fetchJsonSafe(url: string, timeoutMs = 2000): Promise<Record<string, unknown> | null> {
+async function fetchJsonSafe(url: string, timeoutMs = 2500): Promise<Record<string, unknown> | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -58,7 +60,7 @@ function normalizeDatasets(raw: Record<string, unknown> | null): DatasetsIndex |
   if (list.length === 0) return null;
   return {
     exported_utc: raw.exported_utc ? String(raw.exported_utc) : undefined,
-    default_dataset_id: (raw.default_dataset_id as DatasetId) ?? 'gifas',
+    default_dataset_id: (raw.default_dataset_id as DatasetId) ?? 'preore_20min',
     overlap_audit:
       raw.overlap_audit && typeof raw.overlap_audit === 'object'
         ? (raw.overlap_audit as DatasetsIndex['overlap_audit'])
@@ -72,6 +74,17 @@ function normalizePilotProtocol(raw: Record<string, unknown> | null): PilotProto
   return raw as unknown as PilotProtocolData;
 }
 
+function normalizeAerationReplay(raw: Record<string, unknown> | null): AerationReplayData | null {
+  if (!raw || isPending(raw)) return null;
+  if (!raw.thresholds || typeof raw.thresholds !== 'object') return null;
+  return raw as unknown as AerationReplayData;
+}
+
+function normalizeTrack2Camera(raw: Record<string, unknown> | null): Track2CameraData | null {
+  if (!raw || isPending(raw)) return null;
+  return raw as unknown as Track2CameraData;
+}
+
 function normalizeSummary(raw: Record<string, unknown> | null): SummaryData | null {
   if (!raw || isPending(raw)) return null;
   const pd =
@@ -82,6 +95,7 @@ function normalizeSummary(raw: Record<string, unknown> | null): SummaryData | nu
   const mergedDecision = {
     comparison: pd.comparison ? String(pd.comparison) : null,
     horizon_h: toNum(pd.horizon_h ?? raw.primary_horizon_h),
+    horizon_min: toNum(pd.horizon_min ?? raw.primary_horizon_min),
     split: pd.split ? String(pd.split) : null,
     subset_name: pd.subset_name ? String(pd.subset_name) : null,
     oxygen_unit: pd.oxygen_unit ? String(pd.oxygen_unit) : null,
@@ -112,11 +126,19 @@ function normalizeSummary(raw: Record<string, unknown> | null): SummaryData | nu
     ...(raw as unknown as SummaryData),
     primary_decision: mergedDecision,
     primary_horizon_h: mergedDecision.horizon_h ?? toNum(raw.primary_horizon_h),
-    oxygen_unit: String(raw.oxygen_unit ?? 'pct_sat'),
+    primary_horizon_min: mergedDecision.horizon_min ?? toNum(raw.primary_horizon_min),
+    oxygen_unit: String(raw.oxygen_unit ?? 'mg/L'),
     paired_oxygen_and_sonar_hours: toNum(raw.paired_oxygen_and_sonar_hours ?? raw.paired_hours),
     observed_oxygen_hours: toNum(raw.observed_oxygen_hours),
+    observed_oxygen_rows: toNum(raw.observed_oxygen_rows),
     total_hours: toNum(raw.total_hours),
     figures: Array.isArray(raw.figures) ? raw.figures.map(String) : [],
+    horizons: Array.isArray(raw.horizons) ? raw.horizons.map(Number) : undefined,
+    horizons_min: Array.isArray(raw.horizons_min) ? raw.horizons_min.map(Number) : undefined,
+    horizon_labels:
+      raw.horizon_labels && typeof raw.horizon_labels === 'object'
+        ? (raw.horizon_labels as Record<string, string>)
+        : undefined,
   };
 }
 
@@ -130,6 +152,7 @@ function normalizeMetrics(raw: Record<string, unknown> | null): MetricsData | nu
     split: r.split ? String(r.split) : undefined,
     subset_name: String(r.subset_name ?? 'sensor_all_hours'),
     horizon_h: Number(r.horizon_h ?? 1),
+    horizon_min: toNum(r.horizon_min),
     model_id: String(r.model_id ?? ''),
     oxygen_unit: r.oxygen_unit ? String(r.oxygen_unit) : undefined,
     n_origins: Number(r.n_origins ?? 0),
@@ -178,8 +201,14 @@ function normalizeMetrics(raw: Record<string, unknown> | null): MetricsData | nu
   }
 
   return {
-    oxygen_unit: String(raw.oxygen_unit ?? 'pct_sat'),
+    oxygen_unit: String(raw.oxygen_unit ?? 'mg/L'),
+    cadence_minutes: toNum(raw.cadence_minutes),
     horizons: Array.isArray(raw.horizons) ? raw.horizons.map(Number) : [1, 3, 6, 12, 24],
+    horizons_min: Array.isArray(raw.horizons_min) ? raw.horizons_min.map(Number) : undefined,
+    horizon_labels:
+      raw.horizon_labels && typeof raw.horizon_labels === 'object'
+        ? (raw.horizon_labels as Record<string, string>)
+        : undefined,
     metrics,
     weekly: Array.from(weeklyMap.values()).sort((a, b) =>
       a.week_start_utc.localeCompare(b.week_start_utc)
@@ -221,6 +250,7 @@ function normalizeForecast(raw: Record<string, unknown> | null): ForecastData | 
         return {
           time_utc: String(r.time_utc ?? ''),
           horizon_h: Number(r.horizon_h ?? hKey),
+          horizon_min: toNum(r.horizon_min),
           observed_oxygen: toNum(r.actual_oxygen ?? r.observed_oxygen),
           oxygen_observed: Boolean(
             r.oxygen_observed ?? (r.actual_oxygen !== null && r.actual_oxygen !== undefined)
@@ -269,9 +299,15 @@ function normalizeForecast(raw: Record<string, unknown> | null): ForecastData | 
         .sort((a, b) => a - b);
 
   return {
-    oxygen_unit: String(raw.oxygen_unit ?? 'pct_sat'),
+    oxygen_unit: String(raw.oxygen_unit ?? 'mg/L'),
     primary_horizon_h: toNum(raw.primary_horizon_h) ?? horizons[0] ?? 1,
+    primary_horizon_min: toNum(raw.primary_horizon_min),
     horizons,
+    horizons_min: Array.isArray(raw.horizons_min) ? raw.horizons_min.map(Number) : undefined,
+    horizon_labels:
+      raw.horizon_labels && typeof raw.horizon_labels === 'object'
+        ? (raw.horizon_labels as Record<string, string>)
+        : undefined,
     models: Array.isArray(raw.models) ? raw.models.map(String) : undefined,
     split_boundaries:
       raw.split_boundaries && typeof raw.split_boundaries === 'object'
@@ -301,17 +337,44 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
     : [];
   const troutManifest = Array.isArray(raw.trout_manifest) ? raw.trout_manifest : [];
   const visionManifest = Array.isArray(raw.vision_manifest) ? raw.vision_manifest : [];
+  const highfreqManifest = Array.isArray(raw.highfreq_manifest) ? raw.highfreq_manifest : [];
+  const feedingManifest = Array.isArray(raw.feeding_manifest) ? raw.feeding_manifest : [];
+  const continuousManifest = Array.isArray(raw.continuous_video_manifest)
+    ? raw.continuous_video_manifest
+    : [];
+  const allEntries = Array.isArray(raw.all_manifest_entries) ? raw.all_manifest_entries : undefined;
+
+  const fallbackTotal =
+    dataManifest.length +
+    troutManifest.length +
+    visionManifest.length +
+    highfreqManifest.length +
+    feedingManifest.length +
+    continuousManifest.length;
+
   return {
     exported_utc: raw.exported_utc ? String(raw.exported_utc) : undefined,
+    manifest_group_counts:
+      raw.manifest_group_counts && typeof raw.manifest_group_counts === 'object'
+        ? (raw.manifest_group_counts as Record<string, number>)
+        : undefined,
     data_manifest_count: Number(raw.data_manifest_count ?? dataManifest.length),
     data_manifest: dataManifest as ProvenanceData['data_manifest'],
     trout_manifest_count: Number(raw.trout_manifest_count ?? troutManifest.length),
     trout_manifest: troutManifest as ProvenanceData['trout_manifest'],
     vision_manifest_count: Number(raw.vision_manifest_count ?? visionManifest.length),
     vision_manifest: visionManifest as ProvenanceData['vision_manifest'],
+    highfreq_manifest_count: Number(raw.highfreq_manifest_count ?? highfreqManifest.length),
+    highfreq_manifest: highfreqManifest as ProvenanceData['highfreq_manifest'],
+    feeding_manifest_count: Number(raw.feeding_manifest_count ?? feedingManifest.length),
+    feeding_manifest: feedingManifest as ProvenanceData['feeding_manifest'],
+    continuous_video_manifest_count: Number(
+      raw.continuous_video_manifest_count ?? continuousManifest.length
+    ),
+    continuous_video_manifest: continuousManifest as ProvenanceData['continuous_video_manifest'],
+    all_manifest_entries: allEntries as ProvenanceData['all_manifest_entries'],
     total_manifest_entries: Number(
-      raw.total_manifest_entries ??
-        dataManifest.length + troutManifest.length + visionManifest.length
+      raw.total_manifest_entries ?? (allEntries ? allEntries.length : fallbackTotal)
     ),
     benchmark_config:
       raw.benchmark_config && typeof raw.benchmark_config === 'object'
@@ -338,7 +401,9 @@ export function useFishstralData(): FishstralBundle {
   const [apiLive, setApiLive] = useState(false);
   const [availableFigures, setAvailableFigures] = useState<string[]>([]);
   const [datasets, setDatasets] = useState<DatasetsIndex | null>(null);
-  const [activeDatasetId, setActiveDatasetIdState] = useState<DatasetId>('gifas');
+  const [activeDatasetId, setActiveDatasetIdState] = useState<DatasetId>('preore_20min');
+  const [aerationReplay, setAerationReplay] = useState<AerationReplayData | null>(null);
+  const [track2Camera, setTrack2Camera] = useState<Track2CameraData | null>(null);
   const [pilotProtocol, setPilotProtocol] = useState<PilotProtocolData | null>(null);
   const [vision, setVision] = useState<VisionData | null>(null);
   const [provenance, setProvenance] = useState<ProvenanceData | null>(null);
@@ -370,10 +435,10 @@ export function useFishstralData(): FishstralBundle {
           ];
 
       const [rawSummary, rawMetrics, rawForecast, rawAudit] = await Promise.all([
-        fetchJsonSafe(urls[0], 3000),
-        fetchJsonSafe(urls[1], 3500),
-        fetchJsonSafe(urls[2], 6000),
-        fetchJsonSafe(urls[3], 3000),
+        fetchJsonSafe(urls[0], 3500),
+        fetchJsonSafe(urls[1], 4000),
+        fetchJsonSafe(urls[2], 7000),
+        fetchJsonSafe(urls[3], 3500),
       ]);
 
       return {
@@ -396,7 +461,6 @@ export function useFishstralData(): FishstralBundle {
     setActiveDatasetIdState(id);
   }, []);
 
-  // Load global metadata and initial dataset slice
   useEffect(() => {
     let active = true;
 
@@ -409,25 +473,46 @@ export function useFishstralData(): FishstralBundle {
       setApiLive(live);
 
       const globalUrls = live
-        ? ['/api/datasets', '/api/pilot-protocol', '/api/vision', '/api/provenance']
+        ? [
+            '/api/datasets',
+            '/api/aeration-replay',
+            '/api/track2-camera',
+            '/api/pilot-protocol',
+            '/api/vision',
+            '/api/provenance',
+          ]
         : [
             '/data/datasets.json',
+            '/data/aeration_replay.json',
+            '/data/track2_camera.json',
             '/data/pilot_protocol.json',
             '/data/vision.json',
             '/data/provenance.json',
           ];
 
-      const [rawDatasets, rawPilot, rawVision, rawProvenance, slice] = await Promise.all([
+      const [
+        rawDatasets,
+        rawReplay,
+        rawTrack2,
+        rawPilot,
+        rawVision,
+        rawProvenance,
+        slice,
+      ] = await Promise.all([
         fetchJsonSafe(globalUrls[0], 2500),
-        fetchJsonSafe(globalUrls[1], 2500),
-        fetchJsonSafe(globalUrls[2], 3500),
-        fetchJsonSafe(globalUrls[3], 3500),
+        fetchJsonSafe(globalUrls[1], 3000),
+        fetchJsonSafe(globalUrls[2], 4000),
+        fetchJsonSafe(globalUrls[3], 2500),
+        fetchJsonSafe(globalUrls[4], 3500),
+        fetchJsonSafe(globalUrls[5], 3500),
         fetchDatasetSlice(activeDatasetId, live),
       ]);
 
       if (!active) return;
 
       const normDatasets = normalizeDatasets(rawDatasets);
+      const normReplay = normalizeAerationReplay(rawReplay);
+      const normTrack2 = normalizeTrack2Camera(rawTrack2);
       const normPilot = normalizePilotProtocol(rawPilot);
       const normVision = normalizeVision(rawVision);
       const normProvenance = normalizeProvenance(rawProvenance);
@@ -443,10 +528,19 @@ export function useFishstralData(): FishstralBundle {
       globalLoadedRef.current = true;
 
       const hasAny = Boolean(
-        slice.summary || slice.metrics || slice.forecast || slice.audit || normVision || normProvenance
+        slice.summary ||
+          slice.metrics ||
+          slice.forecast ||
+          slice.audit ||
+          normReplay ||
+          normTrack2 ||
+          normVision ||
+          normProvenance
       );
 
       setDatasets(normDatasets);
+      setAerationReplay(normReplay);
+      setTrack2Camera(normTrack2);
       setPilotProtocol(normPilot);
       setVision(normVision);
       setProvenance(normProvenance);
@@ -460,11 +554,10 @@ export function useFishstralData(): FishstralBundle {
     return () => {
       active = false;
     };
-    // Intentionally keyed on reloadTick; dataset switching is handled below with cache
+    // Intentionally keyed on reloadTick; dataset switching uses cache below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadTick, fetchDatasetSlice]);
 
-  // Switch active dataset smoothly using cache when available
   useEffect(() => {
     if (!globalLoadedRef.current) return;
     const cached = cacheRef.current.get(activeDatasetId);
@@ -511,6 +604,8 @@ export function useFishstralData(): FishstralBundle {
     activeDatasetId,
     activeDatasetMeta,
     setActiveDatasetId,
+    aerationReplay,
+    track2Camera,
     pilotProtocol,
     summary: activeSlice.summary,
     metrics: activeSlice.metrics,

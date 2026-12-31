@@ -41,6 +41,7 @@ from src.forecast.interface import (
     ensure_utc_series,
     ensure_utc_timestamp,
     horizon_hours_to_steps,
+    hours_to_timedelta,
     infer_cadence_hours,
     mask_unobserved_oxygen,
     resolve_future_timestamps,
@@ -478,7 +479,7 @@ class AquaPatchModel(ForecastModel):
 
         inferred = infer_cadence_hours(df_dev if len(df_dev) > 1 else df_val)
         self._cadence_h = float(cadence_h if cadence_h is not None else inferred)
-        self._cadence = pd.Timedelta(hours=self._cadence_h)
+        self._cadence = hours_to_timedelta(self._cadence_h)
         self._train_horizons = tuple(float(h) for h in horizons)
         self._horizon_to_idx = {h: i for i, h in enumerate(self._train_horizons)}
 
@@ -808,7 +809,7 @@ class AquaPatchModel(ForecastModel):
                     {
                         "origin_utc": origin_ts,
                         "horizon_h": h_f,
-                        "target_utc": origin_ts + pd.Timedelta(hours=h_f),
+                        "target_utc": origin_ts + hours_to_timedelta(h_f),
                         "point_estimate": val_out,
                         "q05": np.nan,
                         "q10": np.nan,

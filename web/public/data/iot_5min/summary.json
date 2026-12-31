@@ -1,0 +1,166 @@
+{
+  "dataset_id": "iot_5min",
+  "track": "track_1",
+  "cadence_minutes": 5,
+  "cadence_label": "5 min",
+  "exported_utc": "2026-12-31T09:58:44Z",
+  "oxygen_unit": "mg/L",
+  "primary_horizon_h": 0.083333,
+  "primary_horizon_min": 5,
+  "horizons": [
+    0.083333,
+    0.25,
+    0.5,
+    1.0
+  ],
+  "horizons_min": [
+    5,
+    15,
+    30,
+    60
+  ],
+  "horizon_labels": {
+    "0.083333": "5 min",
+    "0.25": "15 min",
+    "0.5": "30 min",
+    "1.0": "60 min"
+  },
+  "models_evaluated": [
+    "P",
+    "S",
+    "OLS",
+    "X",
+    "X_res",
+    "AquaPatch",
+    "T0",
+    "T1",
+    "T0_28M",
+    "T1_28M"
+  ],
+  "primary_decision": {
+    "comparison": "P_minus_T1_28M",
+    "model_a": "P",
+    "model_b": "T1_28M",
+    "split": "test",
+    "subset_name": "sensor_all_hours",
+    "horizon_h": 0.083333,
+    "oxygen_unit": "mg/L",
+    "mae_a": 0.4970980392156863,
+    "mae_b": 0.4675777889700497,
+    "delta_mae": 0.029520250245636592,
+    "relative_improvement_pct": 5.93851673448827,
+    "mean_diff": 0.029520250245636582,
+    "ci_low": -0.015897722275116825,
+    "ci_high": 0.0785684549901999,
+    "ci_level": 0.95,
+    "n_resamples": 2000,
+    "seed": 42,
+    "verdict": "inconclusive",
+    "verdict_reason": "ci_spans_zero",
+    "n_obs": 102,
+    "lag1_autocorr": -0.11035687430104536,
+    "integrated_autocorr_time": 1.0,
+    "block_length": 4,
+    "n_independent_blocks": 25,
+    "horizon_min": 5
+  },
+  "best_model_primary_horizon": "AquaPatch",
+  "best_model_1h": "T0",
+  "best_model_by_horizon_min": {
+    "5": {
+      "model_id": "AquaPatch",
+      "mae": 0.43714717823851346
+    },
+    "15": {
+      "model_id": "OLS",
+      "mae": 0.487484184225272
+    },
+    "30": {
+      "model_id": "X",
+      "mae": 0.48371897542107967
+    },
+    "60": {
+      "model_id": "T0",
+      "mae": 0.485475937141167
+    }
+  },
+  "split_boundaries": {
+    "dev_start_utc": "2026-03-28T08:55:00Z",
+    "dev_end_utc": "2026-03-29T10:35:00Z",
+    "val_start_utc": "2026-03-29T10:40:00Z",
+    "val_end_utc": "2026-03-29T19:10:00Z",
+    "test_start_utc": "2026-03-29T19:15:00Z",
+    "test_end_utc": "2026-03-30T03:45:00Z",
+    "dev_fraction": 0.6,
+    "val_fraction": 0.2,
+    "test_fraction": 0.2,
+    "n_unique_timestamps": 515,
+    "n_dev_timestamps": 309,
+    "n_val_timestamps": 103,
+    "n_test_timestamps": 103,
+    "boundary_rule": "Explicit chronological UTC cutoffs from config benchmark section",
+    "embargo_rule": "Exclude dev rows with target_utc >= val_start_utc and val rows with target_utc >= test_start_utc"
+  },
+  "embargo_check": {
+    "dev_into_val": 0,
+    "val_into_test": 0,
+    "test_origin_before_start": 0,
+    "passed": true
+  },
+  "low_oxygen_threshold": {
+    "threshold": 7.4412,
+    "oxygen_unit": "mg/L",
+    "quantile": 0.1,
+    "source_splits": [
+      "dev",
+      "val"
+    ],
+    "n_samples": 412,
+    "method": "empirical_quantile_dev_val_only"
+  },
+  "p05_threshold": {
+    "threshold": 7.2362,
+    "oxygen_unit": "mg/L",
+    "quantile": 0.05,
+    "source_splits": [
+      "dev",
+      "val"
+    ],
+    "n_samples": 412,
+    "method": "empirical_quantile_dev_val_only"
+  },
+  "early_warning_episode_count": 9,
+  "early_warning_scarcity": false,
+  "paired_oxygen_and_sonar_hours": 0,
+  "observed_oxygen_hours": 42.92,
+  "observed_oxygen_rows": 515,
+  "independent_site": true,
+  "overlap_note": null,
+  "headline": "Analog probe noise (MAD sigma 0.583 mg/L) dominates 5 min swings; AquaPatch wins 5 min, OLS wins 15 min, X wins 30 min, and Timestral wins 60 min.",
+  "caveats": [
+    "Low cost analog galvanic probe noise is 4.9x higher than Preore optical probe noise.",
+    "Operational flag columns in aggregated_data.csv are identically zero and were excluded.",
+    "Zero test rows fall below 7.0 mg/L; covariates add no measurable gain over 42.92 hours."
+  ],
+  "figures": [
+    "aeration_replay.png",
+    "anomaly_sensitivity.png",
+    "audit_coverage.png",
+    "audit_one_week.png",
+    "continuous_school_timeline.png",
+    "cross_dataset_mae.png",
+    "feeding_activity_timeline.png",
+    "feeding_confusion.png",
+    "iot_5min_forecast.png",
+    "iot_5min_series.png",
+    "preore_20min_forecast.png",
+    "preore_20min_series.png",
+    "preore_coverage.png",
+    "preore_forecast.png",
+    "royer_forecast.png",
+    "royer_series.png",
+    "test_week_forecast.png",
+    "vision_comparison.png",
+    "vision_sample_annotated.png"
+  ]
+}

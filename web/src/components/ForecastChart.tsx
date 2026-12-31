@@ -1,6 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react';
 import type { ForecastPoint } from '../lib/types';
 import {
+  formatHorizonLabel,
   formatModelShort,
   formatNumber,
   formatUnitLabel,
@@ -14,6 +15,7 @@ export interface ForecastChartProps {
   points: ForecastPoint[];
   oxygenUnit?: string;
   horizonH?: number;
+  horizonLabel?: string;
   referenceModelId?: string;
   bestModelId?: string;
   hasSonarBehavior?: boolean;
@@ -143,6 +145,7 @@ export function ForecastChart({
   points,
   oxygenUnit = 'pct_sat',
   horizonH = 1,
+  horizonLabel,
   referenceModelId,
   bestModelId,
   hasSonarBehavior = true,
@@ -497,6 +500,14 @@ export function ForecastChart({
     return buildPath(points, xAt, yDepthAt, (p) => p.school_depth_m, gapAfterSet);
   }, [points, activeDepthOverlay, dMin, dMax, xPositions, gapAfterSet]);
 
+  const spanHours = useMemo(() => {
+    if (points.length < 2) return 0;
+    const first = parseUtcMs(points[0].time_utc);
+    const last = parseUtcMs(points[points.length - 1].time_utc);
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return 0;
+    return (last - first) / 3600000;
+  }, [points]);
+
   if (points.length === 0) {
     return (
       <EmptyState
@@ -534,6 +545,9 @@ export function ForecastChart({
       ? yAt(earlyWarningThreshold)
       : null;
 
+  const showTimeInTicks = spanHours > 0 && spanHours <= 72;
+  const resolvedHorizonLabel = horizonLabel ?? formatHorizonLabel(horizonH);
+
   return (
     <div className="space-y-3">
       <div className="relative rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2">
@@ -541,7 +555,7 @@ export function ForecastChart({
           viewBox={`0 0 ${width} ${height}`}
           className="h-auto w-full select-none"
           role="img"
-          aria-label={`Oxygen forecast chart for horizon ${horizonH} hours`}
+          aria-label={`Oxygen forecast chart for horizon ${resolvedHorizonLabel}`}
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoverIdx(null)}
         >
@@ -764,7 +778,7 @@ export function ForecastChart({
               fontSize="11"
               style={{ fontVariantNumeric: 'tabular-nums' }}
             >
-              {formatUtcTick(points[idx].time_utc)}
+              {formatUtcTick(points[idx].time_utc, showTimeInTicks)}
             </text>
           ))}
 

@@ -1,139 +1,116 @@
-# Fishstral
+# Fishstral: Dual Track Architecture
 
-Fishstral evaluates strictly causal dissolved oxygen forecasting across marine salmon and freshwater rainbow trout datasets, pairs an upgraded underwater fish detection and tracking feasibility benchmark, and delivers a field ready passive pilot protocol for a French rainbow trout raceway farm.
+Fishstral separates what water quality probes forecast best from what cameras detect best across five real aquaculture sensor tables and three standalone camera benchmarks, culminating in a passive pilot protocol for a French rainbow trout raceway farm.
 
-All data sources are open Zenodo archives kept strictly separated by domain:
-- **GIFAS Norwegian sea cage** (Zenodo record 5870744, DOI `10.5281/zenodo.5870744`, license `cc-by-4.0`): Atlantic salmon cage dissolved oxygen (`pct_sat`) paired with hydroacoustic sonar school behavior.
-- **Preore Italian freshwater trout farm** (Zenodo record 5907365, DOI `10.5281/zenodo.5907365`, license `cc-by-4.0`): Rainbow trout raceway entrance and exit water quality sensors (`mg/L`), dynamic depth, and VAKI optical fish detections across three campaigns. No sonar or video exists in this archive.
-- **Royer and Pastres raceway subset** (Zenodo record 7309038, DOI `10.5281/zenodo.7309038`, license `cc-by-4.0`): **Strict 696 hour subset of Preore Campaign 1** (100 percent exact UTC match after converting CEST UTC+2 to UTC, `0.0 mg/L` outlet and inlet dissolved oxygen difference, `3.55e-15 C` temperature difference), augmented with daily `VAKI_WEIGHT_g` and `LEO_BIOMASS_kg`. Royer is **not an independent farm**.
-- **BoostCompTrack vision feasibility benchmark** (Zenodo record 16880877, DOI `10.5281/zenodo.16880877`, license `cc-by-4.0`): Standalone camera detection and tracking evaluation, never paired with GIFAS or trout sensor timestamps.
+* **Track 1 (Sensor first short horizon oxygen control)**: Evaluates strictly causal dissolved oxygen forecasting from 5 minute to 24 hour horizons using industrial optical probes, inlet hydraulics, calibrated probabilistic quantiles, and an offline proactive aeration trigger replay.
+* **Track 2 (School level camera intelligence for what probes miss)**: Evaluates standalone feeding appetite and cessation detection, continuous 40 second school tracking with anomaly safety net analysis, and cross camera fish detector generalization.
 
-## Expanded Model Suite
+Why Fishstral pivoted away from using fish depth to reduce routine 1 hour oxygen MAE: on the GIFAS marine salmon archive, adding sonar depth shifted 1 hour MAE by only `+0.0184 pct_sat` (`Timestral 5M`, inconclusive) and `+0.0169 pct_sat` (`Timestral 28M`, inconclusive), suffered `37.9` percent day versus night missingness, and missed abrupt `3+ mg/L` operational shocks that strike trout raceways.
 
-Sixteen models are evaluated on GIFAS and ten sensor only models on Preore and Royer with strict chronological UTC splits, boundary embargoes (`0` violations across all three prediction tables), and moving block bootstrap 95 percent confidence intervals (`2,000` resamples, seed `42`, lag autocorrelation selected block length):
+## Data Sources and Provenance (6 Manifests, 181 Entries)
 
-- Classical and statistical baselines: Persistence (`P`), 24 hour seasonal persistence (`S`), Direct multi horizon Ordinary Least Squares (`OLS`) with causal oxygen lags and daily Fourier terms.
-- Gradient boosted trees: direct level XGBoost (`X`, `X+`, `X+_lag1`) and residual target XGBoost (`X_res`, `X+_res`, predicting `y_{t+h} - y_t` to prevent out of range tree bias under seasonal drift).
-- Compact neural forecaster: `AquaPatch`, a dual branch causal Patch TCN (`13,871` parameters on GIFAS, `13,935` parameters on trout) with causal reversible instance normalization and gated fast plus slow residual heads.
-- Zero shot foundation models: `mistralai/Timestral-5M` (pinned SHA `bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f`: `T0`, `T1`, `T2`, `T2_lag1`) and `mistralai/Timestral-28M` (pinned SHA `49b26409ac87b5935539a5d8ffe7f397b720db47`: `T0_28M`, `T1_28M`, `T2_28M`).
+All archives are kept strictly separated by domain. Raw downloads remain inside gitignored `data/raw/` with MD5 and SHA256 hashes recorded across six manifests totaling `181` entries (`web/public/data/provenance.json`):
 
-## Key Verified Findings
+* **Preore 20 min raceway (`PREORE_20M`, `highfreq` plus `trout` manifests)**: Preore Campaign 3 (Zenodo `10.5281/zenodo.5907365`, license `cc-by-4.0`), `4,954` contiguous 20 minute ticks (`mg/L`), industrial optical probe. Higher resolution source behind the Campaign 3 slice of hourly Preore (not an independent farm relative to hourly Preore). Exit `NO3` drifted up to `3,994.88 mg/L` and is strictly excluded.
+* **Oman low cost IoT 5 min pond (`OMAN_IOT_5M`, `highfreq` manifest, 5 entries)**: Nile tilapia segment S3 (`10.3390/s26134242`, license `cc-by-4.0`), `515` contiguous 5 minute windows (`mg/L`, `42.92` hours), analog galvanic probe (`MAD sigma 0.583 mg/L`, `4.9x` Preore). Operational flag columns are identically zero and excluded.
+* **Preore 1 h raceway (`trout` manifest, 29 entries)**: Three campaigns of Italian rainbow trout raceway water logs (`10.5281/zenodo.5907365`, `3,275` observed hours, `mg/L`), no sonar or video.
+* **GIFAS sea cage (`gifas` manifest, 54 entries)**: Norwegian Atlantic salmon dissolved oxygen (`pct_sat`) paired with hydroacoustic sonar school depth (`10.5281/zenodo.5870744`, license `cc-by-4.0`).
+* **Royer and Pastres subset (`trout` manifest)**: **Strict 696 hour subset of Preore Campaign 1** (`10.5281/zenodo.7309038`, exact UTC match after CEST to UTC conversion, `0.0 mg/L` outlet and inlet oxygen difference, `3.55e-15 C` temperature difference), augmented with daily `VAKI_WEIGHT_g` and `LEO_BIOMASS_kg`. Royer is **not an independent farm**.
+* **UFFIA feeding demo clips (`feeding` manifest, 6 entries)**: Four labeled overhead tank clips (`None`, `Weak`, `Medium`, `Strong`) from `FishMaster93/UFFIA_demopage`, standalone camera benchmark never paired with sensor logs.
+* **BoostCompTrack continuous 40 s clip (`continuous_video` manifest, 1 entry)** and **annotated frames (`vision` manifest, 86 entries)**: Standalone underwater camera tracking and cross camera detection (`10.5281/zenodo.16880877`, license `cc-by-4.0`), never paired with GIFAS or trout logs.
 
-### Forecasting Accuracy (Strict Common Test Origins)
+## Track 1: Sensor First Short Horizon Oxygen Control
 
-| Dataset | Unit | 1h Winner (MAE) | 6h Winner (MAE) | Persistence 1h / 6h | Best 1h vs Persistence Delta MAE (95% CI) |
+Sixteen models are evaluated on GIFAS and ten sensor only models on Preore 20 min, Oman IoT 5 min, Preore 1 h, and Royer subset with strict chronological UTC splits, zero embargo violations across all five prediction tables, zero synthetic or reconstructed targets, and moving block bootstrap 95 percent confidence intervals (`2,000` resamples, seed `42`):
+
+* Classical and statistical: Persistence (`P`), 24 hour seasonal persistence (`S`), direct multi horizon `OLS`.
+* Gradient boosted trees: direct level `XGBoost` (`X`, `X+`, `X+_lag1`) and residual target `XGBoost` (`X_res`, `X+_res`).
+* Compact neural forecaster: `AquaPatch` (dual branch causal Patch TCN).
+* Zero shot foundation models: `mistralai/Timestral-5M` (SHA `bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f`) and `mistralai/Timestral-28M` (SHA `49b26409ac87b5935539a5d8ffe7f397b720db47`).
+
+### Verified Track 1 Forecasting Results
+
+| Dataset | Cadence | Unit | Primary Horizon Winner (MAE) | Secondary Highlight | Notes |
 | --- | --- | --- | --- | --- | --- |
-| GIFAS (`n=176` at 1h) | `pct_sat` | `T2_28M` (1.6519) | `T0_28M` (2.6123) | 1.9466 / 4.6408 | `+0.29` range (all Timestral models strongly beat `P`) |
-| Preore (`n=654` at 1h) | `mg/L` | `T1_28M` (0.2311) | `T1` (0.4324) | 0.2917 / 0.7547 | `+0.0606` (`[+0.0417, +0.0796]`, positive) |
-| Royer subset (`n=278` at 1h) | `mg/L` | `T1_28M` (0.4248) | `T1_28M` (0.5012) | 0.5151 / 0.8668 | `+0.0902` (`[+0.0576, +0.1268]`, positive) |
+| `preore_20min` (`n=990` at 20 min) | 20 min | `mg/L` | `T1_28M` (`0.1918`) | `T1_28M` wins every horizon (20 to 180 min) | `5M` ties `28M` (`+0.0029`, inconclusive) in half the CPU time |
+| `iot_5min` (`n=102` at 5 min) | 5 min | `mg/L` | `AquaPatch` (`0.4371`) | `OLS` wins 15 min, `X` wins 30 min, `T0` wins 60 min | All smooth models crush `P` (`0.7451` at 30 min); noise `MAD sigma 0.583` |
+| `preore` (`n=654` at 1 h) | 1 h | `mg/L` | `T1_28M` (`0.2311`) | `T1` (`0.4324`) at 6 h (`42.7%` below `P`) | Inlet DO plus temp gain strictly positive at 1 h and 6 h |
+| `gifas` (`n=176` at 1 h) | 1 h | `pct_sat` | `T2_28M` (`1.6519`) | `X_res` beats `X` by `+1.1157 pct_sat` | Depth test inconclusive (`+0.0184` 5M, `+0.0169` 28M) |
+| `royer` (`n=278` at 1 h) | 1 h | `mg/L` | `T1_28M` (`0.4248`) | `T1_28M` (`0.5012`) at 6 h | Strict 696 h subset of Preore C1, not an independent farm |
 
-Cross dataset statistical highlights:
-- **Primary GIFAS behavior test (`h = 1` hour)**: inconclusive on both 5M (`T1` minus `T2`: `+0.0184 pct_sat`, 95 percent CI `[-0.0165, +0.0679]`, `n = 200`, `50` blocks) and 28M (`T1_28M` minus `T2_28M`: `+0.0169 pct_sat`, CI `[-0.0036, +0.0355]`, `n = 200`, `50` blocks). Pooled across all five horizons, 5M `T1` minus `T2` is `+0.0811 pct_sat` (CI `[+0.0155, +0.1694]`, positive) while 28M is `+0.0270` (inconclusive).
-- **Residual target XGBoost fix (`h = 1` hour)**: predicting increments eliminates severe seasonal bias, reducing MAE by `+1.1157 pct_sat` on GIFAS (`X` vs `X_res`, CI `[+0.7872, +1.4230]`), `+1.4497 pct_sat` for `X+` vs `X+_res`, `+0.0289 mg/L` on Preore (CI `[+0.0043, +0.0546]`), and `+0.0610 mg/L` on Royer (CI `[+0.0063, +0.1254]`).
-- **AquaPatch strength at 6 hours**: without pretrained weights, `AquaPatch` reaches `2.6954 pct_sat` at 6h on GIFAS (beating 5M `T1`, `T2`, `OLS`, and `X_res`) and `0.4828 mg/L` at 6h on Preore (beating Persistence by `+0.2719 mg/L`, CI `[+0.2063, +0.3348]`).
-- **Inlet oxygen plus temperature gain on Preore**: adding causal inlet dissolved oxygen and temperature improves Timestral significantly on both 5M (`T0` minus `T1`: `+0.0094 mg/L` at 1h, `+0.0447 mg/L` at 6h) and 28M (`T0_28M` minus `T1_28M`: `+0.0087 mg/L` at 1h, `+0.0393 mg/L` at 6h). On the shorter 417 hour Royer Campaign 1 subset, the gain spans zero (`+0.0036 mg/L` on 28M at 1h).
-- **Timestral 28M versus 5M**: 28M consistently lowers 1h MAE on Preore (`+0.0113 mg/L` on `T1`, `+0.0120 mg/L` on `T0`, both positive) and Royer (`+0.0095 mg/L` on `T1`, `+0.0139 mg/L` pooled, both positive), and lowers GIFAS `T1` 6h MAE by `+0.1646 pct_sat` (CI `[+0.0241, +0.3240]`, positive).
+Early warning and **offline proactive aeration trigger replay (`is_offline_replay: true`, NOT closed loop physical validation)**:
 
-### Early Warning on Real Trout Hypoxia Drops (`h = 1` hour, dev plus val thresholds)
+* On Preore 20 min at `dev_val_p10` (`9.63 mg/L`, 60 min horizon), `T1_28M` doubles pre onset recall over Persistence (`40.0%`, 10 of 25, versus `20.0%`, 5 of 25) while cutting false alerts nearly in half (`2.11` versus `3.79` per day).
+* In offline historical trigger replay on Preore 20 min (`results/aeration_replay.json`, fixed 20 min valve ramp assumption, 26 episodes at `9.63 mg/L`), reactive probing preempts `0.0%`, `T1_28M` median preempts `38.5%` (mean lead `42.0` min, `160` min avoided, `+0.22` h/day overhead, `0.29` false alerts/day), and `T1_28M q10` preempts `100.0%` (`83.1` min lead, `500` min avoided, `+3.95` h/day overhead, `7.77` false alerts/day).
+* **Abrupt shock limit**: Severe daytime operational shocks below `7.0 mg/L` scored **`0.0%` pre onset recall** across every model even at 20 minute cadence (0 of 6 episodes on Preore 20 min; 0 of 7 on hourly Preore and Royer).
 
-- **Preore 10th percentile (`9.17 mg/L`, 25 episodes over 27.25 days)**: `T1_28M` achieves `0.600` raw recall (`0.240` pre onset recall, `0.48` false alerts per day, `1.0` hour mean lead time) and `0.640` matched budget recall (`<= 1.0` false alert per day), compared to Persistence at `0.520` raw recall, `0.000` pre onset recall, and `0.88` false alerts per day.
-- **Preore 5th percentile (`8.78 mg/L`, 18 episodes)**: `T1_28M` achieves `0.333` raw recall (`0.29` false alerts per day) and `0.556` matched budget recall (`0.73` false alerts per day, `1.0` hour lead).
-- **Royer 5th percentile (`8.89 mg/L`, 30 episodes over 11.58 days)**: `T1_28M` achieves `0.467` raw recall (`0.167` pre onset, `1.90` false alerts per day) and `0.367` matched budget recall (`0.69` false alerts per day); `AquaPatch` hits `0.533` raw recall (`2.68` false alerts per day).
-- **Severe dips below `7.0 mg/L`** (2 Preore test episodes, 5 Royer test episodes): every 1 hour model scores `0.000` raw recall because all 7 events are abrupt single hour drops exceeding `3.0 mg/L` that rebound within the next hour. High cadence (1 to 5 minute) probes, feeder and valve logs, and calibrated behavioral cameras are necessary to warn ahead of abrupt operational shocks.
+## Track 2: School Level Camera Intelligence
 
-### Upgraded Vision Feasibility Benchmark (BoostCompTrack)
+All Track 2 evaluations are strictly standalone and never paired with GIFAS or Preore water quality logs.
 
-Fine tuning `YOLOv8n` strictly on `CS_train` (25 train frames, 6 internal val frames, zero `TS_train` overlap verified by SHA256) with two stage `ByteTrack` association delivers a major jump over the Classical OpenCV plus Kalman baseline on untouched held out `TS_train` (8 frames, 679 salmon boxes):
-
-- Precision at IoU `0.50`: `0.2422` to `0.6448` (`2.66x`)
-- Recall at IoU `0.50`: `0.0913` to `0.4197` (`4.60x`)
-- F1 at IoU `0.50`: `0.1326` to `0.5085` (`3.83x`)
-- Count MAE: `55.12` to `29.62` fish per frame (`46.3` percent reduction)
-- Six pixel space uncalibrated raceway behavioral features exported in `results/vision_activity.csv` (`78` rows): `inlet_crowding_index`, `spatial_entropy`, `surface_zone_share`, `school_dispersion_norm`, `optical_flow_mean_px`, and `optical_flow_p95_px`.
-- Honest limitations: `IDF1` is omitted (`null`) because LabelMe `group_id` resets per frame on sparse snapshots. `pixtral-large-24-11` is deprecated and retired as of May 31, 2026; the recommended GA multimodal model is `mistral-large-4-0`, and live API evaluation status is `not_run_missing_api_key`.
+* **Pillar A: Feeding appetite and cessation (`UFFIA` demo clips)**: 10 lightweight CPU optical flow, frame diff, entropy, and Laplacian features run at **`6.72x` real time on CPU** (`148.76 ms` per 1 s window). Automated luma and Laplacian gating trims 3 s title cards and fade transitions (`12` `excluded_intro` windows). Under strict per clip chronological splitting with a dropped `5.0 s` embargo (`61` train, `20` embargo, `24` test), `RandomForestClassifier` achieves **`0.7917` 4 class accuracy**, **`0.7417` macro F1**, **`0.9375` feeding versus cessation AUROC**, and **`1.0000` strong frenzy AUROC**. *Caveat*: All four demo clips share the same fixed overhead indoor tank within 7 minutes on June 24, 2022 (`Medium` has 1 test window); results are a same tank temporal upper bound requiring cross tank validation.
+* **Pillar B: Continuous tracking and anomaly safety net (`BoostCompTrack` 40 s AVI)**: Fine tuned `YOLOv8n` plus two stage `ByteTrack` on 200 frames (`5.0` fps) maintained **`824` unique confirmed tracks** (mean `2.36 s`, **max `24.60 s`**) with **`2,514` Stage 2 low confidence occlusion recoveries (`28.24%` of matches)**. Fit on seconds 0 to 19 and tested on normal seconds 20 to 39, raw 1 s MAD drift triggered **`11 / 20` false alarms (`55.0%`)** versus **`0 / 20` (`0.0%`) for `IsolationForest` alone** and `2 / 20` (`10.0%`) with 3 s persistence. *Offline fault injection (`is_offline_fault_injection: true`, NOT field hypoxia)*: `inlet_piling_shift` (delay `0 s`, peak z `10.66`), `panic_burst_shock` (delay `0 s`, peak z `8.20`), and `surface_crowding_ramp` (delay `1 s`, peak z `15.49`) broke cleanly above baseline drift, whereas `sudden_freeze_lethargy` (65% flow drop) went undetected on the injected channel (peak z `2.71`, score delta `+0.052`).
+* **Pillar C: Cross camera detector benchmark (`BoostCompTrack` frames)**: Fine tuning `YOLOv8n` strictly on `CS_train` plus two stage `ByteTrack` delivered a **`3.83x` F1 jump** (`0.1326` to `0.5085` at IoU `0.50`) and a **`46.3%` count MAE cut** (`55.12` to `29.62`) on untouched `TS_train`. `IDF1` is honestly omitted (`null`) because LabelMe `group_id` resets per frame. Legacy `pixtral-large-24-11` was retired May 31, 2026; GA alternatives (`mistral-large-4-0`, `mistral-small-2603`, `ministral-8b-2512`, `ministral-14b-2512`) are recorded with API status `not_run_missing_api_key`.
 
 ## Repository Structure
 
 ```text
-configs/                    Pinned YAML configs (benchmark.yaml, preore.yaml, royer.yaml)
-src/data/                   GIFAS and trout acquisition, schema normalization, audit scripts
-src/forecast/               Causal interface, OLS, XGBoost residual, AquaPatch, Timestral 5M/28M
-src/eval/                   Splits, metrics, block bootstrap, multi dataset eval, web JSON export
-src/vision/                 BoostCompTrack acquisition, OpenCV/YOLOv8n, ByteTrack, raceway features
-src/api/server.py           FastAPI backend serving multi dataset JSON bundles and PNG figures
-tests/                      41 pytest checks covering schema, embargo, invariance, trout, vision
-data/                       Manifests (169 entries total), normalized parquets, synthetic fixture
-results/                    Metrics CSVs, comparison JSONs, predictions parquets, vision outputs
-reports/                    Audit, benchmark, trout, pilot protocol, vision reports plus 10 PNGs
-web/                        React, Vite, Tailwind, and Mistral UI Kit studio
+configs/                    Pinned YAMLs (benchmark, preore, royer, preore_20min, iot_5min)
+src/data/                   GIFAS, trout, and high frequency acquisition and audit scripts
+src/forecast/               Causal models, run_benchmark, and aeration_replay
+src/eval/                   Splits, metrics, bootstrap, multi_dataset, and export_web_data
+src/vision/                 BoostCompTrack, YOLOv8n/ByteTrack, feeding_benchmark, continuous_anomaly
+src/api/server.py           FastAPI backend serving 5 datasets, replay, Track 2, and 19 PNGs
+tests/                      49 pytest checks across schema, embargo, invariance, Dual Track, vision
+data/                       6 manifests (181 entries total), normalized parquets, synthetic fixture
+results/                    Metrics CSVs, predictions parquets, replay, feeding, and anomaly JSONs
+reports/                    11 Markdown reports plus 19 PNG figures in reports/figures/
+web/                        React, Vite, Tailwind, and Mistral UI Kit Dual Track studio
 ```
-
-Raw archives and training images remain strictly inside gitignored `data/raw/`.
 
 ## Reproducible Commands
 
-Data acquisition and audit (GIFAS, Preore, and Royer):
+Data acquisition and audit:
 
 ```bash
 .venv/bin/python -m src.data.acquire_gifas
 .venv/bin/python -m src.data.audit_gifas
 .venv/bin/python -m src.data.acquire_trout
 .venv/bin/python -m src.data.audit_trout
+.venv/bin/python -m src.data.acquire_highfreq
 ```
 
-Rolling origin forecasting benchmarks (all three datasets):
+Track 1 forecasting benchmarks and offline proactive aeration replay:
 
 ```bash
-.venv/bin/python -m src.forecast.run_benchmark \
-  --config configs/benchmark.yaml \
-  --data data/paired.parquet \
-  --out results/predictions.parquet \
-  --split test \
-  --only-evaluable-origins
-
-.venv/bin/python -m src.forecast.run_benchmark \
-  --config configs/preore.yaml \
-  --data data/preore.parquet \
-  --out results/preore_predictions.parquet \
-  --split test \
-  --only-evaluable-origins
-
-.venv/bin/python -m src.forecast.run_benchmark \
-  --config configs/royer.yaml \
-  --data data/royer.parquet \
-  --out results/royer_predictions.parquet \
-  --split test \
-  --only-evaluable-origins
+.venv/bin/python -m src.forecast.run_benchmark --config configs/benchmark.yaml --data data/paired.parquet --out results/predictions.parquet --split test --only-evaluable-origins
+.venv/bin/python -m src.forecast.run_benchmark --config configs/preore.yaml --data data/preore.parquet --out results/preore_predictions.parquet --split test --only-evaluable-origins
+.venv/bin/python -m src.forecast.run_benchmark --config configs/royer.yaml --data data/royer.parquet --out results/royer_predictions.parquet --split test --only-evaluable-origins
+.venv/bin/python -m src.forecast.run_benchmark --config configs/preore_20min.yaml --data data/preore_20min.parquet --out results/preore_20min_predictions.parquet --split test --only-evaluable-origins
+.venv/bin/python -m src.forecast.run_benchmark --config configs/iot_5min.yaml --data data/iot_5min.parquet --out results/iot_5min_predictions.parquet --split test --only-evaluable-origins
+.venv/bin/python -m src.forecast.aeration_replay
 ```
 
-Statistical evaluation reports, figures, and multi dataset web JSON export:
-
-```bash
-.venv/bin/python -m src.eval.report \
-  --data data/paired.parquet \
-  --predictions results/predictions.parquet \
-  --config configs/benchmark.yaml \
-  --manifest data/manifest.csv \
-  --vision-json results/vision_summary.json
-
-.venv/bin/python -m src.eval.multi_dataset
-.venv/bin/python -m src.eval.export_web_data
-```
-
-Vision feasibility benchmark (BoostCompTrack Zenodo 16880877):
+Track 2 standalone camera benchmarks:
 
 ```bash
 .venv/bin/python -m src.vision.acquire_vision
 .venv/bin/python -m src.vision.benchmark_vision
+.venv/bin/python -m src.vision.acquire_feeding
+.venv/bin/python -m src.vision.feeding_benchmark
+.venv/bin/python -m src.vision.continuous_anomaly
 ```
 
-Automated test suite (`41` passed, `0` failed, `0` skipped):
+Evaluation, web data export, and full test suite (`49` passed, `0` failed, `0` skipped):
 
 ```bash
+.venv/bin/python -m src.eval.report --data data/paired.parquet --predictions results/predictions.parquet --config configs/benchmark.yaml --manifest data/manifest.csv --vision-json results/vision_summary.json
+.venv/bin/python -m src.eval.multi_dataset
+.venv/bin/python -m src.eval.export_web_data
 .venv/bin/pytest -v
 ```
 
-## Web Studio (FastAPI plus Mistral UI Kit)
+## Dual Track Web Studio (FastAPI plus Mistral UI Kit)
 
 Start the backend and frontend locally:
 
@@ -149,17 +126,21 @@ cd web && npx tsc --noEmit && npm run build
 ```
 
 Studio features:
-- Persistent dataset selector switching seamlessly across `GIFAS sea cage`, `Preore trout farm`, and `Royer subset` (displaying an explicit non independence badge when Royer is selected).
-- Simple mode (default) with verdict hero card, three tabular KPI cards, dynamic ForecastChart with outage gap breaks, and a prompt to unlock Advanced mode.
-- Advanced mode with live Switch controls across four tabs: `Forecast lab` (16 or 10 model metrics table, paired bootstrap comparisons, multi threshold early warning benchmark, cross site relative MAE chart), `Data audit` (site figures, missingness or campaign drift notes, searchable 169 row combined provenance manifest), `Vision lab` (before vs after OpenCV and YOLOv8n plus ByteTrack comparison, raceway behavioral features, Pixtral retirement status, honest IDF1 omission), and `Decision and checks` (structured French trout raceway pilot protocol, pinned Timestral 5M and 28M SHAs, wrapped CLI commands, decision memo).
-- Calibrated Light and Dark themes following Mistral UI Kit design tokens with `localStorage` persistence.
+* Persistent 5 dataset selector (`Preore 20 min`, `IoT 5 min`, `Preore 1 h`, `GIFAS sea cage`, `Royer subset`) with track/cadence tags and an explicit Royer non independence badge.
+* Simple mode Dual Track Summary Strip answering both Track 1 oxygen control and Track 2 camera intelligence at a glance, paired with a minute and hour horizon `ForecastChart`.
+* Advanced mode across four tabs: `Track 1: Oxygen lab` (including the badged `Offline replay` aeration trigger card), `Track 2: Camera lab` (UFFIA feeding appetite, BoostCompTrack 40 s continuous anomaly safety net with `Offline stress test` table, and YOLOv8n plus ByteTrack detector benchmark), `Data audit` (site figures plus searchable 181 row 6 group provenance manifest), and `Dual track pilot` (G1 to G11 readiness gates, pinned SHAs, CLI commands, and rendered Decision Memo).
+* Calibrated Light and Dark themes with `localStorage` persistence. All `19` PNG figures in `web/public/figures/` load via `/api/figures/`.
 
 ## Reports and Protocol
 
-- [reports/audit.md](reports/audit.md)
-- [reports/trout_audit.md](reports/trout_audit.md)
-- [reports/benchmark.md](reports/benchmark.md)
-- [reports/trout_benchmark.md](reports/trout_benchmark.md)
-- [reports/decision_memo.md](reports/decision_memo.md)
-- [reports/vision.md](reports/vision.md)
-- [reports/trout_pilot_protocol.md](reports/trout_pilot_protocol.md)
+* [reports/decision_memo.md](reports/decision_memo.md) (Dual Track strategic decision memo)
+* [reports/trout_pilot_protocol.md](reports/trout_pilot_protocol.md) (Dual Track French rainbow trout raceway passive pilot protocol)
+* [reports/highfreq_audit.md](reports/highfreq_audit.md)
+* [reports/highfreq_benchmark.md](reports/highfreq_benchmark.md)
+* [reports/feeding_appetite.md](reports/feeding_appetite.md)
+* [reports/continuous_anomaly.md](reports/continuous_anomaly.md)
+* [reports/audit.md](reports/audit.md)
+* [reports/trout_audit.md](reports/trout_audit.md)
+* [reports/benchmark.md](reports/benchmark.md)
+* [reports/trout_benchmark.md](reports/trout_benchmark.md)
+* [reports/vision.md](reports/vision.md)

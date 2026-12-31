@@ -1,0 +1,173 @@
+{
+  "dataset_id": "preore_20min",
+  "track": "track_1",
+  "cadence_minutes": 20,
+  "cadence_label": "20 min",
+  "exported_utc": "2026-12-31T09:58:44Z",
+  "oxygen_unit": "mg/L",
+  "primary_horizon_h": 0.333333,
+  "primary_horizon_min": 20,
+  "horizons": [
+    0.333333,
+    0.666667,
+    1.0,
+    2.0,
+    3.0
+  ],
+  "horizons_min": [
+    20,
+    40,
+    60,
+    120,
+    180
+  ],
+  "horizon_labels": {
+    "0.333333": "20 min",
+    "0.666667": "40 min",
+    "1.0": "60 min",
+    "2.0": "120 min",
+    "3.0": "180 min"
+  },
+  "models_evaluated": [
+    "P",
+    "S",
+    "OLS",
+    "X",
+    "X_res",
+    "AquaPatch",
+    "T0",
+    "T1",
+    "T0_28M",
+    "T1_28M"
+  ],
+  "primary_decision": {
+    "comparison": "P_minus_T1_28M",
+    "model_a": "P",
+    "model_b": "T1_28M",
+    "split": "test",
+    "subset_name": "sensor_all_hours",
+    "horizon_h": 0.333333,
+    "oxygen_unit": "mg/L",
+    "mae_a": 0.21242424242424243,
+    "mae_b": 0.19178158378601073,
+    "delta_mae": 0.020642658638231698,
+    "relative_improvement_pct": 9.717656705586961,
+    "mean_diff": 0.020642658638231712,
+    "ci_low": 0.00965853331450266,
+    "ci_high": 0.032935401306248724,
+    "ci_level": 0.95,
+    "n_resamples": 2000,
+    "seed": 42,
+    "verdict": "positive",
+    "verdict_reason": "ci_strictly_above_zero",
+    "n_obs": 990,
+    "lag1_autocorr": 0.2200579732608274,
+    "integrated_autocorr_time": 1.4401159465216549,
+    "block_length": 4,
+    "n_independent_blocks": 247,
+    "horizon_min": 20
+  },
+  "best_model_primary_horizon": "T1_28M",
+  "best_model_1h": "T1_28M",
+  "best_model_by_horizon_min": {
+    "20": {
+      "model_id": "T1_28M",
+      "mae": 0.19178158378601073
+    },
+    "40": {
+      "model_id": "T1_28M",
+      "mae": 0.29584382578866186
+    },
+    "60": {
+      "model_id": "T1_28M",
+      "mae": 0.34054912406905946
+    },
+    "120": {
+      "model_id": "T1_28M",
+      "mae": 0.4130238223777809
+    },
+    "180": {
+      "model_id": "T1_28M",
+      "mae": 0.48712532093957095
+    }
+  },
+  "split_boundaries": {
+    "dev_start_utc": "2020-07-01T15:20:00Z",
+    "dev_end_utc": "2020-08-11T21:40:00Z",
+    "val_start_utc": "2020-08-11T22:00:00Z",
+    "val_end_utc": "2020-08-25T16:00:00Z",
+    "test_start_utc": "2020-08-25T16:20:00Z",
+    "test_end_utc": "2020-09-08T10:20:00Z",
+    "dev_fraction": 0.6,
+    "val_fraction": 0.2,
+    "test_fraction": 0.2,
+    "n_unique_timestamps": 4954,
+    "n_dev_timestamps": 2972,
+    "n_val_timestamps": 991,
+    "n_test_timestamps": 991,
+    "boundary_rule": "Explicit chronological UTC cutoffs from config benchmark section",
+    "embargo_rule": "Exclude dev rows with target_utc >= val_start_utc and val rows with target_utc >= test_start_utc"
+  },
+  "embargo_check": {
+    "dev_into_val": 0,
+    "val_into_test": 0,
+    "test_origin_before_start": 0,
+    "passed": true
+  },
+  "low_oxygen_threshold": {
+    "threshold": 9.63,
+    "oxygen_unit": "mg/L",
+    "quantile": 0.1,
+    "source_splits": [
+      "dev",
+      "val"
+    ],
+    "n_samples": 3963,
+    "method": "empirical_quantile_dev_val_only"
+  },
+  "p05_threshold": {
+    "threshold": 9.29,
+    "oxygen_unit": "mg/L",
+    "quantile": 0.05,
+    "source_splits": [
+      "dev",
+      "val"
+    ],
+    "n_samples": 3963,
+    "method": "empirical_quantile_dev_val_only"
+  },
+  "early_warning_episode_count": 25,
+  "early_warning_scarcity": false,
+  "paired_oxygen_and_sonar_hours": 0,
+  "observed_oxygen_hours": 1651.33,
+  "observed_oxygen_rows": 4954,
+  "independent_site": true,
+  "overlap_note": "Higher resolution source behind Preore Campaign 3 (Zenodo 5907365), disjoint in time from Royer (Campaign 1).",
+  "headline": "Timestral 28M with inlet DO and temperature achieves 0.1918 mg/L MAE at 20 min, winning every horizon; 5M ties 28M in half the CPU time.",
+  "caveats": [
+    "Higher resolution source behind Preore Campaign 3, not an independent site relative to hourly Preore.",
+    "Exit nitrate drifted up to 3,994.88 mg/L and was strictly excluded from covariates.",
+    "Severe drops below 7.0 mg/L scored 0.0 percent pre onset recall (0 of 6 episodes) even at 20 min cadence."
+  ],
+  "figures": [
+    "aeration_replay.png",
+    "anomaly_sensitivity.png",
+    "audit_coverage.png",
+    "audit_one_week.png",
+    "continuous_school_timeline.png",
+    "cross_dataset_mae.png",
+    "feeding_activity_timeline.png",
+    "feeding_confusion.png",
+    "iot_5min_forecast.png",
+    "iot_5min_series.png",
+    "preore_20min_forecast.png",
+    "preore_20min_series.png",
+    "preore_coverage.png",
+    "preore_forecast.png",
+    "royer_forecast.png",
+    "royer_series.png",
+    "test_week_forecast.png",
+    "vision_comparison.png",
+    "vision_sample_annotated.png"
+  ]
+}

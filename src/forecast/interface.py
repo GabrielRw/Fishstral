@@ -230,11 +230,25 @@ def infer_cadence_hours(df: pd.DataFrame) -> float:
     return float(infer_cadence_timedelta(df).total_seconds() / 3600.0)
 
 
+def hours_to_timedelta(hours: float) -> pd.Timedelta:
+    """Convert hours to a pandas Timedelta, snapping near integer seconds exactly."""
+    h_f = float(hours)
+    raw_seconds = h_f * 3600.0
+    rounded_seconds = round(raw_seconds)
+    if abs(raw_seconds - rounded_seconds) <= 0.5:
+        return pd.Timedelta(seconds=int(rounded_seconds))
+    return pd.Timedelta(hours=h_f)
+
+
 def horizon_hours_to_steps(horizon_h: float, cadence_h: float) -> int:
     """Convert a horizon in hours to an integer number of grid steps."""
     if cadence_h <= 0:
         raise ValueError(f"cadence_h must be positive, got {cadence_h}")
-    raw_steps = horizon_h / cadence_h
+    h_sec = hours_to_timedelta(horizon_h).total_seconds()
+    c_sec = hours_to_timedelta(cadence_h).total_seconds()
+    if c_sec <= 0:
+        raise ValueError(f"cadence_h must be positive, got {cadence_h}")
+    raw_steps = h_sec / c_sec
     rounded = int(round(raw_steps))
     if rounded < 1 or abs(raw_steps - rounded) > 1e-6:
         raise ValueError(
@@ -252,7 +266,7 @@ def resolve_future_timestamps(
     origin_ts = ensure_utc_timestamp(origin_utc)
     if future_timestamps is None:
         return {
-            float(h): origin_ts + pd.Timedelta(hours=float(h))
+            float(h): origin_ts + hours_to_timedelta(float(h))
             for h in horizons
         }
     if len(future_timestamps) != len(horizons):

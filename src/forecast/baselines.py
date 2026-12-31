@@ -29,6 +29,7 @@ from src.forecast.interface import (
     ensure_utc_series,
     ensure_utc_timestamp,
     horizon_hours_to_steps,
+    hours_to_timedelta,
     infer_cadence_hours,
     mask_unobserved_oxygen,
     resolve_future_timestamps,
@@ -164,7 +165,7 @@ class SeasonalPersistenceModel(ForecastModel):
             lookup = pd.Series(dtype=np.float64)
 
         preds: list[float] = []
-        season_delta = pd.Timedelta(hours=self.season_hours)
+        season_delta = hours_to_timedelta(self.season_hours)
         for h in horizons:
             target_ts = target_map[float(h)]
             source_ts = target_ts - season_delta
@@ -239,7 +240,7 @@ class DirectOLSModel(ForecastModel):
 
     def _configure_steps(self, cadence_h: float) -> None:
         self._cadence_h = float(cadence_h)
-        self._cadence = pd.Timedelta(hours=self._cadence_h)
+        self._cadence = hours_to_timedelta(self._cadence_h)
         steps = sorted({max(0, int(round(h / self._cadence_h))) for h in self.oxygen_lags_hours})
         self._lag_steps = tuple(steps)
         self._max_lookback_steps = (max(self._lag_steps) + 1) if self._lag_steps else 1
@@ -291,7 +292,7 @@ class DirectOLSModel(ForecastModel):
         for h in horizons:
             h_f = float(h)
             step = horizon_hours_to_steps(h_f, self._cadence_h)
-            target_delta = pd.Timedelta(hours=h_f)
+            target_delta = hours_to_timedelta(h_f)
             x_parts: list[np.ndarray] = []
             y_parts: list[np.ndarray] = []
 
@@ -487,7 +488,7 @@ class XGBoostDirectModel(ForecastModel):
 
     def _configure_steps(self, cadence_h: float) -> None:
         self._cadence_h = float(cadence_h)
-        self._cadence = pd.Timedelta(hours=self._cadence_h)
+        self._cadence = hours_to_timedelta(self._cadence_h)
 
         def to_step(hours: float) -> int:
             return int(round(float(hours) / self._cadence_h))
@@ -531,7 +532,7 @@ class XGBoostDirectModel(ForecastModel):
     ) -> tuple[pd.DataFrame, np.ndarray]:
         """Build causal feature matrix and observed targets for one horizon and split."""
         step = horizon_hours_to_steps(horizon_h, self._cadence_h)
-        target_delta = pd.Timedelta(hours=float(horizon_h))
+        target_delta = hours_to_timedelta(float(horizon_h))
         x_parts: list[pd.DataFrame] = []
         y_parts: list[np.ndarray] = []
 
@@ -771,7 +772,7 @@ class XGBoostDirectModel(ForecastModel):
         out_frames: list[pd.DataFrame] = []
         for h in horizons:
             h_f = float(h)
-            target_delta = pd.Timedelta(hours=h_f)
+            target_delta = hours_to_timedelta(h_f)
             target_index = origin_index + target_delta
             model = self._models.get(h_f)
 
@@ -824,6 +825,7 @@ def build_baseline_model(
     xgb_config: XGBoostConfig | dict[str, Any] | None = None,
     sensor_covariates: Sequence[str] = SENSOR_COVARIATES,
     behavior_covariates: Sequence[str] = BEHAVIOR_COVARIATES,
+    ols_lags_hours: Sequence[float] | None = None,
 ) -> ForecastModel:
     """Factory creating baseline models by canonical identifier."""
     cfg = xgb_config if isinstance(xgb_config, XGBoostConfig) else XGBoostConfig.from_dict(xgb_config or {})
@@ -832,6 +834,8 @@ def build_baseline_model(
     if model_id == "S":
         return SeasonalPersistenceModel(season_hours=24.0)
     if model_id == "OLS":
+        if ols_lags_hours is not None:
+            return DirectOLSModel(oxygen_lags_hours=ols_lags_hours)
         return DirectOLSModel()
     if model_id == "X":
         return XGBoostDirectModel(

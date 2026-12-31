@@ -1,6 +1,6 @@
 {
-  "exported_utc": "2026-12-31T09:22:58Z",
-  "default_dataset_id": "gifas",
+  "exported_utc": "2026-12-31T09:58:44Z",
+  "default_dataset_id": "preore_20min",
   "overlap_audit": {
     "royer_is_strict_subset_of_preore_c1": true,
     "independent_farm": false,
@@ -17,21 +17,121 @@
   },
   "datasets": [
     {
+      "id": "preore_20min",
+      "label": "Preore Raceway 20 min (Trout)",
+      "track": "track_1",
+      "cadence_label": "20 min",
+      "cadence_minutes": 20,
+      "water_type": "freshwater_raceway",
+      "oxygen_unit": "mg/L",
+      "source_doi": "10.5281/zenodo.5907365",
+      "primary_horizon_h": 0.333333,
+      "primary_horizon_min": 20,
+      "best_model_1h": "T1_28M",
+      "best_model_primary": "T1_28M",
+      "n_models": 10,
+      "observed_oxygen_hours": 1651.33,
+      "observed_oxygen_rows": 4954,
+      "has_sonar_behavior": false,
+      "independent_site": true,
+      "overlap_note": "Higher resolution source behind Preore Campaign 3 (Zenodo 5907365), disjoint in time from Royer (Campaign 1).",
+      "headline": "Timestral 28M with inlet DO and temperature achieves 0.1918 mg/L MAE at 20 min, winning every horizon; 5M ties 28M in half the CPU time.",
+      "caveats": [
+        "Higher resolution source behind Preore Campaign 3, not an independent site relative to hourly Preore.",
+        "Exit nitrate drifted up to 3,994.88 mg/L and was strictly excluded from covariates.",
+        "Severe drops below 7.0 mg/L scored 0.0 percent pre onset recall (0 of 6 episodes) even at 20 min cadence."
+      ],
+      "paths": {
+        "summary": "data/preore_20min/summary.json",
+        "metrics": "data/preore_20min/metrics.json",
+        "forecast_series": "data/preore_20min/forecast_series.json",
+        "audit": "data/preore_20min/audit.json"
+      }
+    },
+    {
+      "id": "iot_5min",
+      "label": "Oman IoT Pond 5 min (Tilapia)",
+      "track": "track_1",
+      "cadence_label": "5 min",
+      "cadence_minutes": 5,
+      "water_type": "freshwater_pond_iot",
+      "oxygen_unit": "mg/L",
+      "source_doi": "10.3390/s26134242",
+      "primary_horizon_h": 0.083333,
+      "primary_horizon_min": 5,
+      "best_model_1h": "T0",
+      "best_model_primary": "AquaPatch",
+      "n_models": 10,
+      "observed_oxygen_hours": 42.92,
+      "observed_oxygen_rows": 515,
+      "has_sonar_behavior": false,
+      "independent_site": true,
+      "overlap_note": null,
+      "headline": "Analog probe noise (MAD sigma 0.583 mg/L) dominates 5 min swings; AquaPatch wins 5 min, OLS wins 15 min, X wins 30 min, and Timestral wins 60 min.",
+      "caveats": [
+        "Low cost analog galvanic probe noise is 4.9x higher than Preore optical probe noise.",
+        "Operational flag columns in aggregated_data.csv are identically zero and were excluded.",
+        "Zero test rows fall below 7.0 mg/L; covariates add no measurable gain over 42.92 hours."
+      ],
+      "paths": {
+        "summary": "data/iot_5min/summary.json",
+        "metrics": "data/iot_5min/metrics.json",
+        "forecast_series": "data/iot_5min/forecast_series.json",
+        "audit": "data/iot_5min/audit.json"
+      }
+    },
+    {
+      "id": "preore",
+      "label": "Preore Raceway (Trout)",
+      "track": "track_1",
+      "cadence_label": "1 h",
+      "cadence_minutes": 60,
+      "water_type": "freshwater_raceway",
+      "oxygen_unit": "mg/L",
+      "source_doi": "10.5281/zenodo.5907365",
+      "primary_horizon_h": 1,
+      "primary_horizon_min": 60,
+      "best_model_1h": "T1_28M",
+      "best_model_primary": "T1_28M",
+      "n_models": 10,
+      "observed_oxygen_hours": 3275,
+      "has_sonar_behavior": false,
+      "independent_site": true,
+      "overlap_note": null,
+      "headline": "Timestral 28M with inlet oxygen and temperature achieves 0.2311 mg/L MAE at 1 hour, beating Persistence by 20.8 percent and cutting 6 hour error by 41.9 percent.",
+      "caveats": [
+        "Exit nitrate drifted up to 1,441.19 mg/L in Campaign 3 and was excluded from covariates.",
+        "Seasonal gaps of 2,471 h and 4,707 h separate the three campaigns.",
+        "Zero sonar or video behavioral streams exist in this archive."
+      ],
+      "paths": {
+        "summary": "data/preore/summary.json",
+        "metrics": "data/preore/metrics.json",
+        "forecast_series": "data/preore/forecast_series.json",
+        "audit": "data/preore/audit.json"
+      }
+    },
+    {
       "id": "gifas",
       "label": "GIFAS Sea Cage (Salmon)",
+      "track": "dual_pivot_baseline",
+      "cadence_label": "1 h",
+      "cadence_minutes": 60,
       "water_type": "marine_sea_cage",
       "oxygen_unit": "pct_sat",
       "source_doi": "10.5281/zenodo.5870744",
       "primary_horizon_h": 1,
+      "primary_horizon_min": 60,
       "best_model_1h": "T2_28M",
+      "best_model_primary": "T2_28M",
       "n_models": 16,
       "observed_oxygen_hours": 2673,
       "has_sonar_behavior": true,
       "independent_site": true,
       "overlap_note": null,
-      "headline": "Primary 1h behavior test inconclusive on both Timestral 5M and 28M; residual XGBoost cuts 1h MAE by 1.12 pct sat.",
+      "headline": "Primary 1 hour fish depth test is inconclusive (+0.0184 pct_sat 5M, +0.0169 pct_sat 28M); residual XGBoost cuts 1 hour MAE by 1.1157 pct_sat.",
       "caveats": [
-        "Sonar missingness differs sharply between day and night hours.",
+        "Sonar missingness differs sharply between day and night hours (37.9 percent overall).",
         "Zero low oxygen episodes fell inside the paired autumn test split.",
         "BoostCompTrack vision frames are strictly unpaired camera feasibility evidence."
       ],
@@ -43,48 +143,27 @@
       }
     },
     {
-      "id": "preore",
-      "label": "Preore Raceway (Trout)",
-      "water_type": "freshwater_raceway",
-      "oxygen_unit": "mg/L",
-      "source_doi": "10.5281/zenodo.5907365",
-      "primary_horizon_h": 1,
-      "best_model_1h": "T1_28M",
-      "n_models": 10,
-      "observed_oxygen_hours": 3275,
-      "has_sonar_behavior": false,
-      "independent_site": true,
-      "overlap_note": null,
-      "headline": "Timestral 28M with inlet oxygen and temperature achieves 0.2311 mg/L MAE at 1h, beating Persistence by 20.8 percent and cutting 6h error by 41.9 percent.",
-      "caveats": [
-        "Exit nitrate drifted up to 1,441.19 mg/L in Campaign 3 and was excluded from covariates.",
-        "Seasonal gaps of 2,471h and 4,707h separate the three campaigns.",
-        "Zero sonar or video behavioral streams exist in this archive."
-      ],
-      "paths": {
-        "summary": "data/preore/summary.json",
-        "metrics": "data/preore/metrics.json",
-        "forecast_series": "data/preore/forecast_series.json",
-        "audit": "data/preore/audit.json"
-      }
-    },
-    {
       "id": "royer",
       "label": "Royer Subset (Preore C1)",
+      "track": "track_1_subset",
+      "cadence_label": "1 h",
+      "cadence_minutes": 60,
       "water_type": "freshwater_raceway",
       "oxygen_unit": "mg/L",
       "source_doi": "10.5281/zenodo.7309038",
       "primary_horizon_h": 1,
+      "primary_horizon_min": 60,
       "best_model_1h": "T1_28M",
+      "best_model_primary": "T1_28M",
       "n_models": 10,
       "observed_oxygen_hours": 696,
       "has_sonar_behavior": false,
       "independent_site": false,
-      "overlap_note": "Royer and Pastres (Zenodo 7309038, 696h) is a strict subset of Preore Campaign 1 (Zenodo 5907365), not an independent farm.",
-      "headline": "Strict 696h subset of Preore Campaign 1. Timestral 28M achieves 0.4248 mg/L MAE at 1h, beating Persistence by 17.5 percent.",
+      "overlap_note": "Royer and Pastres (Zenodo 7309038, 696 hours) is a strict subset of Preore Campaign 1 (Zenodo 5907365), not an independent farm.",
+      "headline": "Strict 696 hour subset of Preore Campaign 1, not an independent farm. Timestral 28M achieves 0.4248 mg/L MAE at 1 hour, beating Persistence by 17.5 percent.",
       "caveats": [
         "Strict subset of Preore Campaign 1 augmented with VAKI_WEIGHT_g and LEO_BIOMASS_kg; not an independent farm.",
-        "All 5 test dips below 7.0 mg/L are single hour shocks missed by every 1h model.",
+        "All 5 test dips below 7.0 mg/L are abrupt shocks missed by every 1 hour model.",
         "Zero sonar or video behavioral streams exist in this archive."
       ],
       "paths": {

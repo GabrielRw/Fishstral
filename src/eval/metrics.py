@@ -316,11 +316,28 @@ def moving_block_bootstrap_ci(
     }
 
 
+def horizon_min(horizon_h: float) -> int:
+    """Convert a forecast horizon in hours into an integer number of minutes."""
+    return int(round(float(horizon_h) * 60.0))
+
+
+def _normalize_horizon_value(value: Any) -> int | float:
+    val = float(value)
+    if abs(val - round(val)) < 1e-6:
+        return int(round(val))
+    return round(val, 6)
+
+
 def _normalize_predictions_frame(preds_df: pd.DataFrame) -> pd.DataFrame:
     work = preds_df.copy()
     work["origin_utc"] = _ensure_utc(work["origin_utc"])
     work["target_utc"] = _ensure_utc(work["target_utc"])
-    work["horizon_h"] = pd.to_numeric(work["horizon_h"], errors="raise").astype(int)
+    raw_h = pd.to_numeric(work["horizon_h"], errors="raise")
+    norm_h = raw_h.map(_normalize_horizon_value)
+    if all(isinstance(v, int) for v in norm_h):
+        work["horizon_h"] = norm_h.astype(int)
+    else:
+        work["horizon_h"] = norm_h.astype(float)
     work["observed_oxygen"] = pd.to_numeric(work["observed_oxygen"], errors="coerce")
     work["point_estimate"] = pd.to_numeric(work["point_estimate"], errors="coerce")
     if "has_paired_sonar" in work.columns:
@@ -402,7 +419,7 @@ def evaluate_predictions(
     oxygen_unit = unit_values[0] if unit_values else ""
 
     eval_horizons = (
-        [int(h) for h in horizons]
+        [_normalize_horizon_value(h) for h in horizons]
         if horizons is not None
         else sorted(work["horizon_h"].unique().tolist())
     )
@@ -420,7 +437,7 @@ def evaluate_predictions(
             continue
 
         for h in eval_horizons:
-            h_df = sub_df.loc[sub_df["horizon_h"] == int(h)].copy()
+            h_df = sub_df.loc[sub_df["horizon_h"] == h].copy()
             if h_df.empty:
                 continue
 
@@ -463,7 +480,7 @@ def evaluate_predictions(
                         {
                             "split": split,
                             "subset_name": subset_name,
-                            "horizon_h": int(h),
+                            "horizon_h": h,
                             "model_id": m,
                             "oxygen_unit": oxygen_unit,
                             "n_origins": 0,
@@ -502,7 +519,7 @@ def evaluate_predictions(
                     {
                         "split": split,
                         "subset_name": subset_name,
-                        "horizon_h": int(h),
+                        "horizon_h": h,
                         "model_id": m,
                         "oxygen_unit": oxygen_unit,
                         "n_origins": metrics["n_origins"],
@@ -525,7 +542,7 @@ def compute_paired_delta_mae(
     model_b: str,
     split: str = "test",
     subset_name: str = SUBSET_PAIRED,
-    horizon_h: int | None = None,
+    horizon_h: int | float | None = None,
     n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
     seed: int = DEFAULT_BOOTSTRAP_SEED,
     min_independent_blocks: int = MIN_INDEPENDENT_BLOCKS,
@@ -538,13 +555,14 @@ def compute_paired_delta_mae(
     shared horizons so each origin contributes one contiguous timestamp.
     """
     comp_name = label or f"{model_a}_minus_{model_b}"
+    norm_h = _normalize_horizon_value(horizon_h) if horizon_h is not None else None
     base = {
         "comparison": comp_name,
         "model_a": model_a,
         "model_b": model_b,
         "split": split,
         "subset_name": subset_name,
-        "horizon_h": int(horizon_h) if horizon_h is not None else "all",
+        "horizon_h": norm_h if norm_h is not None else "all",
         "oxygen_unit": "",
         "mae_a": None,
         "mae_b": None,
@@ -566,8 +584,8 @@ def compute_paired_delta_mae(
     work = filter_valid_observations(work)
     if subset_name == SUBSET_PAIRED:
         work = work.loc[work["has_paired_sonar"]].copy()
-    if horizon_h is not None:
-        work = work.loc[work["horizon_h"] == int(horizon_h)].copy()
+    if norm_h is not None:
+        work = work.loc[work["horizon_h"] == norm_h].copy()
 
     unit_values = work["oxygen_unit"].dropna().astype(str).unique().tolist()
     base["oxygen_unit"] = unit_values[0] if unit_values else ""
@@ -1038,6 +1056,7 @@ def detect_low_oxygen_episodes(
     time_col: str = "time_utc",
     value_col: str = "oxygen_value",
     max_gap_hours: float = 2.0,
+    cadence_hours: float = 1.0,
 ) -> list[dict[str, Any]]:
     """Detect contiguous low oxygen episodes at or below threshold."""
     if df.empty:
@@ -1064,7 +1083,7 @@ def detect_low_oxygen_episodes(
             return
         start_ts = cur_ts[0]
         end_ts = cur_ts[-1]
-        duration_h = float((end_ts - start_ts).total_seconds() / 3600.0) + 1.0
+        duration_h = float((end_ts - start_ts).total_seconds() / 3600.0) + float(cadence_hours)
         episodes.append(
             {
                 "episode_id": len(episodes) + 1,
@@ -1218,18 +1237,20 @@ def evaluate_early_warning(
     preds_df: pd.DataFrame,
     threshold: float,
     split: str = "test",
-    horizon_h: int | None = None,
+    horizon_h: int | float | None = None,
     model_ids: Sequence[str] | None = None,
     false_alert_budget_per_day: float = 1.0,
     max_gap_hours: float = 2.0,
     subset_name: str | None = SUBSET_PAIRED,
+    cadence_hours: float = 1.0,
 ) -> dict[str, Any]:
     """Evaluate low oxygen episode recall, false alerts per day, and lead time."""
+    norm_h = _normalize_horizon_value(horizon_h) if horizon_h is not None else None
     if preds_df.empty:
         return {
             "threshold": float(threshold),
             "split": split,
-            "horizon_h": horizon_h,
+            "horizon_h": norm_h,
             "subset_name": subset_name,
             "false_alert_budget_per_day": float(false_alert_budget_per_day),
             "episode_count": 0,
@@ -1245,14 +1266,14 @@ def evaluate_early_warning(
     work = filter_valid_observations(work)
     if subset_name == SUBSET_PAIRED:
         work = work.loc[work["has_paired_sonar"]].copy()
-    if horizon_h is not None:
-        work = work.loc[work["horizon_h"] == int(horizon_h)].copy()
+    if norm_h is not None:
+        work = work.loc[work["horizon_h"] == norm_h].copy()
 
     if work.empty:
         return {
             "threshold": float(threshold),
             "split": split,
-            "horizon_h": horizon_h,
+            "horizon_h": norm_h,
             "subset_name": subset_name,
             "false_alert_budget_per_day": float(false_alert_budget_per_day),
             "episode_count": 0,
@@ -1270,11 +1291,14 @@ def evaluate_early_warning(
         .rename(columns={"target_utc": "time_utc", "observed_oxygen": "oxygen_value"})
     )
     episodes = detect_low_oxygen_episodes(
-        truth, threshold=threshold, max_gap_hours=max_gap_hours
+        truth,
+        threshold=threshold,
+        max_gap_hours=max_gap_hours,
+        cadence_hours=cadence_hours,
     )
     span_hours = (
         (truth["time_utc"].max() - truth["time_utc"].min()).total_seconds() / 3600.0
-        + 1.0
+        + float(cadence_hours)
     )
     total_days = max(1.0 / 24.0, float(span_hours / 24.0))
 
@@ -1304,7 +1328,7 @@ def evaluate_early_warning(
     return {
         "threshold": float(threshold),
         "split": split,
-        "horizon_h": int(horizon_h) if horizon_h is not None else "all",
+        "horizon_h": norm_h if norm_h is not None else "all",
         "subset_name": subset_name,
         "false_alert_budget_per_day": float(false_alert_budget_per_day),
         "episode_count": len(episodes),

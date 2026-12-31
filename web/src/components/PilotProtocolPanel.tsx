@@ -7,12 +7,27 @@ export interface PilotProtocolPanelProps {
   protocol: PilotProtocolData | null;
 }
 
+function trackBadgeVariant(track?: string) {
+  if (track === 'track_1') return 'brand' as const;
+  if (track === 'track_2') return 'teal' as const;
+  if (track === 'governance') return 'success' as const;
+  if (track === 'statistical') return 'lavender' as const;
+  return 'default' as const;
+}
+
+function formatTrackLabel(track?: string) {
+  if (!track) return 'Shared';
+  if (track === 'track_1') return 'Track 1';
+  if (track === 'track_2') return 'Track 2';
+  return track.charAt(0).toUpperCase() + track.slice(1).replace(/_/g, ' ');
+}
+
 export function PilotProtocolPanel({ protocol }: PilotProtocolPanelProps) {
   if (!protocol) {
     return (
       <EmptyState
         title="Pilot protocol not exported yet."
-        description="The French rainbow trout raceway passive trial protocol will appear here once pilot_protocol.json is available."
+        description="The Dual Track French rainbow trout raceway passive trial protocol will appear here once pilot_protocol.json is available."
         icon={<ShieldCheck className="h-5 w-5" />}
       />
     );
@@ -23,6 +38,13 @@ export function PilotProtocolPanel({ protocol }: PilotProtocolPanelProps) {
       key: 'id',
       header: 'Gate',
       render: (g) => <Badge variant="dark">{g.id}</Badge>,
+    },
+    {
+      key: 'track',
+      header: 'Track',
+      render: (g) => (
+        <Badge variant={trackBadgeVariant(g.track)}>{formatTrackLabel(g.track)}</Badge>
+      ),
     },
     {
       key: 'requirement',
@@ -47,15 +69,46 @@ export function PilotProtocolPanel({ protocol }: PilotProtocolPanelProps) {
           <div className="flex flex-wrap items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[#FA500F]" />
             <h3 className="text-[18px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
-              {`${protocol.title ?? 'French trout raceway passive pilot protocol'}.`}
+              {`${protocol.title ?? 'Dual Track French trout raceway passive pilot protocol'}.`}
             </h3>
           </div>
           <p className="text-[13px] text-[var(--ink-secondary)]">
             {`Target species: ${protocol.target_species ?? 'Oncorhynchus mykiss (rainbow trout)'}. Zero automated PLC write access or valve actuation.`}
           </p>
         </div>
-        <Badge variant="success">Passive shadow only</Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="brand">Dual Track</Badge>
+          <Badge variant="success">Passive shadow only</Badge>
+        </div>
       </div>
+
+      {/* Dual Track scope cards */}
+      {protocol.tracks ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-1.5 rounded-[10px] border border-[var(--border-light)] bg-[var(--bg-soft)] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+                Track 1: Oxygen control
+              </span>
+              <Badge variant="brand">Sensor first</Badge>
+            </div>
+            <p className="text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+              {protocol.tracks.track_1}
+            </p>
+          </div>
+          <div className="space-y-1.5 rounded-[10px] border border-[var(--border-light)] bg-[var(--bg-soft)] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+                Track 2: Camera intelligence
+              </span>
+              <Badge variant="teal">Standalone backup</Badge>
+            </div>
+            <p className="text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+              {protocol.tracks.track_2}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {/* Key targets strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -95,7 +148,7 @@ export function PilotProtocolPanel({ protocol }: PilotProtocolPanelProps) {
             <span className="tabular-nums">{`Model bin: ${cadence.aligned_model_bin_minutes ?? 5} min`}</span>
           </Badge>
           <Badge variant="default">
-            <span className="tabular-nums">{`Continuous video: ${cadence.video_continuous_fps ?? 2} fps`}</span>
+            <span className="tabular-nums">{`Continuous video: ${cadence.video_continuous_fps ?? 5} fps`}</span>
           </Badge>
           <Badge variant="default">
             <span className="tabular-nums">{`Event burst: ${cadence.video_event_burst_fps ?? 25} fps`}</span>

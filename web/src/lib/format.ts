@@ -1,4 +1,4 @@
-import type { DatasetId } from './types';
+import type { DatasetId, ForecastPoint, ManifestGroupKey } from './types';
 
 export function formatNumber(
   value: number | null | undefined,
@@ -61,18 +61,73 @@ export function formatUnitLabel(unit: string | null | undefined): string {
   return unit.replace(/_/g, ' ').replace(/-/g, ' ');
 }
 
+export function formatHorizonLabel(
+  horizonH: number | null | undefined,
+  horizonLabels?: Record<string, string>,
+  horizonMin?: number | null
+): string {
+  if (horizonLabels && horizonH !== null && horizonH !== undefined) {
+    const exact = horizonLabels[String(horizonH)];
+    if (exact) return exact;
+    const oneDec = horizonLabels[horizonH.toFixed(1)];
+    if (oneDec) return oneDec;
+    for (const [k, label] of Object.entries(horizonLabels)) {
+      if (Math.abs(Number(k) - horizonH) < 0.005) return label;
+    }
+  }
+  if (horizonMin !== null && horizonMin !== undefined && Number.isFinite(horizonMin)) {
+    if (horizonMin >= 180 && horizonMin % 60 === 0) {
+      return `${Math.round(horizonMin)} min`;
+    }
+    if (horizonMin < 180) {
+      return `${Math.round(horizonMin)} min`;
+    }
+    return `${Math.round(horizonMin / 60)} h`;
+  }
+  if (horizonH === null || horizonH === undefined || !Number.isFinite(horizonH)) {
+    return 'n/a';
+  }
+  if (horizonH < 1) {
+    return `${Math.round(horizonH * 60)} min`;
+  }
+  if (Math.abs(horizonH - Math.round(horizonH)) < 0.005) {
+    return `${Math.round(horizonH)} h`;
+  }
+  return `${Math.round(horizonH * 60)} min`;
+}
+
+export function lookupHorizonSeries(
+  seriesByHorizon: Record<string, ForecastPoint[]> | undefined,
+  horizonH: number
+): ForecastPoint[] {
+  if (!seriesByHorizon) return [];
+  if (seriesByHorizon[String(horizonH)]) return seriesByHorizon[String(horizonH)];
+  if (seriesByHorizon[horizonH.toFixed(1)]) return seriesByHorizon[horizonH.toFixed(1)];
+  for (const [key, list] of Object.entries(seriesByHorizon)) {
+    if (Math.abs(Number(key) - horizonH) < 0.005) {
+      return list;
+    }
+  }
+  return [];
+}
+
 export function formatUtcShort(iso: string | null | undefined): string {
   if (!iso) return 'n/a';
   const cleaned = iso.replace('T', ' ').replace('Z', ' UTC');
   return cleaned.length > 20 ? `${cleaned.slice(0, 16)} UTC` : cleaned;
 }
 
-export function formatUtcTick(iso: string | null | undefined): string {
+export function formatUtcTick(iso: string | null | undefined, includeTime = false): string {
   if (!iso) return '';
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return iso.slice(5, 10).replace(/-/g, '/');
   const month = dt.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
   const day = dt.getUTCDate();
+  if (includeTime) {
+    const hh = String(dt.getUTCHours()).padStart(2, '0');
+    const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+    return `${month} ${day} ${hh}:${mm}`;
+  }
   return `${month} ${day}`;
 }
 
@@ -171,9 +226,24 @@ export function formatPValue(value: number | null | undefined, fallback = 'n/a')
 }
 
 export function formatDatasetShortLabel(id: DatasetId): string {
+  if (id === 'preore_20min') return 'Preore 20 min';
+  if (id === 'iot_5min') return 'IoT 5 min';
+  if (id === 'preore') return 'Preore 1 h';
   if (id === 'gifas') return 'GIFAS sea cage';
-  if (id === 'preore') return 'Preore trout farm';
   return 'Royer subset';
+}
+
+export function formatManifestGroupLabel(group: ManifestGroupKey | 'all' | string): string {
+  const map: Record<string, string> = {
+    all: 'All',
+    gifas: 'GIFAS',
+    trout: 'Trout',
+    vision: 'Vision',
+    highfreq: 'High freq',
+    feeding: 'Feeding',
+    continuous_video: 'Continuous',
+  };
+  return map[group] ?? group.replace(/_/g, ' ');
 }
 
 export function formatComparisonLabel(comp: {
@@ -194,10 +264,35 @@ export function formatComparisonLabel(comp: {
 }
 
 export function formatThresholdKey(key: string): string {
-  if (key === 'p05_dev_val') return '5th percentile (dev and val)';
-  if (key === 'p10_dev_val') return '10th percentile (dev and val)';
-  if (key === 'ref_7mg_l') return '7.0 mg/L reference';
-  return key.replace(/_/g, ' ').replace(/-/g, ' ');
+  const map: Record<string, string> = {
+    dev_val_p10: 'Dev plus val p10',
+    operational_8_5: 'Operational 8.5 mg/L',
+    welfare_7_0: 'Welfare 7.0 mg/L',
+    p05_dev_val: '5th percentile (dev and val)',
+    p10_dev_val: '10th percentile (dev and val)',
+    ref_7mg_l: '7.0 mg/L reference',
+  };
+  return map[key] ?? key.replace(/_/g, ' ').replace(/-/g, ' ');
+}
+
+export function formatClassifierName(key: string): string {
+  const map: Record<string, string> = {
+    flow_mean_baseline: 'Mean optical flow baseline',
+    diff_mean_baseline: 'Mean frame diff baseline',
+    logistic_regression: 'Logistic regression',
+    random_forest: 'Random forest',
+  };
+  return map[key] ?? key.replace(/_/g, ' ');
+}
+
+export function formatFaultName(key: string): string {
+  const map: Record<string, string> = {
+    sudden_freeze_lethargy: 'Sudden freeze lethargy',
+    panic_burst_shock: 'Panic burst shock',
+    surface_crowding_ramp: 'Surface crowding ramp',
+    inlet_piling_shift: 'Inlet piling shift',
+  };
+  return map[key] ?? key.replace(/_/g, ' ');
 }
 
 export function formatFeatureName(key: string): string {
@@ -208,6 +303,17 @@ export function formatFeatureName(key: string): string {
     school_dispersion_norm: 'School dispersion (normalized)',
     optical_flow_mean_px: 'Optical flow mean (px)',
     optical_flow_p95_px: 'Optical flow 95th percentile (px)',
+    active_tracks_mean: 'Active tracks mean',
+    flow_mean: 'Optical flow mean',
+    flow_std: 'Optical flow SD',
+    flow_p95: 'Optical flow 95th percentile',
+    flow_burst_frac: 'Flow burst fraction',
+    diff_mean: 'Frame difference mean',
+    diff_p95: 'Frame difference 95th percentile',
+    top_third_motion_share: 'Top third motion share',
+    grid_motion_entropy: 'Grid motion entropy',
+    splash_energy: 'Splash Laplacian energy',
+    splash_energy_var: 'Splash energy variance',
   };
   return map[key] ?? key.replace(/_/g, ' ').replace(/-/g, ' ');
 }
