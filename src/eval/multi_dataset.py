@@ -10,8 +10,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import matplotlib
 
@@ -100,7 +101,9 @@ def _reject_synthetic(df: pd.DataFrame) -> None:
         raise ValueError("Refusing to evaluate synthetic rows inside trout benchmark outputs")
 
 
-def build_boundaries_from_trout_config(df: pd.DataFrame, config: Mapping[str, Any]) -> SplitBoundaries:
+def build_boundaries_from_trout_config(
+    df: pd.DataFrame, config: Mapping[str, Any]
+) -> SplitBoundaries:
     """Construct exact SplitBoundaries honoring YAML benchmark val/test overrides."""
     times = pd.to_datetime(df["time_utc"], utc=True).dropna().sort_values().unique()
     if len(times) < 3:
@@ -163,7 +166,9 @@ def _compute_overlap_proof(preore_df: pd.DataFrame, royer_df: pd.DataFrame) -> d
         - pd.to_numeric(merged["temperature_c_preore"], errors="coerce")
     )
     return {
-        "royer_is_strict_subset_of_preore_c1": bool(len(merged) == len(roy) and float(o2_diff.max()) == 0.0),
+        "royer_is_strict_subset_of_preore_c1": bool(
+            len(merged) == len(roy) and float(o2_diff.max()) == 0.0
+        ),
         "independent_farm": False,
         "royer_rows": int(len(roy)),
         "matched_utc_rows": int(len(merged)),
@@ -191,7 +196,9 @@ def _evaluate_trout_dataset(
     cfg = _load_yaml(config_path)
 
     bench_cfg = cfg.get("benchmark", {})
-    horizons = sorted(pd.to_numeric(preds["horizon_h"], errors="raise").astype(int).unique().tolist())
+    horizons = sorted(
+        pd.to_numeric(preds["horizon_h"], errors="raise").astype(int).unique().tolist()
+    )
     n_resamples = int(bench_cfg.get("bootstrap_resamples", DEFAULT_BOOTSTRAP_RESAMPLES))
     seed = int(bench_cfg.get("seed", DEFAULT_BOOTSTRAP_SEED))
 
@@ -199,7 +206,10 @@ def _evaluate_trout_dataset(
     split_labels = assign_split(df, boundaries, time_col="time_utc")
     embargo = check_split_embargo(preds, boundaries)
 
-    obs_mask = df["oxygen_observed"].fillna(False).astype(bool) & pd.to_numeric(df["oxygen_value"], errors="coerce").notna()
+    obs_mask = (
+        df["oxygen_observed"].fillna(False).astype(bool)
+        & pd.to_numeric(df["oxygen_value"], errors="coerce").notna()
+    )
     split_obs_counts = {
         s: int((obs_mask & (split_labels == s)).sum()) for s in ("dev", "val", "test")
     }
@@ -214,7 +224,11 @@ def _evaluate_trout_dataset(
     )
     if not metrics_df.empty:
         metrics_df["_morder"] = metrics_df["model_id"].map(_trout_sort_key)
-        metrics_df = metrics_df.sort_values(["horizon_h", "_morder"]).drop(columns=["_morder"]).reset_index(drop=True)
+        metrics_df = (
+            metrics_df.sort_values(["horizon_h", "_morder"])
+            .drop(columns=["_morder"])
+            .reset_index(drop=True)
+        )
     out_metrics_csv.parent.mkdir(parents=True, exist_ok=True)
     metrics_df.to_csv(out_metrics_csv, index=False)
 
@@ -237,8 +251,12 @@ def _evaluate_trout_dataset(
                     )
                 )
 
-    p05_info = derive_low_oxygen_threshold(df, split_labels, quantile=0.05, source_splits=("dev", "val"))
-    p10_info = derive_low_oxygen_threshold(df, split_labels, quantile=0.10, source_splits=("dev", "val"))
+    p05_info = derive_low_oxygen_threshold(
+        df, split_labels, quantile=0.05, source_splits=("dev", "val")
+    )
+    p10_info = derive_low_oxygen_threshold(
+        df, split_labels, quantile=0.10, source_splits=("dev", "val")
+    )
     ref7_info = {
         "threshold": 7.0,
         "oxygen_unit": "mg/L",
@@ -249,13 +267,17 @@ def _evaluate_trout_dataset(
     }
 
     early_warning: dict[str, Any] = {}
-    for thresh_key, t_info in (("p05_dev_val", p05_info), ("p10_dev_val", p10_info), ("ref_7mg_l", ref7_info)):
+    for thresh_key, t_info in (
+        ("p05_dev_val", p05_info),
+        ("p10_dev_val", p10_info),
+        ("ref_7mg_l", ref7_info),
+    ):
         ew_by_h: dict[str, Any] = {}
         for h_eval in (1, 3, 6):
             if h_eval in horizons:
                 ew_by_h[f"h{h_eval}"] = evaluate_early_warning(
                     preds_df=preds,
-                    threshold=float(t_info["threshold"]),
+                    threshold=float(str(t_info["threshold"])),
                     split="test",
                     horizon_h=h_eval,
                     model_ids=present_models,
@@ -270,12 +292,16 @@ def _evaluate_trout_dataset(
     # Note: verify exact best model per horizon.
     best_by_h: dict[str, dict[str, Any]] = {}
     for h in horizons:
-        h_rows = metrics_df.loc[(metrics_df["horizon_h"] == h) & (metrics_df["mae"].notna())].sort_values("mae")
+        h_rows = metrics_df.loc[
+            (metrics_df["horizon_h"] == h) & (metrics_df["mae"].notna())
+        ].sort_values("mae")
         if not h_rows.empty:
             top = h_rows.iloc[0]
             p_row = h_rows.loc[h_rows["model_id"] == "P"]
             p_mae = float(p_row.iloc[0]["mae"]) if not p_row.empty else None
-            rel_gain = (100.0 * (p_mae - float(top["mae"])) / p_mae) if (p_mae and p_mae > 0) else None
+            rel_gain = (
+                (100.0 * (p_mae - float(top["mae"])) / p_mae) if (p_mae and p_mae > 0) else None
+            )
             best_by_h[str(h)] = {
                 "model_id": str(top["model_id"]),
                 "mae": float(top["mae"]),
@@ -332,7 +358,9 @@ def _plot_trout_forecast(
 ) -> dict[str, Any]:
     """Render observed outlet oxygen, inlet oxygen, and selected 1h forecasts."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    sub = preds.loc[(preds["split"].astype(str) == "test") & (preds["horizon_h"].astype(int) == 1)].copy()
+    sub = preds.loc[
+        (preds["split"].astype(str) == "test") & (preds["horizon_h"].astype(int) == 1)
+    ].copy()
     sub["target_utc"] = pd.to_datetime(sub["target_utc"], utc=True)
 
     t_min = sub["target_utc"].min()
@@ -352,7 +380,9 @@ def _plot_trout_forecast(
     )
     work_df = df.copy()
     work_df["time_utc"] = pd.to_datetime(work_df["time_utc"], utc=True)
-    inlet_win = work_df.loc[(work_df["time_utc"] >= start_utc) & (work_df["time_utc"] <= end_utc)].sort_values("time_utc")
+    inlet_win = work_df.loc[
+        (work_df["time_utc"] >= start_utc) & (work_df["time_utc"] <= end_utc)
+    ].sort_values("time_utc")
 
     fig, ax = plt.subplots(figsize=(11.6, 4.9))
     fig.patch.set_facecolor("#FFFFFF")
@@ -382,7 +412,11 @@ def _plot_trout_forecast(
         )
 
     for model_id, label, color, linestyle in models_to_plot:
-        m_df = sub.loc[sub["model_id"] == model_id].drop_duplicates("target_utc").sort_values("target_utc")
+        m_df = (
+            sub.loc[sub["model_id"] == model_id]
+            .drop_duplicates("target_utc")
+            .sort_values("target_utc")
+        )
         if m_df.empty:
             continue
         ax.plot(
@@ -450,9 +484,21 @@ def _plot_cross_dataset_mae(
     gifas_paired = gifas_df.loc[gifas_df["subset_name"] == SUBSET_PAIRED].copy()
 
     panels = [
-        ("GIFAS sea cage (pct sat, n=176 at 1h)", gifas_paired, ("P", "OLS", "X", "X_res", "AquaPatch", "T1", "T2_28M")),
-        ("Preore trout raceway (mg/L, n=654 at 1h)", preore_metrics_df, ("P", "OLS", "X", "X_res", "AquaPatch", "T1", "T1_28M")),
-        ("Royer subset of Preore C1 (mg/L, n=278 at 1h)", royer_metrics_df, ("P", "OLS", "X", "X_res", "AquaPatch", "T1", "T1_28M")),
+        (
+            "GIFAS sea cage (pct sat, n=176 at 1h)",
+            gifas_paired,
+            ("P", "OLS", "X", "X_res", "AquaPatch", "T1", "T2_28M"),
+        ),
+        (
+            "Preore trout raceway (mg/L, n=654 at 1h)",
+            preore_metrics_df,
+            ("P", "OLS", "X", "X_res", "AquaPatch", "T1", "T1_28M"),
+        ),
+        (
+            "Royer subset of Preore C1 (mg/L, n=278 at 1h)",
+            royer_metrics_df,
+            ("P", "OLS", "X", "X_res", "AquaPatch", "T1", "T1_28M"),
+        ),
     ]
 
     display_names = {
@@ -473,7 +519,7 @@ def _plot_cross_dataset_mae(
     color_h6 = "#1F7A72"
     bar_w = 0.36
 
-    for ax, (panel_title, mdf, model_keys) in zip(axes, panels):
+    for ax, (panel_title, mdf, model_keys) in zip(axes, panels, strict=True):
         p_h1 = mdf.loc[(mdf["model_id"] == "P") & (mdf["horizon_h"] == 1), "mae"]
         p_h6 = mdf.loc[(mdf["model_id"] == "P") & (mdf["horizon_h"] == 6), "mae"]
         base_h1 = float(p_h1.iloc[0]) if not p_h1.empty else np.nan
@@ -492,10 +538,33 @@ def _plot_cross_dataset_mae(
             labels.append(display_names.get(mk, mk))
 
         x = np.arange(len(model_keys))
-        b1 = ax.bar(x - bar_w / 2, vals_h1, width=bar_w, color=color_h1, label="1h horizon", alpha=0.92, zorder=3)
-        b6 = ax.bar(x + bar_w / 2, vals_h6, width=bar_w, color=color_h6, label="6h horizon", alpha=0.92, zorder=3)
+        b1 = ax.bar(
+            x - bar_w / 2,
+            vals_h1,
+            width=bar_w,
+            color=color_h1,
+            label="1h horizon",
+            alpha=0.92,
+            zorder=3,
+        )
+        b6 = ax.bar(
+            x + bar_w / 2,
+            vals_h6,
+            width=bar_w,
+            color=color_h6,
+            label="6h horizon",
+            alpha=0.92,
+            zorder=3,
+        )
 
-        ax.axhline(1.0, color="#111111", linestyle="--", linewidth=1.0, zorder=2, label="Persistence baseline (1.0)")
+        ax.axhline(
+            1.0,
+            color="#111111",
+            linestyle="--",
+            linewidth=1.0,
+            zorder=2,
+            label="Persistence baseline (1.0)",
+        )
         ax.set_xticks(x)
         ax.set_xticklabels(labels, rotation=30, ha="right", fontsize=8.5)
         ax.set_title(panel_title, fontsize=10, fontweight="bold", pad=8)
@@ -504,7 +573,7 @@ def _plot_cross_dataset_mae(
         ax.spines["right"].set_visible(False)
 
         # Annotate bars exceeding 1.25 clearly above the bar top without clipping.
-        for bar, raw_v in list(zip(b1, vals_h1)) + list(zip(b6, vals_h6)):
+        for bar, raw_v in list(zip(b1, vals_h1, strict=True)) + list(zip(b6, vals_h6, strict=True)):
             if np.isfinite(raw_v) and raw_v > 1.25:
                 ax.text(
                     bar.get_x() + bar.get_width() / 2,
@@ -536,7 +605,7 @@ def _plot_cross_dataset_mae(
         fontweight="bold",
         y=1.06,
     )
-    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.93))
     fig.savefig(out_path, dpi=160, bbox_inches="tight")
     plt.close(fig)
     return {"created": True, "path": str(out_path)}
@@ -621,7 +690,9 @@ def run_multi_dataset_eval(
     gifas_paired = gifas_df.loc[gifas_df["subset_name"] == SUBSET_PAIRED]
     gifas_best_h: dict[str, dict[str, Any]] = {}
     for h in sorted(gifas_paired["horizon_h"].unique().tolist()):
-        h_rows = gifas_paired.loc[(gifas_paired["horizon_h"] == h) & (gifas_paired["mae"].notna())].sort_values("mae")
+        h_rows = gifas_paired.loc[
+            (gifas_paired["horizon_h"] == h) & (gifas_paired["mae"].notna())
+        ].sort_values("mae")
         if not h_rows.empty:
             top = h_rows.iloc[0]
             p_row = h_rows.loc[h_rows["model_id"] == "P"]
@@ -630,7 +701,9 @@ def run_multi_dataset_eval(
                 "model_id": str(top["model_id"]),
                 "mae": float(top["mae"]),
                 "persistence_mae": p_mae,
-                "relative_gain_vs_persistence_pct": (100.0 * (p_mae - float(top["mae"])) / p_mae) if (p_mae and p_mae > 0) else None,
+                "relative_gain_vs_persistence_pct": (100.0 * (p_mae - float(top["mae"])) / p_mae)
+                if (p_mae and p_mae > 0)
+                else None,
             }
 
     payload = _clean_json(
@@ -664,7 +737,9 @@ def run_multi_dataset_eval(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate Preore and Royer trout raceway benchmarks.")
+    parser = argparse.ArgumentParser(
+        description="Evaluate Preore and Royer trout raceway benchmarks."
+    )
     parser.add_argument("--out-results", type=Path, default=Path("results"))
     parser.add_argument("--out-figures", type=Path, default=Path("reports/figures"))
     args = parser.parse_args()

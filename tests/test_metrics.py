@@ -296,7 +296,12 @@ def test_generated_markdown_has_no_prose_dashes() -> None:
             "n_test_timestamps": 168,
         },
         "embargo_check": {"passed": True, "n_total_violations": 0},
-        "early_warning": {"threshold": 6.2, "episode_count": 2, "episode_scarcity": True, "models": {}},
+        "early_warning": {
+            "threshold": 6.2,
+            "episode_count": 2,
+            "episode_scarcity": True,
+            "models": {},
+        },
         "missing_sonar_diagnostic": {"n_observed_oxygen": 500, "missing_rate_overall": 0.15},
     }
     metrics_df = pd.DataFrame(columns=["subset_name", "horizon_h", "model_id"])

@@ -49,10 +49,26 @@ TIMESTRAL_MODEL_SPECS: dict[str, dict[str, str]] = {
     "T0": {"variant": "T0", "model_repo": TIMESTRAL_5M_REPO, "revision": TIMESTRAL_5M_REVISION},
     "T1": {"variant": "T1", "model_repo": TIMESTRAL_5M_REPO, "revision": TIMESTRAL_5M_REVISION},
     "T2": {"variant": "T2", "model_repo": TIMESTRAL_5M_REPO, "revision": TIMESTRAL_5M_REVISION},
-    "T2_lag1": {"variant": "T2_lag1", "model_repo": TIMESTRAL_5M_REPO, "revision": TIMESTRAL_5M_REVISION},
-    "T0_28M": {"variant": "T0", "model_repo": TIMESTRAL_28M_REPO, "revision": TIMESTRAL_28M_REVISION},
-    "T1_28M": {"variant": "T1", "model_repo": TIMESTRAL_28M_REPO, "revision": TIMESTRAL_28M_REVISION},
-    "T2_28M": {"variant": "T2", "model_repo": TIMESTRAL_28M_REPO, "revision": TIMESTRAL_28M_REVISION},
+    "T2_lag1": {
+        "variant": "T2_lag1",
+        "model_repo": TIMESTRAL_5M_REPO,
+        "revision": TIMESTRAL_5M_REVISION,
+    },
+    "T0_28M": {
+        "variant": "T0",
+        "model_repo": TIMESTRAL_28M_REPO,
+        "revision": TIMESTRAL_28M_REVISION,
+    },
+    "T1_28M": {
+        "variant": "T1",
+        "model_repo": TIMESTRAL_28M_REPO,
+        "revision": TIMESTRAL_28M_REVISION,
+    },
+    "T2_28M": {
+        "variant": "T2",
+        "model_repo": TIMESTRAL_28M_REPO,
+        "revision": TIMESTRAL_28M_REVISION,
+    },
 }
 
 
@@ -76,7 +92,7 @@ class TimestralSettings:
         data: dict[str, Any] | None,
         default_repo: str = DEFAULT_MODEL_REPO,
         default_revision: str | None = DEFAULT_MODEL_REVISION,
-    ) -> "TimestralSettings":
+    ) -> TimestralSettings:
         """Build settings from a YAML dictionary."""
         if not data:
             return cls(model_repo=default_repo, revision=default_revision)
@@ -112,9 +128,13 @@ def resolve_timestral_settings(
             merged.update(per_model)
         merged.setdefault("model_repo", spec["model_repo"])
         merged.setdefault("revision", spec["revision"])
-        if "model_repo" not in override_28m and not (isinstance(per_model, dict) and "model_repo" in per_model):
+        if "model_repo" not in override_28m and not (
+            isinstance(per_model, dict) and "model_repo" in per_model
+        ):
             merged["model_repo"] = spec["model_repo"]
-        if "revision" not in override_28m and not (isinstance(per_model, dict) and "revision" in per_model):
+        if "revision" not in override_28m and not (
+            isinstance(per_model, dict) and "revision" in per_model
+        ):
             merged["revision"] = spec["revision"]
         return TimestralSettings.from_dict(
             merged,
@@ -152,7 +172,7 @@ def _extract_quantile_dict(forecast: Forecast, batch_idx: int, step_idx: int) ->
     out: dict[str, float] = {
         "point_estimate": median_val if np.isfinite(median_val) else np.nan,
     }
-    for col, level in zip(QUANTILE_COLUMNS, QUANTILE_LEVELS):
+    for col, level in zip(QUANTILE_COLUMNS, QUANTILE_LEVELS, strict=True):
         if level == 0.50:
             q_val = median_val
         else:
@@ -188,7 +208,9 @@ class TimestralVariantModel(ForecastModel):
         if self.past_covariates and not self.forecaster.supports_covariates:
             raise ValueError(f"Checkpoint {settings.model_repo} does not support past covariates")
         if self.use_known_calendar and not self.forecaster.supports_known_covariates:
-            raise ValueError(f"Checkpoint {settings.model_repo} does not support known future covariates")
+            raise ValueError(
+                f"Checkpoint {settings.model_repo} does not support known future covariates"
+            )
 
     def _resolve_cadence(self, df: pd.DataFrame) -> pd.Timedelta:
         if self._cadence_h is not None:
@@ -262,7 +284,8 @@ class TimestralVariantModel(ForecastModel):
         ctx_batch = np.stack(contexts, axis=0)
         past_batch: np.ndarray | None = None
         if self.past_covariates:
-            stacked = np.stack(past_list, axis=0)
+            past_arrays = [arr for arr in past_list if arr is not None]
+            stacked = np.stack(past_arrays, axis=0)
             valid_channels = [
                 c for c in range(stacked.shape[1]) if np.isfinite(stacked[:, c, :]).any()
             ]
@@ -272,7 +295,11 @@ class TimestralVariantModel(ForecastModel):
                 past_batch = stacked[:, valid_channels, :]
             else:
                 past_batch = stacked
-        known_batch = np.stack(known_list, axis=0) if self.use_known_calendar else None
+        known_batch = (
+            np.stack([arr for arr in known_list if arr is not None], axis=0)
+            if self.use_known_calendar
+            else None
+        )
 
         torch.manual_seed(int(self.settings.seed))
         return self.forecaster.forecast(
@@ -284,7 +311,9 @@ class TimestralVariantModel(ForecastModel):
             clip_nonnegative=self.settings.clip_nonnegative,
         )
 
-    def _effective_context_length(self, df_history: pd.DataFrame, origin_ts: pd.Timestamp, cadence: pd.Timedelta) -> int:
+    def _effective_context_length(
+        self, df_history: pd.DataFrame, origin_ts: pd.Timestamp, cadence: pd.Timedelta
+    ) -> int:
         """Choose context length capped by settings.context_window and available past span."""
         if len(df_history) == 0:
             return min(self.settings.context_window, self.forecaster.patch_size)
@@ -292,7 +321,9 @@ class TimestralVariantModel(ForecastModel):
         past_times = hist_times[hist_times <= origin_ts]
         if len(past_times) == 0:
             return min(self.settings.context_window, self.forecaster.patch_size)
-        span_steps = int(round((origin_ts - past_times.min()).total_seconds() / cadence.total_seconds())) + 1
+        span_steps = (
+            int(round((origin_ts - past_times.min()).total_seconds() / cadence.total_seconds())) + 1
+        )
         return max(1, min(self.settings.context_window, span_steps))
 
     def predict_at_origin(
@@ -445,7 +476,9 @@ class TimestralVariantModel(ForecastModel):
                     )
 
         df_out = pd.DataFrame(all_rows, columns=["origin_utc", *SINGLE_ORIGIN_COLUMNS])
-        df_out = df_out.sort_values(["origin_utc", "horizon_h"], kind="mergesort").reset_index(drop=True)
+        df_out = df_out.sort_values(["origin_utc", "horizon_h"], kind="mergesort").reset_index(
+            drop=True
+        )
         return df_out
 
 

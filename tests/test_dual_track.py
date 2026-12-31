@@ -123,9 +123,7 @@ def test_aeration_replay_offline_flag_and_bounds() -> None:
         assert policies["reactive_probe"]["preemption_rate"] == 0.0
         for pol_id, pol in policies.items():
             rate = pol["preemption_rate"]
-            assert 0.0 <= rate <= 1.0, (
-                f"Invalid preemption_rate {rate} for {thr_key}/{pol_id}"
-            )
+            assert 0.0 <= rate <= 1.0, f"Invalid preemption_rate {rate} for {thr_key}/{pol_id}"
 
 
 def test_feeding_windows_chronological_embargo_and_intro_exclusion() -> None:

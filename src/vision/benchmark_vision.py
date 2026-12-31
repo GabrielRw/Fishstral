@@ -22,7 +22,7 @@ import csv
 import json
 import re
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -140,7 +140,7 @@ def _has_persistent_track_ids(frames: list[dict[str, Any]]) -> bool:
     if restarts_at_one >= len(frames) - 1:
         return False
     indices = [f["frame_index"] for f in frames]
-    diffs = [b - a for a, b in zip(indices, indices[1:])]
+    diffs = [b - a for a, b in zip(indices, indices[1:], strict=False)]
     if min(diffs) > 10:
         return False
     return True
@@ -154,7 +154,9 @@ def _match_boxes(
     iou_mat = compute_iou_matrix(pred_boxes, gt_boxes)
     row_ind, col_ind = linear_sum_assignment(1.0 - iou_mat)
     matches = [
-        (int(r), int(c)) for r, c in zip(row_ind, col_ind) if iou_mat[r, c] >= iou_thresh
+        (int(r), int(c))
+        for r, c in zip(row_ind, col_ind, strict=True)
+        if iou_mat[r, c] >= iou_thresh
     ]
     return matches, iou_mat
 
@@ -220,10 +222,12 @@ def evaluate_session(
             else:
                 pred_boxes = np.zeros((0, 4), dtype=np.float32)
                 pred_scores = np.zeros((0,), dtype=np.float32)
-        else:
+        elif isinstance(tracker, KalmanIoUTracker):
             tracks, mean_motion_px = tracker.update(raw_boxes)
             pred_boxes = raw_boxes
             pred_scores = raw_scores
+        else:
+            raise TypeError(f"Unsupported tracker type: {type(tracker).__name__}")
 
         runtime_ms = (time.perf_counter() - t0) * 1000.0
         runtimes_ms.append(runtime_ms)
@@ -392,7 +396,9 @@ def evaluate_session(
     low_contrast = [m for m in per_frame_metrics if m["contrast_std"] <= med_con]
     high_contrast = [m for m in per_frame_metrics if m["contrast_std"] > med_con]
 
-    motion_vals = [m["mean_motion_px"] for m in per_frame_metrics if m["mean_motion_px"] is not None]
+    motion_vals = [
+        m["mean_motion_px"] for m in per_frame_metrics if m["mean_motion_px"] is not None
+    ]
     if isinstance(tracker, ByteTracker):
         tracker_stats = tracker.get_stats()
         tracker_stats["mean_motion_px_across_frames"] = (
@@ -402,7 +408,9 @@ def evaluate_session(
         track_lengths = list(tracker.track_lengths.values())
         tracker_stats = {
             "total_tracks_created": tracker.total_tracks_created,
-            "mean_track_len_frames": round(float(np.mean(track_lengths)), 2) if track_lengths else 0.0,
+            "mean_track_len_frames": round(float(np.mean(track_lengths)), 2)
+            if track_lengths
+            else 0.0,
             "max_track_len_frames": int(max(track_lengths)) if track_lengths else 0,
             "mean_motion_px_across_frames": (
                 round(float(np.mean(motion_vals)), 2) if motion_vals else None
@@ -559,7 +567,9 @@ def render_sample_annotated(payload: dict[str, Any], out_path: Path) -> None:
             color="#E7E5E4",
             fontsize=7.0,
             alpha=0.72,
-            bbox=dict(boxstyle="square,pad=0.18", facecolor="#121210", edgecolor="none", alpha=0.45),
+            bbox=dict(
+                boxstyle="square,pad=0.18", facecolor="#121210", edgecolor="none", alpha=0.45
+            ),
         )
 
     gt_color = "#22C55E"
@@ -597,7 +607,9 @@ def render_sample_annotated(payload: dict[str, Any], out_path: Path) -> None:
             color="#FFF7ED",
             fontsize=6.5,
             fontweight="bold",
-            bbox=dict(boxstyle="square,pad=0.14", facecolor=pred_color, edgecolor="none", alpha=0.85),
+            bbox=dict(
+                boxstyle="square,pad=0.14", facecolor=pred_color, edgecolor="none", alpha=0.85
+            ),
         )
 
     ax.set_xlim(0, w)
@@ -619,7 +631,9 @@ def render_sample_annotated(payload: dict[str, Any], out_path: Path) -> None:
     ax.set_title(title, color="#F5F3EE", fontsize=10.8, fontweight="bold", pad=12)
 
     legend_handles = [
-        patches.Patch(edgecolor=gt_color, facecolor="none", linewidth=1.8, label=f"Ground truth ({n_gt})"),
+        patches.Patch(
+            edgecolor=gt_color, facecolor="none", linewidth=1.8, label=f"Ground truth ({n_gt})"
+        ),
         patches.Patch(
             edgecolor=pred_color,
             facecolor="none",
@@ -675,7 +689,9 @@ def render_comparison_figure(
     cv_color = "#64748B"
     yolo_color = "#FA500F"
 
-    fig, axes = plt.subplots(1, 2, figsize=(12.6, 5.4), dpi=160, gridspec_kw={"width_ratios": [1.55, 1.0]})
+    fig, axes = plt.subplots(
+        1, 2, figsize=(12.6, 5.4), dpi=160, gridspec_kw={"width_ratios": [1.55, 1.0]}
+    )
     fig.patch.set_facecolor(bg)
 
     # Panel 1: Precision, Recall, F1 at IoU 0.50 across CS_train and TS_train
@@ -707,7 +723,9 @@ def render_comparison_figure(
     ]
     x = np.arange(len(groups))
     bw = 0.36
-    b1 = ax1.bar(x - bw / 2, cv_vals, width=bw, color=cv_color, label="Classical OpenCV plus Kalman")
+    b1 = ax1.bar(
+        x - bw / 2, cv_vals, width=bw, color=cv_color, label="Classical OpenCV plus Kalman"
+    )
     b2 = ax1.bar(x + bw / 2, yolo_vals, width=bw, color=yolo_color, label="YOLOv8n plus ByteTrack")
 
     for bars in (b1, b2):
@@ -728,7 +746,9 @@ def render_comparison_figure(
     ax1.set_xticklabels(groups, color=txt, fontsize=8.4)
     ax1.set_ylim(0.0, 1.08)
     ax1.set_ylabel("Score at IoU 0.50", color=muted, fontsize=9.0)
-    ax1.set_title("Localization Quality at IoU 0.50", color=txt, fontsize=10.5, fontweight="bold", pad=10)
+    ax1.set_title(
+        "Localization Quality at IoU 0.50", color=txt, fontsize=10.5, fontweight="bold", pad=10
+    )
     ax1.grid(axis="y", color=grid_c, linewidth=0.7, alpha=0.8)
     ax1.set_axisbelow(True)
     ax1.tick_params(axis="y", colors=muted, labelsize=8.3)
@@ -744,7 +764,9 @@ def render_comparison_figure(
     cv_mae = [cv_cs["visible_count_mae"], cv_ts["visible_count_mae"]]
     yolo_mae = [yolo_cs["visible_count_mae"], yolo_ts["visible_count_mae"]]
     xm = np.arange(len(mae_groups))
-    bm1 = ax2.bar(xm - bw / 2, cv_mae, width=bw, color=cv_color, label="Classical OpenCV plus Kalman")
+    bm1 = ax2.bar(
+        xm - bw / 2, cv_mae, width=bw, color=cv_color, label="Classical OpenCV plus Kalman"
+    )
     bm2 = ax2.bar(xm + bw / 2, yolo_mae, width=bw, color=yolo_color, label="YOLOv8n plus ByteTrack")
 
     for bars in (bm1, bm2):
@@ -816,7 +838,9 @@ def _metric_deltas(yolo_s: dict[str, Any], cv_s: dict[str, Any]) -> dict[str, fl
         "recall_25": round(yolo_s["recall_25"] - cv_s["recall_25"], 4),
         "visible_count_mae": round(yolo_s["visible_count_mae"] - cv_s["visible_count_mae"], 2),
         "visible_count_bias": round(yolo_s["visible_count_bias"] - cv_s["visible_count_bias"], 2),
-        "latency_ms_per_frame": round(yolo_s["latency_ms_per_frame"] - cv_s["latency_ms_per_frame"], 1),
+        "latency_ms_per_frame": round(
+            yolo_s["latency_ms_per_frame"] - cv_s["latency_ms_per_frame"], 1
+        ),
     }
 
 
@@ -834,7 +858,9 @@ def main() -> None:
     low_conf = max(0.05, min(0.10, round(tuned_conf - 0.05, 2)))
 
     # Load prior Mistral audit as fallback if live HTTP check is unavailable
-    prior_summary = json.loads(SUMMARY_JSON.read_text(encoding="utf-8")) if SUMMARY_JSON.exists() else {}
+    prior_summary = (
+        json.loads(SUMMARY_JSON.read_text(encoding="utf-8")) if SUMMARY_JSON.exists() else {}
+    )
     prior_audit = prior_summary.get("mistral_vision_docs_audit")
 
     cs_frames = _load_labelme_session(
@@ -911,7 +937,9 @@ def main() -> None:
     if warm_img is not None:
         yolo_detector.detect(warm_img, conf_override=bt_cfg.track_low_thresh)
 
-    print(f"[yolo+bytetrack] CS_train ({len(cs_frames)} frames, high={tuned_conf}, low={low_conf})...")
+    print(
+        f"[yolo+bytetrack] CS_train ({len(cs_frames)} frames, high={tuned_conf}, low={low_conf})..."
+    )
     yolo_cs_summary, yolo_cs_rows, _ = evaluate_session(
         cs_frames,
         "yolov8n_bytetrack",
@@ -958,7 +986,9 @@ def main() -> None:
     # Render figures
     render_sample_annotated(yolo_ts_sample, SAMPLE_FIG)
     print(f"[figure] Saved {SAMPLE_FIG}")
-    render_comparison_figure(cv_cs_summary, yolo_cs_summary, cv_ts_summary, yolo_ts_summary, COMPARISON_FIG)
+    render_comparison_figure(
+        cv_cs_summary, yolo_cs_summary, cv_ts_summary, yolo_ts_summary, COMPARISON_FIG
+    )
     print(f"[figure] Saved {COMPARISON_FIG}")
 
     # Write activity CSV (both pipelines, clearly separated by tracker_id)
@@ -1007,7 +1037,7 @@ def main() -> None:
     yolo_cfg_public["resolved_device"] = yolo_detector.device
 
     summary_payload = {
-        "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "dataset": {
             "name": "BoostCompTrack",
             "doi": "10.5281/zenodo.16880877",

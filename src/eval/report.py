@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import matplotlib
 
@@ -213,7 +214,9 @@ def compute_extended_comparisons(
         ("T2", "T2_28M", "T2_minus_T2_28M"),
     ]
     active_pairs = [
-        (a, b, lbl) for (a, b, lbl) in candidate_pairs if a in present_models and b in present_models
+        (a, b, lbl)
+        for (a, b, lbl) in candidate_pairs
+        if a in present_models and b in present_models
     ]
 
     results: list[dict[str, Any]] = []
@@ -275,7 +278,10 @@ def compute_extended_comparisons(
             )
 
         best_sensor = _select_best_model(
-            metrics_df, subset_name, h, [m for m in ("P", "S", "OLS", "X", "X_res", "AquaPatch") if m in present_models]
+            metrics_df,
+            subset_name,
+            h,
+            [m for m in ("P", "S", "OLS", "X", "X_res", "AquaPatch") if m in present_models],
         )
         if best_sensor is not None and best_sensor != best_baseline and "T2" in present_models:
             results.append(
@@ -356,7 +362,9 @@ def plot_test_week_forecast(
     sub = sub.loc[(sub["target_utc"] >= start_utc) & (sub["target_utc"] < end_utc)]
 
     def _model_line(mid: str) -> pd.DataFrame:
-        return sub.loc[sub["model_id"] == mid].drop_duplicates("target_utc").sort_values("target_utc")
+        return (
+            sub.loc[sub["model_id"] == mid].drop_duplicates("target_utc").sort_values("target_utc")
+        )
 
     t1 = _model_line("T1")
     t2 = _model_line("T2")
@@ -464,7 +472,9 @@ def plot_test_week_forecast(
             label=f"Low oxygen threshold ({threshold:.2f})",
         )
 
-    unit_label = "percent saturation" if oxygen_unit == "pct_sat" else (oxygen_unit or "oxygen unit")
+    unit_label = (
+        "percent saturation" if oxygen_unit == "pct_sat" else (oxygen_unit or "oxygen unit")
+    )
     ax_oxy.set_ylabel(f"Oxygen ({unit_label})")
     start_str = start_utc.strftime("%Y/%m/%d")
     end_str = end_utc.strftime("%Y/%m/%d")
@@ -526,7 +536,9 @@ def _find_comparison(
     horizon_h: int | str,
 ) -> dict[str, Any] | None:
     for item in comparisons:
-        if item.get("comparison") == comparison_name and str(item.get("horizon_h")) == str(horizon_h):
+        if item.get("comparison") == comparison_name and str(item.get("horizon_h")) == str(
+            horizon_h
+        ):
             return item
     return None
 
@@ -578,7 +590,11 @@ def _render_benchmark_markdown(
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
 
-    paired_rows = metrics_df.loc[metrics_df["subset_name"] == SUBSET_PAIRED] if not metrics_df.empty else metrics_df
+    paired_rows = (
+        metrics_df.loc[metrics_df["subset_name"] == SUBSET_PAIRED]
+        if not metrics_df.empty
+        else metrics_df
+    )
     for rec in paired_rows.to_dict(orient="records"):
         lines.append(
             f"| {rec['horizon_h']} | `{rec['model_id']}` | {rec['n_origins']} | {rec['n_missing_preds']} | "
@@ -586,16 +602,22 @@ def _render_benchmark_markdown(
             f"{_fmt_num(rec['coverage_80'], 3)} | {_fmt_num(rec['coverage_90'], 3)} |"
         )
 
-    lines.extend([
-        "",
-        "## Sensor Only Evaluation Across All Observed Hours",
-        "",
-        "Sensor only models are evaluated separately across every observed oxygen hour without dropping hours that lack sonar.",
-        "",
-        f"| Horizon (h) | Model | Origins | Missing | MAE ({unit}) | RMSE ({unit}) | Bias ({unit}) | Cov 80 | Cov 90 |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ])
-    sensor_rows = metrics_df.loc[metrics_df["subset_name"] == SUBSET_SENSOR_ALL] if not metrics_df.empty else metrics_df
+    lines.extend(
+        [
+            "",
+            "## Sensor Only Evaluation Across All Observed Hours",
+            "",
+            "Sensor only models are evaluated separately across every observed oxygen hour without dropping hours that lack sonar.",
+            "",
+            f"| Horizon (h) | Model | Origins | Missing | MAE ({unit}) | RMSE ({unit}) | Bias ({unit}) | Cov 80 | Cov 90 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    sensor_rows = (
+        metrics_df.loc[metrics_df["subset_name"] == SUBSET_SENSOR_ALL]
+        if not metrics_df.empty
+        else metrics_df
+    )
     for rec in sensor_rows.to_dict(orient="records"):
         lines.append(
             f"| {rec['horizon_h']} | `{rec['model_id']}` | {rec['n_origins']} | {rec['n_missing_preds']} | "
@@ -603,16 +625,18 @@ def _render_benchmark_markdown(
             f"{_fmt_num(rec['coverage_80'], 3)} | {_fmt_num(rec['coverage_90'], 3)} |"
         )
 
-    lines.extend([
-        "",
-        "## Key Pairwise Decision Comparisons (Moving Block Bootstrap)",
-        "",
-        "All intervals use 2,000 moving block bootstrap resamples (seed 42) with autocorrelation selected block length. "
-        "Positive delta MAE means Model B achieves lower error than Model A.",
-        "",
-        f"| Comparison | Horizon | Model A | Model B | Origins | Delta MAE ({unit}) | 95% CI low | 95% CI high | Lag 1 AC | Block len | Indep blocks | Verdict |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Key Pairwise Decision Comparisons (Moving Block Bootstrap)",
+            "",
+            "All intervals use 2,000 moving block bootstrap resamples (seed 42) with autocorrelation selected block length. "
+            "Positive delta MAE means Model B achieves lower error than Model A.",
+            "",
+            f"| Comparison | Horizon | Model A | Model B | Origins | Delta MAE ({unit}) | 95% CI low | 95% CI high | Lag 1 AC | Block len | Indep blocks | Verdict |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
     for comp in comparisons:
         lines.append(
             f"| `{comp.get('comparison')}` | {comp.get('horizon_h')} | `{comp.get('model_a')}` | `{comp.get('model_b')}` | "
@@ -624,11 +648,13 @@ def _render_benchmark_markdown(
 
     fisher_dn = miss.get("fisher_exact_day_night") or {}
     mwu = miss.get("mann_whitney_u_oxygen") or {}
-    lines.extend([
-        "",
-        "## Key Takeaways from Expanded Model Suite",
-        "",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Key Takeaways from Expanded Model Suite",
+            "",
+        ]
+    )
     c_xres_1 = _find_comparison(comparisons, "X_minus_X_res", 1)
     c_xpres_1 = _find_comparison(comparisons, "Xplus_minus_Xplus_res", 1)
     c_t1_28_1 = _find_comparison(comparisons, "T1_minus_T1_28M", 1)
@@ -662,33 +688,36 @@ def _render_benchmark_markdown(
             f"5. **Strongest baseline versus best Timestral**: at 1h (`{c_best_1.get('model_a')}` vs `{c_best_1.get('model_b')}`), delta MAE `{_fmt_num(c_best_1.get('delta_mae'))}` `{unit}` (`{c_best_1.get('verdict')}`); "
             + (
                 f"at 6h (`{c_best_6.get('model_a')}` vs `{c_best_6.get('model_b')}`), delta MAE `{_fmt_num(c_best_6.get('delta_mae'))}` `{unit}` (`{c_best_6.get('verdict')}`)."
-                if c_best_6 else ""
+                if c_best_6
+                else ""
             )
         )
 
-    lines.extend([
-        "",
-        "## Missing Sonar Diagnostic",
-        "",
-        f"Observed oxygen hours audited: {miss.get('n_observed_oxygen', 0)}. "
-        f"Missing sonar rate overall: {_fmt_num(miss.get('missing_rate_overall'), 3)}. "
-        f"Day missing rate: {_fmt_num(miss.get('day_missing_rate'), 3)} ({miss.get('day_missing_n', 0)} of {miss.get('day_n', 0)}). "
-        f"Night missing rate: {_fmt_num(miss.get('night_missing_rate'), 3)} ({miss.get('night_missing_n', 0)} of {miss.get('night_n', 0)}). "
-        f"Fisher exact p value (night versus day): {_fmt_num(fisher_dn.get('p_value'), 4)}.",
-        "",
-        f"Oxygen mean when sonar is present: {_fmt_num(miss.get('oxygen_mean_present'))} (median {_fmt_num(miss.get('oxygen_median_present'))}). "
-        f"Oxygen mean when sonar is missing: {_fmt_num(miss.get('oxygen_mean_missing'))} (median {_fmt_num(miss.get('oxygen_median_missing'))}). "
-        f"Mann Whitney U p value: {_fmt_num(mwu.get('p_value'), 4)}.",
-        "",
-        "## Early Warning Evaluation",
-        "",
-        f"Declared low oxygen threshold: {_fmt_num(ew.get('threshold'))} `{unit}` (10th percentile of dev and val only). "
-        f"Contiguous episodes in evaluation split: {ew.get('episode_count', 0)}. "
-        f"Scarcity flag (fewer than 5 episodes): {ew.get('episode_scarcity', True)}.",
-        "",
-        "| Model | Raw recall | Pre onset recall | Raw false alerts/day | Mean lead (h) | Budget recall | Budget false alerts/day | Budget lead (h) |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Missing Sonar Diagnostic",
+            "",
+            f"Observed oxygen hours audited: {miss.get('n_observed_oxygen', 0)}. "
+            f"Missing sonar rate overall: {_fmt_num(miss.get('missing_rate_overall'), 3)}. "
+            f"Day missing rate: {_fmt_num(miss.get('day_missing_rate'), 3)} ({miss.get('day_missing_n', 0)} of {miss.get('day_n', 0)}). "
+            f"Night missing rate: {_fmt_num(miss.get('night_missing_rate'), 3)} ({miss.get('night_missing_n', 0)} of {miss.get('night_n', 0)}). "
+            f"Fisher exact p value (night versus day): {_fmt_num(fisher_dn.get('p_value'), 4)}.",
+            "",
+            f"Oxygen mean when sonar is present: {_fmt_num(miss.get('oxygen_mean_present'))} (median {_fmt_num(miss.get('oxygen_median_present'))}). "
+            f"Oxygen mean when sonar is missing: {_fmt_num(miss.get('oxygen_mean_missing'))} (median {_fmt_num(miss.get('oxygen_median_missing'))}). "
+            f"Mann Whitney U p value: {_fmt_num(mwu.get('p_value'), 4)}.",
+            "",
+            "## Early Warning Evaluation",
+            "",
+            f"Declared low oxygen threshold: {_fmt_num(ew.get('threshold'))} `{unit}` (10th percentile of dev and val only). "
+            f"Contiguous episodes in evaluation split: {ew.get('episode_count', 0)}. "
+            f"Scarcity flag (fewer than 5 episodes): {ew.get('episode_scarcity', True)}.",
+            "",
+            "| Model | Raw recall | Pre onset recall | Raw false alerts/day | Mean lead (h) | Budget recall | Budget false alerts/day | Budget lead (h) |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
     for model_id, m_res in (ew.get("models") or {}).items():
         raw = m_res.get("raw_threshold") or {}
         bud = m_res.get("matched_false_alert_budget") or {}
@@ -699,16 +728,18 @@ def _render_benchmark_markdown(
             f"{_fmt_num(bud.get('mean_lead_time_h'), 2)} |"
         )
 
-    lines.extend([
-        "",
-        "## Reproducibility and Embargo Check",
-        "",
-        f"Target boundary embargo passed: {summary.get('embargo_check', {}).get('passed', False)}. "
-        f"Violations found: {summary.get('embargo_check', {}).get('n_total_violations', 0)}.",
-        "",
-        "Figure output: `reports/figures/test_week_forecast.png`.",
-        "",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Reproducibility and Embargo Check",
+            "",
+            f"Target boundary embargo passed: {summary.get('embargo_check', {}).get('passed', False)}. "
+            f"Violations found: {summary.get('embargo_check', {}).get('n_total_violations', 0)}.",
+            "",
+            "Figure output: `reports/figures/test_week_forecast.png`.",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -828,7 +859,9 @@ def generate_reports(
     eval_cfg = config.get("evaluation", {}) if isinstance(config, Mapping) else {}
     bench_cfg = config.get("benchmark", {}) if isinstance(config, Mapping) else {}
     n_resamples = int(
-        eval_cfg.get("bootstrap_resamples", bench_cfg.get("bootstrap_resamples", DEFAULT_BOOTSTRAP_RESAMPLES))
+        eval_cfg.get(
+            "bootstrap_resamples", bench_cfg.get("bootstrap_resamples", DEFAULT_BOOTSTRAP_RESAMPLES)
+        )
     )
     seed = int(eval_cfg.get("bootstrap_seed", bench_cfg.get("seed", DEFAULT_BOOTSTRAP_SEED)))
     min_blocks = int(eval_cfg.get("min_independent_blocks", MIN_INDEPENDENT_BLOCKS))
@@ -841,7 +874,9 @@ def generate_reports(
     paired_splits = assign_split(paired_df, boundaries, time_col="time_utc")
     embargo_report = check_split_embargo(preds_df, boundaries)
 
-    horizons = sorted(pd.to_numeric(preds_df["horizon_h"], errors="raise").astype(int).unique().tolist())
+    horizons = sorted(
+        pd.to_numeric(preds_df["horizon_h"], errors="raise").astype(int).unique().tolist()
+    )
     primary_horizon = _choose_primary_horizon(horizons, config)
     present_models = sorted(preds_df["model_id"].astype(str).unique().tolist(), key=_model_sort_key)
     sensor_models = [m for m in present_models if m in EXTENDED_SENSOR_ONLY_MODELS]
@@ -863,7 +898,9 @@ def generate_reports(
     metrics_df = pd.concat([paired_metrics_df, sensor_metrics_df], ignore_index=True)
     if not metrics_df.empty:
         metrics_df["_morder"] = metrics_df["model_id"].map(_model_sort_key)
-        metrics_df["_sorder"] = metrics_df["subset_name"].map({SUBSET_PAIRED: 0, SUBSET_SENSOR_ALL: 1}).fillna(2)
+        metrics_df["_sorder"] = (
+            metrics_df["subset_name"].map({SUBSET_PAIRED: 0, SUBSET_SENSOR_ALL: 1}).fillna(2)
+        )
         metrics_df = (
             metrics_df.sort_values(["_sorder", "horizon_h", "_morder"])
             .drop(columns=["_morder", "_sorder"])
@@ -900,13 +937,17 @@ def generate_reports(
             quantile=low_o2_quantile,
         )
 
+    raw_threshold = threshold_info["threshold"]
+    threshold_val = float(raw_threshold) if isinstance(raw_threshold, (int, float, str)) else None
+    if threshold_val is None:
+        raise ValueError("Missing numeric low oxygen threshold")
     missing_diag = compute_missing_sonar_diagnostic(
         paired_df,
-        low_oxygen_threshold=threshold_info["threshold"],
+        low_oxygen_threshold=threshold_val,
     )
     early_warning = evaluate_early_warning(
         preds_df=preds_df,
-        threshold=threshold_info["threshold"],
+        threshold=threshold_val,
         split="test",
         horizon_h=primary_horizon,
         model_ids=present_models,
@@ -942,7 +983,7 @@ def generate_reports(
         out_path=out_figures / "test_week_forecast.png",
         horizon_h=primary_horizon,
         oxygen_unit=oxygen_unit,
-        threshold=threshold_info["threshold"],
+        threshold=threshold_val,
     )
 
     best_primary = _select_best_model(metrics_df, SUBSET_PAIRED, primary_horizon, present_models)
@@ -992,7 +1033,9 @@ def main() -> None:
         description="Generate Fishstral evaluation metrics, JSON summary, Markdown reports, and figures."
     )
     parser.add_argument("--data", type=Path, required=True, help="Path to paired.parquet")
-    parser.add_argument("--predictions", type=Path, required=True, help="Path to predictions.parquet")
+    parser.add_argument(
+        "--predictions", type=Path, required=True, help="Path to predictions.parquet"
+    )
     parser.add_argument("--config", type=Path, default=Path("configs/benchmark.yaml"))
     parser.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
     parser.add_argument("--vision-json", type=Path, default=None)

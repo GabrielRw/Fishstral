@@ -16,7 +16,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +54,7 @@ def _strip_html(raw_html: str) -> str:
 
 def audit_mistral_vision_docs(timeout_s: float = 15.0) -> dict[str, Any]:
     """Check live HTTP status and deprecation state of Mistral Vision docs."""
-    checked_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    checked_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     urls = {
         "pixtral_large_24_11": PIXTRAL_DOC_URL,
         "mistral_medium_3_5": "https://docs.mistral.ai/models/mistral-medium-3-5-26-04",
@@ -109,7 +109,9 @@ def audit_mistral_vision_docs(timeout_s: float = 15.0) -> dict[str, Any]:
     }
 
 
-def _encode_frame_jpeg_base64(image_path: Path, max_dim: int = 1280, quality: int = 85) -> tuple[str, str]:
+def _encode_frame_jpeg_base64(
+    image_path: Path, max_dim: int = 1280, quality: int = 85
+) -> tuple[str, str]:
     img = cv2.imread(str(image_path))
     if img is None:
         raise FileNotFoundError(f"Could not read image frame: {image_path}")
@@ -117,7 +119,9 @@ def _encode_frame_jpeg_base64(image_path: Path, max_dim: int = 1280, quality: in
     resolution = f"{w}x{h}"
     if max(h, w) > max_dim:
         scale = max_dim / float(max(h, w))
-        img = cv2.resize(img, (int(round(w * scale)), int(round(h * scale))), interpolation=cv2.INTER_AREA)
+        img = cv2.resize(
+            img, (int(round(w * scale)), int(round(h * scale))), interpolation=cv2.INTER_AREA
+        )
         resolution = f"{img.shape[1]}x{img.shape[0]} (resized from {w}x{h})"
     ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
     if not ok:
@@ -125,7 +129,9 @@ def _encode_frame_jpeg_base64(image_path: Path, max_dim: int = 1280, quality: in
     return base64.b64encode(buf.tobytes()).decode("ascii"), resolution
 
 
-def _estimate_cost_usd(model_id: str, input_tokens: int | None, output_tokens: int | None) -> float | None:
+def _estimate_cost_usd(
+    model_id: str, input_tokens: int | None, output_tokens: int | None
+) -> float | None:
     pricing = MODEL_PRICING_USD_PER_M.get(model_id)
     if pricing is None or input_tokens is None or output_tokens is None:
         return None
@@ -220,9 +226,7 @@ def run_mistral_vision_benchmark(
                     "latency_ms": latency_ms,
                     "input_tokens": input_tokens,
                     "output_tokens": output_tokens,
-                    "estimated_cost_usd": _estimate_cost_usd(
-                        model_id, input_tokens, output_tokens
-                    ),
+                    "estimated_cost_usd": _estimate_cost_usd(model_id, input_tokens, output_tokens),
                     "predicted_count": _extract_predicted_count(raw_text),
                     "raw_response": raw_text,
                 }

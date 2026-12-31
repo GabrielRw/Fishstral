@@ -12,9 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import yaml
+
 from src.eval.multi_dataset import build_boundaries_from_trout_config
 from src.eval.splits import check_split_embargo
-import yaml
 
 PREORE_DATA = ROOT / "data" / "preore.parquet"
 ROYER_DATA = ROOT / "data" / "royer.parquet"

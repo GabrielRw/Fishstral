@@ -6,10 +6,9 @@ import csv
 import hashlib
 import json
 import stat
-import sys
 import zipfile
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -238,12 +237,10 @@ def acquire_one(client: httpx.Client, spec: ZenodoDatasetSpec) -> list[dict[str,
     files_meta = meta.get("files", [])
     print(f"Zenodo record {spec.record_id} lists {len(files_meta)} file(s):")
     for item in files_meta:
-        print(
-            f"  key={item.get('key')} size={item.get('size')} checksum={item.get('checksum')}"
-        )
+        print(f"  key={item.get('key')} size={item.get('size')} checksum={item.get('checksum')}")
 
     need_download = True
-    retrieved_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    retrieved_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     if spec.archive_path.exists():
         cur_md5, _ = compute_hashes(spec.archive_path)
         cur_size = spec.archive_path.stat().st_size
@@ -254,7 +251,7 @@ def acquire_one(client: httpx.Client, spec: ZenodoDatasetSpec) -> list[dict[str,
     if need_download:
         print(f"Downloading {spec.archive_url} -> {spec.archive_path.relative_to(REPO_ROOT)}")
         download_file(client, spec.archive_url, spec.archive_path)
-        retrieved_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        retrieved_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     actual_size = spec.archive_path.stat().st_size
     md5_hex, sha256_hex = compute_hashes(spec.archive_path)

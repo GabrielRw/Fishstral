@@ -28,7 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.data.schema import coerce_paired_dtypes, validate_paired_dataframe
+from src.data.schema import coerce_paired_dtypes, validate_paired_dataframe  # noqa: E402
 
 PREORE_RAW_DIR = REPO_ROOT / "data" / "raw" / "preore"
 PREORE_EXTRACTED = PREORE_RAW_DIR / "extracted"
@@ -84,7 +84,12 @@ def count_episodes_below(series: pd.Series, threshold: float) -> dict[str, Any]:
     is_below = series.lt(threshold) & series.notna()
     n_hours = int(is_below.sum())
     if n_hours == 0:
-        return {"threshold_mg_l": float(threshold), "n_hours": 0, "n_episodes": 0, "max_episode_h": 0}
+        return {
+            "threshold_mg_l": float(threshold),
+            "n_hours": 0,
+            "n_episodes": 0,
+            "max_episode_h": 0,
+        }
 
     # Shift on regular hourly index: True starting an episode where previous hour was not True
     prev_below = is_below.shift(1, fill_value=False)
@@ -246,15 +251,19 @@ def build_preore() -> tuple[pd.DataFrame, dict[str, Any]]:
     mod_odo = load_preore_sensor("UNIVE_MOD1.DISSOLVED_OXYGEN_CON.concentration.4::59.csv")
     mod_odo_h = to_completed_hour_mean(mod_odo)["mean"]
     obs_series = df.set_index("time_utc")["oxygen_value"]
-    mod_cmp = pd.concat([obs_series.rename("obs"), mod_odo_h.rename("mod")], axis=1, sort=False).dropna()
+    mod_cmp = pd.concat(
+        [obs_series.rename("obs"), mod_odo_h.rename("mod")], axis=1, sort=False
+    ).dropna()
 
     # Chronological campaign detection on observed EXIT hours
-    obs_only = df.loc[df["oxygen_observed"], ["time_utc", "oxygen_value", "n_oxygen_samples"]].reset_index(drop=True)
+    obs_only = df.loc[
+        df["oxygen_observed"], ["time_utc", "oxygen_value", "n_oxygen_samples"]
+    ].reset_index(drop=True)
     breaks = obs_only.index[obs_only["time_utc"].diff() > pd.Timedelta(hours=1)].tolist()
     c_starts = [0] + breaks
     c_ends = [b - 1 for b in breaks] + [len(obs_only) - 1]
     campaigns: list[dict[str, Any]] = []
-    for idx, (s, e) in enumerate(zip(c_starts, c_ends), 1):
+    for idx, (s, e) in enumerate(zip(c_starts, c_ends, strict=True), 1):
         sub = obs_only.iloc[s : e + 1]
         campaigns.append(
             {
@@ -338,8 +347,12 @@ def build_royer(preore_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
     raw_out = pd.read_csv(ROYER_EXTRACTED / "OUT.csv")
 
     # Verified 696/696 exact match against Preore UTC at -2h offset (Europe/Rome CEST, UTC+2)
-    raw_in["ts_utc"] = pd.to_datetime(raw_in["TIME"]).dt.tz_localize("Europe/Rome").dt.tz_convert("UTC")
-    raw_out["ts_utc"] = pd.to_datetime(raw_out["TIME"]).dt.tz_localize("Europe/Rome").dt.tz_convert("UTC")
+    raw_in["ts_utc"] = (
+        pd.to_datetime(raw_in["TIME"]).dt.tz_localize("Europe/Rome").dt.tz_convert("UTC")
+    )
+    raw_out["ts_utc"] = (
+        pd.to_datetime(raw_out["TIME"]).dt.tz_localize("Europe/Rome").dt.tz_convert("UTC")
+    )
 
     # Verify biomass and weight columns are identical across IN.csv and OUT.csv
     assert np.allclose(raw_in["VAKI_WEIGHT_g"], raw_out["VAKI_WEIGHT_g"], atol=1e-12)
@@ -349,13 +362,19 @@ def build_royer(preore_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
     in_odo_s = pd.Series(raw_in["ODO.mg.L"].to_numpy(dtype=np.float64), index=raw_in["ts_utc"])
     out_temp_s = pd.Series(raw_out["Temp.C"].to_numpy(dtype=np.float64), index=raw_out["ts_utc"])
     in_temp_s = pd.Series(raw_in["Temp.C"].to_numpy(dtype=np.float64), index=raw_in["ts_utc"])
-    vaki_w_s = pd.Series(raw_out["VAKI_WEIGHT_g"].to_numpy(dtype=np.float64), index=raw_out["ts_utc"])
-    biomass_s = pd.Series(raw_out["LEO_BIOMASS_kg"].to_numpy(dtype=np.float64), index=raw_out["ts_utc"])
+    vaki_w_s = pd.Series(
+        raw_out["VAKI_WEIGHT_g"].to_numpy(dtype=np.float64), index=raw_out["ts_utc"]
+    )
+    biomass_s = pd.Series(
+        raw_out["LEO_BIOMASS_kg"].to_numpy(dtype=np.float64), index=raw_out["ts_utc"]
+    )
 
     out_odo_h = to_completed_hour_mean(out_odo_s)
     in_odo_h = to_completed_hour_mean(in_odo_s)
 
-    grid = pd.date_range(out_odo_h.index.min(), out_odo_h.index.max(), freq="1h", tz="UTC", name="time_utc")
+    grid = pd.date_range(
+        out_odo_h.index.min(), out_odo_h.index.max(), freq="1h", tz="UTC", name="time_utc"
+    )
     df = pd.DataFrame(index=grid)
     df["oxygen_value"] = out_odo_h["mean"].reindex(grid)
     df["n_oxygen_samples"] = out_odo_h["count"].reindex(grid).fillna(0).astype(np.int64)
@@ -417,11 +436,15 @@ def build_royer(preore_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
         suffixes=("_royer", "_preore"),
         how="inner",
     )
-    max_odo_diff = float((overlap["oxygen_value_royer"] - overlap["oxygen_value_preore"]).abs().max())
+    max_odo_diff = float(
+        (overlap["oxygen_value_royer"] - overlap["oxygen_value_preore"]).abs().max()
+    )
     max_inlet_diff = float(
         (overlap["inlet_oxygen_value_royer"] - overlap["inlet_oxygen_value_preore"]).abs().max()
     )
-    max_temp_diff = float((overlap["temperature_c_royer"] - overlap["temperature_c_preore"]).abs().max())
+    max_temp_diff = float(
+        (overlap["temperature_c_royer"] - overlap["temperature_c_preore"]).abs().max()
+    )
     assert len(overlap) == len(df) == 696
     assert max_odo_diff == 0.0
     assert max_inlet_diff == 0.0
@@ -518,7 +541,9 @@ def plot_preore_coverage(df: pd.DataFrame, diag: dict[str, Any]) -> None:
 
     fig = plt.figure(figsize=(12.5, 6.8))
     fig.patch.set_facecolor("white")
-    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.45], width_ratios=[50, 1.1], wspace=0.03, hspace=0.14)
+    gs = fig.add_gridspec(
+        2, 2, height_ratios=[1.0, 1.45], width_ratios=[50, 1.1], wspace=0.03, hspace=0.14
+    )
     ax1 = fig.add_subplot(gs[0, 0])
     cax = fig.add_subplot(gs[0, 1])
     ax2 = fig.add_subplot(gs[1, 0], sharex=ax1)
@@ -531,11 +556,16 @@ def plot_preore_coverage(df: pd.DataFrame, diag: dict[str, Any]) -> None:
         cmap="YlGnBu",
         vmin=0.0,
         vmax=1.0,
-        extent=[x_nums[0], x_nums[-1] + 1.0, len(cov_mat) - 0.5, -0.5],
+        extent=(float(x_nums[0]), float(x_nums[-1]) + 1.0, len(cov_mat) - 0.5, -0.5),
     )
     ax1.set_yticks(range(len(cov_mat)))
     ax1.set_yticklabels(list(cov_mat.index), fontsize=9.5)
-    ax1.set_title("Preore trout farm (Zenodo 5907365): daily sensor coverage and hourly dissolved oxygen", fontsize=12, fontweight="bold", pad=10)
+    ax1.set_title(
+        "Preore trout farm (Zenodo 5907365): daily sensor coverage and hourly dissolved oxygen",
+        fontsize=12,
+        fontweight="bold",
+        pad=10,
+    )
     cbar = fig.colorbar(im, cax=cax)
     cbar.set_label("Fraction of hours observed", fontsize=9)
 
@@ -662,7 +692,12 @@ def plot_royer_series(df: pd.DataFrame, diag: dict[str, Any]) -> None:
         fontweight="bold",
         color="#1f2937",
     )
-    ax1.set_title("Royer and Pastres trout raceway (Zenodo 7309038): hourly oxygen, thresholds, and chronological split", fontsize=12, fontweight="bold", pad=10)
+    ax1.set_title(
+        "Royer and Pastres trout raceway (Zenodo 7309038): hourly oxygen, thresholds, and chronological split",
+        fontsize=12,
+        fontweight="bold",
+        pad=10,
+    )
     ax1.set_ylabel("Dissolved oxygen (mg/L)", fontsize=10)
     ax1.set_ylim(5.6, 11.4)
     ax1.grid(True, linestyle=":", alpha=0.45)
@@ -704,7 +739,9 @@ def plot_royer_series(df: pd.DataFrame, diag: dict[str, Any]) -> None:
 
     lines1, labels1 = ax2.get_legend_handles_labels()
     lines2, labels2 = ax2_r.get_legend_handles_labels()
-    ax2.legend(lines1 + lines2, labels1 + labels2, loc="upper left", ncol=3, frameon=True, fontsize=8.5)
+    ax2.legend(
+        lines1 + lines2, labels1 + labels2, loc="upper left", ncol=3, frameon=True, fontsize=8.5
+    )
 
     ax2.xaxis.set_major_locator(mdates.DayLocator(interval=4))
     ax2.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
@@ -741,8 +778,8 @@ Two open access freshwater rainbow trout archives from the EU H2020 GAIN project
 
 | Dataset | Zenodo DOI | Archive | Bytes | MD5 Verified | Extracted Files |
 | --- | --- | --- | ---: | --- | ---: |
-| Preore trout farm (Italy) | `10.5281/zenodo.5907365` | `preore_open_data_archive.zip` | {pre_file_info['size']} | `{pre_file_info['checksum']}` | 25 |
-| Royer and Pastres raceway | `10.5281/zenodo.7309038` | `royer_pastres.zip` | {roy_file_info['size']} | `{roy_file_info['checksum']}` | 2 |
+| Preore trout farm (Italy) | `10.5281/zenodo.5907365` | `preore_open_data_archive.zip` | {pre_file_info["size"]} | `{pre_file_info["checksum"]}` | 25 |
+| Royer and Pastres raceway | `10.5281/zenodo.7309038` | `royer_pastres.zip` | {roy_file_info["size"]} | `{roy_file_info["checksum"]}` | 2 |
 
 Raw downloads remain immutable under `data/raw/preore/` and `data/raw/royer/`. No sonar or hydroacoustic data exists in either archive, so all sonar columns remain `NaN` with `n_sonar_samples = 0`. No BoostCompTrack vision data is paired with these sensor logs.
 
@@ -750,9 +787,9 @@ Raw downloads remain immutable under `data/raw/preore/` and `data/raw/royer/`. N
 
 Royer and Pastres (`IN.csv` and `OUT.csv`, 696 hourly rows each) contains naive timestamps formatted as `YYYY-MM-DD HH:MM:SS` with `:00:18` seconds on `IN.csv` and `:00:00` seconds on `OUT.csv`. Comparing against Preore UTC timestamps proves an exact match at an offset of minus 2 hours (`Europe/Rome` summer time, CEST, UTC+2):
 
-1. Matched rows between Royer and Preore: {roy_diag['preore_overlap_rows']} of 696 (100 percent).
-2. Maximum absolute dissolved oxygen difference: {roy_diag['preore_max_odo_diff']:.1f} mg/L on outlet (`OUT.csv` vs `PREORE_FEM_EXIT-ODO.csv`) and {roy_diag['preore_max_inlet_diff']:.1f} mg/L on inlet (`IN.csv` vs `PREORE_FEM_ENTRANCE-ODO.csv`).
-3. Maximum absolute temperature difference: {roy_diag['preore_max_temp_diff']:.2e} C on outlet.
+1. Matched rows between Royer and Preore: {roy_diag["preore_overlap_rows"]} of 696 (100 percent).
+2. Maximum absolute dissolved oxygen difference: {roy_diag["preore_max_odo_diff"]:.1f} mg/L on outlet (`OUT.csv` vs `PREORE_FEM_EXIT-ODO.csv`) and {roy_diag["preore_max_inlet_diff"]:.1f} mg/L on inlet (`IN.csv` vs `PREORE_FEM_ENTRANCE-ODO.csv`).
+3. Maximum absolute temperature difference: {roy_diag["preore_max_temp_diff"]:.2e} C on outlet.
 
 Therefore, Royer and Pastres is a **strict 696 hour subset of Preore Campaign 1** augmented with daily biomass (`LEO_BIOMASS_kg`) and mean fish weight (`VAKI_WEIGHT_g`). Models evaluated across both files must **never** treat Royer as an independent out of sample site relative to Preore Campaign 1.
 
@@ -763,7 +800,7 @@ The 25 CSV files extracted from Zenodo 5907365 fall into four groups:
 1. Real entrance water quality sensors (`PREORE_FEM_ENTRANCE-*.csv`, 9 files, 6,141 rows each, exact shared timestamps): `ODO [mg/L]`, `Temp [C]`, `Sal [psu]`, `Cond [uS/cm]`, `Depth [m]`, `NH3 [mg/L]`, `NH4+ [mg/L]`, `NO3 -N [mg/L]`, and `pH`.
 2. Real exit water quality sensors (`PREORE_FEM_EXIT-*.csv`, 9 files, 6,577 rows each except `Depth [m]` with 3,698 rows ending `2020-07-30 10:20:21+00:00`): same nine variables.
 3. Real VAKI optical fish frame detections (`PREORE_VAKI-CF.csv`, `PREORE_VAKI-Length.csv`, `PREORE_VAKI-Weight.csv`, 223,051 individual fish events from `2019-07-03 12:39:40+00:00` to `2020-11-05 14:48:50+00:00`; plus `PREORE_VAKI-Weight_dailymean.csv`, 245 daily rows).
-4. Modeled numerical outputs (`UNIVE_MOD1.DISSOLVED_OXYGEN_CON.concentration.4::59.csv`, 2,986 rows; `fish_consumption.5::60.csv`, 2,766 rows; `UNIVE_MOD1.FISH_WEIGHT.unive_trout.3::56.csv`, 4,547 rows). These modeled files are **strictly excluded** from observed oxygen targets and covariates. For reference only, the modeled oxygen concentration agrees with observed exit hourly oxygen across {pre_diag['unive_mod1_overlap_hours']} overlapping hours at Pearson `r = {pre_diag['unive_mod1_corr']:.4f}` and MAE `{pre_diag['unive_mod1_mae_mg_l']:.4f}` mg/L.
+4. Modeled numerical outputs (`UNIVE_MOD1.DISSOLVED_OXYGEN_CON.concentration.4::59.csv`, 2,986 rows; `fish_consumption.5::60.csv`, 2,766 rows; `UNIVE_MOD1.FISH_WEIGHT.unive_trout.3::56.csv`, 4,547 rows). These modeled files are **strictly excluded** from observed oxygen targets and covariates. For reference only, the modeled oxygen concentration agrees with observed exit hourly oxygen across {pre_diag["unive_mod1_overlap_hours"]} overlapping hours at Pearson `r = {pre_diag["unive_mod1_corr"]:.4f}` and MAE `{pre_diag["unive_mod1_mae_mg_l"]:.4f}` mg/L.
 
 Minor character encoding mojibake exists in raw Preore header unit strings (`ÂµS/cm`, `Â°C`), representing microsiemens per centimeter and degrees Celsius.
 
@@ -791,18 +828,18 @@ Dynamic probe depth readings vary continuously with water level (`PREORE_FEM_EXI
 
 | Metric | Value |
 | --- | ---: |
-| Canonical table (`data/preore.parquet`) span (`time_utc`) | `{pre_diag['start_utc']}` to `{pre_diag['end_utc']}` |
-| Raw exit sensor span | `{pre_diag['raw_exit_start_utc']}` to `{pre_diag['raw_exit_end_utc']}` |
-| Total regular hourly rows | {pre_diag['total_hours']} |
-| Observed exit oxygen hours | {pre_diag['observed_hours']} ({pre_diag['coverage_pct']:.2f} percent) |
-| Missing exit oxygen hours | {pre_diag['gaps']['n_missing_hours']} across {pre_diag['gaps']['n_gaps']} gap(s) |
-| Longest contiguous gap | {pre_diag['gaps']['longest_gap_h']} hours |
-| Observed inlet oxygen hours | {pre_diag['inlet_observed_hours']} |
-| Observed exit depth sensor hours | {pre_diag['exit_depth_observed_hours']} |
-| Observed VAKI fish frame hours | {pre_diag['vaki_observed_hours']} ({pre_diag['raw_vaki_detections']} fish detections) |
-| Oxygen min / 1st / median / mean / 99th / max (mg/L) | {pre_diag['oxygen_min']:.2f} / {pre_diag['oxygen_p01']:.2f} / {pre_diag['oxygen_median']:.2f} / {pre_diag['oxygen_mean']:.2f} / {pre_diag['oxygen_p99']:.2f} / {pre_diag['oxygen_max']:.2f} |
-| Exit temperature range (C) | {pre_diag['exit_temp_min']:.2f} to {pre_diag['exit_temp_max']:.2f} |
-| Exit salinity range (psu, freshwater) | {pre_diag['exit_sal_min']:.2f} to {pre_diag['exit_sal_max']:.2f} |
+| Canonical table (`data/preore.parquet`) span (`time_utc`) | `{pre_diag["start_utc"]}` to `{pre_diag["end_utc"]}` |
+| Raw exit sensor span | `{pre_diag["raw_exit_start_utc"]}` to `{pre_diag["raw_exit_end_utc"]}` |
+| Total regular hourly rows | {pre_diag["total_hours"]} |
+| Observed exit oxygen hours | {pre_diag["observed_hours"]} ({pre_diag["coverage_pct"]:.2f} percent) |
+| Missing exit oxygen hours | {pre_diag["gaps"]["n_missing_hours"]} across {pre_diag["gaps"]["n_gaps"]} gap(s) |
+| Longest contiguous gap | {pre_diag["gaps"]["longest_gap_h"]} hours |
+| Observed inlet oxygen hours | {pre_diag["inlet_observed_hours"]} |
+| Observed exit depth sensor hours | {pre_diag["exit_depth_observed_hours"]} |
+| Observed VAKI fish frame hours | {pre_diag["vaki_observed_hours"]} ({pre_diag["raw_vaki_detections"]} fish detections) |
+| Oxygen min / 1st / median / mean / 99th / max (mg/L) | {pre_diag["oxygen_min"]:.2f} / {pre_diag["oxygen_p01"]:.2f} / {pre_diag["oxygen_median"]:.2f} / {pre_diag["oxygen_mean"]:.2f} / {pre_diag["oxygen_p99"]:.2f} / {pre_diag["oxygen_max"]:.2f} |
+| Exit temperature range (C) | {pre_diag["exit_temp_min"]:.2f} to {pre_diag["exit_temp_max"]:.2f} |
+| Exit salinity range (psu, freshwater) | {pre_diag["exit_sal_min"]:.2f} to {pre_diag["exit_sal_max"]:.2f} |
 
 ### Preore Monitoring Campaigns
 
@@ -818,15 +855,15 @@ Dynamic probe depth readings vary continuously with water level (`PREORE_FEM_EXI
 
 ### Preore Low Oxygen Episode Counts
 
-Threshold sensitivity is computed on observed hourly exit dissolved oxygen, using both the 7.0 mg/L trout welfare reference and the 5th and 10th percentiles of the first 60 percent chronological observed hours ({pre_diag['dev60_hours']} hours ending before `{pre_diag['dev60_split_utc']}`). Missing hours break contiguous episodes.
+Threshold sensitivity is computed on observed hourly exit dissolved oxygen, using both the 7.0 mg/L trout welfare reference and the 5th and 10th percentiles of the first 60 percent chronological observed hours ({pre_diag["dev60_hours"]} hours ending before `{pre_diag["dev60_split_utc"]}`). Missing hours break contiguous episodes.
 
 | Threshold Definition | Threshold (mg/L) | Hours Below | Contiguous Episodes | Longest Episode (h) |
 | --- | ---: | ---: | ---: | ---: |
-| Trout reference | {pre_diag['episodes_lt_7_full']['threshold_mg_l']:.2f} | {pre_diag['episodes_lt_7_full']['n_hours']} | {pre_diag['episodes_lt_7_full']['n_episodes']} | {pre_diag['episodes_lt_7_full']['max_episode_h']} |
-| 5th percentile of dev 60 percent | {pre_diag['episodes_lt_p05_dev_full']['threshold_mg_l']:.2f} | {pre_diag['episodes_lt_p05_dev_full']['n_hours']} | {pre_diag['episodes_lt_p05_dev_full']['n_episodes']} | {pre_diag['episodes_lt_p05_dev_full']['max_episode_h']} |
-| 10th percentile of dev 60 percent | {pre_diag['episodes_lt_p10_dev_full']['threshold_mg_l']:.2f} | {pre_diag['episodes_lt_p10_dev_full']['n_hours']} | {pre_diag['episodes_lt_p10_dev_full']['n_episodes']} | {pre_diag['episodes_lt_p10_dev_full']['max_episode_h']} |
-| 5th percentile full observed | {pre_diag['episodes_lt_p05_full']['threshold_mg_l']:.2f} | {pre_diag['episodes_lt_p05_full']['n_hours']} | {pre_diag['episodes_lt_p05_full']['n_episodes']} | {pre_diag['episodes_lt_p05_full']['max_episode_h']} |
-| 10th percentile full observed | {pre_diag['episodes_lt_p10_full']['threshold_mg_l']:.2f} | {pre_diag['episodes_lt_p10_full']['n_hours']} | {pre_diag['episodes_lt_p10_full']['n_episodes']} | {pre_diag['episodes_lt_p10_full']['max_episode_h']} |
+| Trout reference | {pre_diag["episodes_lt_7_full"]["threshold_mg_l"]:.2f} | {pre_diag["episodes_lt_7_full"]["n_hours"]} | {pre_diag["episodes_lt_7_full"]["n_episodes"]} | {pre_diag["episodes_lt_7_full"]["max_episode_h"]} |
+| 5th percentile of dev 60 percent | {pre_diag["episodes_lt_p05_dev_full"]["threshold_mg_l"]:.2f} | {pre_diag["episodes_lt_p05_dev_full"]["n_hours"]} | {pre_diag["episodes_lt_p05_dev_full"]["n_episodes"]} | {pre_diag["episodes_lt_p05_dev_full"]["max_episode_h"]} |
+| 10th percentile of dev 60 percent | {pre_diag["episodes_lt_p10_dev_full"]["threshold_mg_l"]:.2f} | {pre_diag["episodes_lt_p10_dev_full"]["n_hours"]} | {pre_diag["episodes_lt_p10_dev_full"]["n_episodes"]} | {pre_diag["episodes_lt_p10_dev_full"]["max_episode_h"]} |
+| 5th percentile full observed | {pre_diag["episodes_lt_p05_full"]["threshold_mg_l"]:.2f} | {pre_diag["episodes_lt_p05_full"]["n_hours"]} | {pre_diag["episodes_lt_p05_full"]["n_episodes"]} | {pre_diag["episodes_lt_p05_full"]["max_episode_h"]} |
+| 10th percentile full observed | {pre_diag["episodes_lt_p10_full"]["threshold_mg_l"]:.2f} | {pre_diag["episodes_lt_p10_full"]["n_hours"]} | {pre_diag["episodes_lt_p10_full"]["n_episodes"]} | {pre_diag["episodes_lt_p10_full"]["max_episode_h"]} |
 
 ## Royer and Pastres Coverage, Split, and Oxygen Statistics
 
@@ -834,44 +871,44 @@ Threshold sensitivity is computed on observed hourly exit dissolved oxygen, usin
 
 | Metric | Value |
 | --- | ---: |
-| Canonical table (`data/royer.parquet`) span (`time_utc`) | `{roy_diag['start_utc']}` to `{roy_diag['end_utc']}` |
-| Raw `OUT.csv` span (CEST, UTC+2) | `{roy_diag['raw_out_start_cest']}` to `{roy_diag['raw_out_end_cest']}` |
-| Raw `OUT.csv` span (UTC) | `{roy_diag['raw_out_start_utc']}` to `{roy_diag['raw_out_end_utc']}` |
-| Total regular hourly rows | {roy_diag['total_hours']} |
-| Observed outlet oxygen hours | {roy_diag['observed_hours']} ({roy_diag['coverage_pct']:.2f} percent) |
-| Missing hours / longest gap | {roy_diag['gaps']['n_missing_hours']} / {roy_diag['gaps']['longest_gap_h']} hours |
-| Outlet oxygen min / 1st / median / mean / 99th / max (mg/L) | {roy_diag['oxygen_min']:.2f} / {roy_diag['oxygen_p01']:.2f} / {roy_diag['oxygen_median']:.2f} / {roy_diag['oxygen_mean']:.2f} / {roy_diag['oxygen_p99']:.2f} / {roy_diag['oxygen_max']:.2f} |
-| Inlet oxygen range (mg/L) | {roy_diag['inlet_min']:.2f} to {roy_diag['inlet_max']:.2f} |
-| Outlet temperature range (C) | {roy_diag['temp_min']:.2f} to {roy_diag['temp_max']:.2f} |
-| `VAKI_WEIGHT_g` range (g) | {roy_diag['vaki_weight_min']:.2f} to {roy_diag['vaki_weight_max']:.2f} |
-| `LEO_BIOMASS_kg` range (kg) | {roy_diag['leo_biomass_min']:.0f} to {roy_diag['leo_biomass_max']:.0f} |
+| Canonical table (`data/royer.parquet`) span (`time_utc`) | `{roy_diag["start_utc"]}` to `{roy_diag["end_utc"]}` |
+| Raw `OUT.csv` span (CEST, UTC+2) | `{roy_diag["raw_out_start_cest"]}` to `{roy_diag["raw_out_end_cest"]}` |
+| Raw `OUT.csv` span (UTC) | `{roy_diag["raw_out_start_utc"]}` to `{roy_diag["raw_out_end_utc"]}` |
+| Total regular hourly rows | {roy_diag["total_hours"]} |
+| Observed outlet oxygen hours | {roy_diag["observed_hours"]} ({roy_diag["coverage_pct"]:.2f} percent) |
+| Missing hours / longest gap | {roy_diag["gaps"]["n_missing_hours"]} / {roy_diag["gaps"]["longest_gap_h"]} hours |
+| Outlet oxygen min / 1st / median / mean / 99th / max (mg/L) | {roy_diag["oxygen_min"]:.2f} / {roy_diag["oxygen_p01"]:.2f} / {roy_diag["oxygen_median"]:.2f} / {roy_diag["oxygen_mean"]:.2f} / {roy_diag["oxygen_p99"]:.2f} / {roy_diag["oxygen_max"]:.2f} |
+| Inlet oxygen range (mg/L) | {roy_diag["inlet_min"]:.2f} to {roy_diag["inlet_max"]:.2f} |
+| Outlet temperature range (C) | {roy_diag["temp_min"]:.2f} to {roy_diag["temp_max"]:.2f} |
+| `VAKI_WEIGHT_g` range (g) | {roy_diag["vaki_weight_min"]:.2f} to {roy_diag["vaki_weight_max"]:.2f} |
+| `LEO_BIOMASS_kg` range (kg) | {roy_diag["leo_biomass_min"]:.0f} to {roy_diag["leo_biomass_max"]:.0f} |
 
 ### Chronological 417 h Train / 279 h Test Split
 
 | Split | Hours | Completed Hour Start (`time_utc`) | Completed Hour End (`time_utc`) |
 | --- | ---: | --- | --- |
-| Train | {roy_diag['train_hours']} | `{roy_diag['train_start_utc']}` | `{roy_diag['train_end_utc']}` |
-| Test | {roy_diag['test_hours']} | `{roy_diag['test_start_utc']}` | `{roy_diag['test_end_utc']}` |
+| Train | {roy_diag["train_hours"]} | `{roy_diag["train_start_utc"]}` | `{roy_diag["train_end_utc"]}` |
+| Test | {roy_diag["test_hours"]} | `{roy_diag["test_start_utc"]}` | `{roy_diag["test_end_utc"]}` |
 
-At the raw timestamp level, the test split begins at `{roy_diag['split_raw_out_cest']}` CEST (`{roy_diag['split_raw_out_utc']}` UTC).
+At the raw timestamp level, the test split begins at `{roy_diag["split_raw_out_cest"]}` CEST (`{roy_diag["split_raw_out_utc"]}` UTC).
 
 ### Royer Low Oxygen Episode Counts
 
-Thresholds are computed strictly on the 417 hour train split (`5th percentile = {roy_diag['oxygen_p05_train']:.2f}` mg/L; `10th percentile = {roy_diag['oxygen_p10_train']:.2f}` mg/L) alongside the 7.0 mg/L trout reference.
+Thresholds are computed strictly on the 417 hour train split (`5th percentile = {roy_diag["oxygen_p05_train"]:.2f}` mg/L; `10th percentile = {roy_diag["oxygen_p10_train"]:.2f}` mg/L) alongside the 7.0 mg/L trout reference.
 
 | Threshold Definition | Threshold (mg/L) | Full (696 h): Hours / Episodes | Train (417 h): Hours / Episodes | Test (279 h): Hours / Episodes |
 | --- | ---: | ---: | ---: | ---: |
-| Trout reference | 7.00 | {roy_diag['episodes_lt_7_full']['n_hours']} / {roy_diag['episodes_lt_7_full']['n_episodes']} | {roy_diag['episodes_lt_7_train']['n_hours']} / {roy_diag['episodes_lt_7_train']['n_episodes']} | {roy_diag['episodes_lt_7_test']['n_hours']} / {roy_diag['episodes_lt_7_test']['n_episodes']} |
-| 5th percentile train | {roy_diag['oxygen_p05_train']:.2f} | {roy_diag['episodes_lt_p05_train_full']['n_hours']} / {roy_diag['episodes_lt_p05_train_full']['n_episodes']} | {roy_diag['episodes_lt_p05_train_train']['n_hours']} / {roy_diag['episodes_lt_p05_train_train']['n_episodes']} | {roy_diag['episodes_lt_p05_train_test']['n_hours']} / {roy_diag['episodes_lt_p05_train_test']['n_episodes']} |
-| 10th percentile train | {roy_diag['oxygen_p10_train']:.2f} | {roy_diag['episodes_lt_p10_train_full']['n_hours']} / {roy_diag['episodes_lt_p10_train_full']['n_episodes']} | {roy_diag['episodes_lt_p10_train_train']['n_hours']} / {roy_diag['episodes_lt_p10_train_train']['n_episodes']} | {roy_diag['episodes_lt_p10_train_test']['n_hours']} / {roy_diag['episodes_lt_p10_train_test']['n_episodes']} |
+| Trout reference | 7.00 | {roy_diag["episodes_lt_7_full"]["n_hours"]} / {roy_diag["episodes_lt_7_full"]["n_episodes"]} | {roy_diag["episodes_lt_7_train"]["n_hours"]} / {roy_diag["episodes_lt_7_train"]["n_episodes"]} | {roy_diag["episodes_lt_7_test"]["n_hours"]} / {roy_diag["episodes_lt_7_test"]["n_episodes"]} |
+| 5th percentile train | {roy_diag["oxygen_p05_train"]:.2f} | {roy_diag["episodes_lt_p05_train_full"]["n_hours"]} / {roy_diag["episodes_lt_p05_train_full"]["n_episodes"]} | {roy_diag["episodes_lt_p05_train_train"]["n_hours"]} / {roy_diag["episodes_lt_p05_train_train"]["n_episodes"]} | {roy_diag["episodes_lt_p05_train_test"]["n_hours"]} / {roy_diag["episodes_lt_p05_train_test"]["n_episodes"]} |
+| 10th percentile train | {roy_diag["oxygen_p10_train"]:.2f} | {roy_diag["episodes_lt_p10_train_full"]["n_hours"]} / {roy_diag["episodes_lt_p10_train_full"]["n_episodes"]} | {roy_diag["episodes_lt_p10_train_train"]["n_hours"]} / {roy_diag["episodes_lt_p10_train_train"]["n_episodes"]} | {roy_diag["episodes_lt_p10_train_test"]["n_hours"]} / {roy_diag["episodes_lt_p10_train_test"]["n_episodes"]} |
 
 ## Data Quality Caveats and Anomalies
 
-1. **Severe exit nitrate probe drift in Preore Campaign 3**: While `PREORE_FEM_ENTRANCE-NO3` remains stable between 0.90 and 4.59 mg/L across 2020 July to September, `PREORE_FEM_EXIT-NO3` drifts sharply upward to medians of 35.98, 200.52, and 173.83 mg/L with extreme spikes up to {pre_diag['exit_no3_max']:.2f} mg/L ({pre_diag['n_exit_no3_drift_hours']} hours flagged `exit_no3_drift_gt_20`). Downstream models should inspect or exclude exit nitrate in Campaign 3 rather than trusting raw levels blindly.
-2. **Short entrance nutrient spikes in November 2019**: `PREORE_FEM_ENTRANCE-NO3` reaches 391.68 mg/L ({pre_diag['n_inlet_no3_spike_hours']} hours flagged `inlet_no3_spike_gt_20`) and `PREORE_FEM_ENTRANCE-NH4+` reaches 40.65 mg/L ({pre_diag['n_inlet_nh4_spike_hours']} hours flagged `inlet_nh4_spike_gt_5`), consistent with brief calibration or servicing transients.
-3. **Abrupt single hour oxygen dips**: Both Preore ({pre_diag['n_oxygen_step_gt_3_hours']} hours flagged `oxygen_step_gt_3`) and Royer ({roy_diag['n_oxygen_step_gt_3_hours']} hours flagged `oxygen_step_gt_3`) contain sharp 1 hour drops exceeding 3.0 mg/L that rebound within the next hour (for example `2019-11-15 08:00` UTC at 5.26 mg/L returning to 9.26 mg/L, and `2019-07-20 09:00` UTC at 6.16 mg/L returning to 9.65 mg/L). All raw measured dips are preserved unaltered because they may reflect real feeding, crowding, or aeration interruptions.
+1. **Severe exit nitrate probe drift in Preore Campaign 3**: While `PREORE_FEM_ENTRANCE-NO3` remains stable between 0.90 and 4.59 mg/L across 2020 July to September, `PREORE_FEM_EXIT-NO3` drifts sharply upward to medians of 35.98, 200.52, and 173.83 mg/L with extreme spikes up to {pre_diag["exit_no3_max"]:.2f} mg/L ({pre_diag["n_exit_no3_drift_hours"]} hours flagged `exit_no3_drift_gt_20`). Downstream models should inspect or exclude exit nitrate in Campaign 3 rather than trusting raw levels blindly.
+2. **Short entrance nutrient spikes in November 2019**: `PREORE_FEM_ENTRANCE-NO3` reaches 391.68 mg/L ({pre_diag["n_inlet_no3_spike_hours"]} hours flagged `inlet_no3_spike_gt_20`) and `PREORE_FEM_ENTRANCE-NH4+` reaches 40.65 mg/L ({pre_diag["n_inlet_nh4_spike_hours"]} hours flagged `inlet_nh4_spike_gt_5`), consistent with brief calibration or servicing transients.
+3. **Abrupt single hour oxygen dips**: Both Preore ({pre_diag["n_oxygen_step_gt_3_hours"]} hours flagged `oxygen_step_gt_3`) and Royer ({roy_diag["n_oxygen_step_gt_3_hours"]} hours flagged `oxygen_step_gt_3`) contain sharp 1 hour drops exceeding 3.0 mg/L that rebound within the next hour (for example `2019-11-15 08:00` UTC at 5.26 mg/L returning to 9.26 mg/L, and `2019-07-20 09:00` UTC at 6.16 mg/L returning to 9.65 mg/L). All raw measured dips are preserved unaltered because they may reflect real feeding, crowding, or aeration interruptions.
 4. **Exit depth sensor stops early**: `PREORE_FEM_EXIT-Depth.csv` ends at `2020-07-30 10:20:21+00:00`, coinciding with a 3.27 mg/L jump in exit oxygen between `10:40:21` and `11:00:21` UTC, suggesting probe handling or maintenance.
-5. **Very few severe hypoxia events below 7.0 mg/L**: Across all 3,275 observed hours in Preore only {pre_diag['episodes_lt_7_full']['n_hours']} hours fall below 7.0 mg/L (none below 5.0 mg/L), and in Royer only {roy_diag['episodes_lt_7_full']['n_hours']} hours fall below 7.0 mg/L (all inside the 279 hour test split). Relative percentile thresholds provide denser evaluation support, while 7.0 mg/L remains scarce and high variance.
+5. **Very few severe hypoxia events below 7.0 mg/L**: Across all 3,275 observed hours in Preore only {pre_diag["episodes_lt_7_full"]["n_hours"]} hours fall below 7.0 mg/L (none below 5.0 mg/L), and in Royer only {roy_diag["episodes_lt_7_full"]["n_hours"]} hours fall below 7.0 mg/L (all inside the 279 hour test split). Relative percentile thresholds provide denser evaluation support, while 7.0 mg/L remains scarce and high variance.
 6. **Non overlapping campaigns and cross dataset identity**: Preore spans three discontinuous seasonal blocks separated by gaps of 2,471 hours and 4,707 hours, so rolling window models must respect campaign boundaries rather than spanning multi month gaps. Royer is an exact subset of Preore Campaign 1 and must not be counted as an independent second farm.
 7. **Salinity and freshwater context**: Preore salinity ranges from 0.00 to 0.16 psu (freshwater), and Royer provides no salinity column. Oxygen values in both archives are concentration (`mg/L`), distinct from GIFAS percent saturation (`pct_sat`).
 """
@@ -883,17 +920,23 @@ def main() -> int:
     print("Building Preore canonical dataset ...")
     preore_df, preore_diag = build_preore()
     preore_df.to_parquet(PREORE_OUT, index=False)
-    print(f"Saved {PREORE_OUT.relative_to(REPO_ROOT)} ({len(preore_df)} rows, {preore_df.shape[1]} cols)")
+    print(
+        f"Saved {PREORE_OUT.relative_to(REPO_ROOT)} ({len(preore_df)} rows, {preore_df.shape[1]} cols)"
+    )
 
     print("Building Royer canonical dataset ...")
     royer_df, royer_diag = build_royer(preore_df)
     royer_df.to_parquet(ROYER_OUT, index=False)
-    print(f"Saved {ROYER_OUT.relative_to(REPO_ROOT)} ({len(royer_df)} rows, {royer_df.shape[1]} cols)")
+    print(
+        f"Saved {ROYER_OUT.relative_to(REPO_ROOT)} ({len(royer_df)} rows, {royer_df.shape[1]} cols)"
+    )
 
     print("Generating figures ...")
     plot_preore_coverage(preore_df, preore_diag)
     plot_royer_series(royer_df, royer_diag)
-    print(f"Saved {FIG_PREORE_COVERAGE.relative_to(REPO_ROOT)} and {FIG_ROYER_SERIES.relative_to(REPO_ROOT)}")
+    print(
+        f"Saved {FIG_PREORE_COVERAGE.relative_to(REPO_ROOT)} and {FIG_ROYER_SERIES.relative_to(REPO_ROOT)}"
+    )
 
     print("Writing audit report ...")
     write_audit_report(preore_diag, royer_diag)

@@ -5,11 +5,10 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
-import os
 import stat
 import sys
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -24,9 +23,7 @@ METADATA_PATH = RAW_DIR / "zenodo_5870744_metadata.json"
 ZENODO_RECORD_ID = "5870744"
 ZENODO_API_URL = f"https://zenodo.org/api/records/{ZENODO_RECORD_ID}"
 ARCHIVE_FILENAME = "PrecisionAquaculture.jl-main.zip"
-ARCHIVE_URL = (
-    f"https://zenodo.org/records/{ZENODO_RECORD_ID}/files/{ARCHIVE_FILENAME}?download=1"
-)
+ARCHIVE_URL = f"https://zenodo.org/records/{ZENODO_RECORD_ID}/files/{ARCHIVE_FILENAME}?download=1"
 EXPECTED_MD5 = "4bdbebe343ee9c7adda6db874e654a5f"
 DOI = "10.5281/zenodo.5870744"
 DEFAULT_LICENSE = "cc-by-4.0"
@@ -121,7 +118,23 @@ def classify_kind(path: Path) -> str:
     name = path.name.lower()
     if suffix == ".zip":
         return "archive"
-    if suffix in {".csv", ".tsv", ".parquet", ".feather", ".jld2", ".jld", ".hdf5", ".h5", ".mat", ".nc", ".xlsx", ".xls", ".json", ".arrow", ".bson"}:
+    if suffix in {
+        ".csv",
+        ".tsv",
+        ".parquet",
+        ".feather",
+        ".jld2",
+        ".jld",
+        ".hdf5",
+        ".h5",
+        ".mat",
+        ".nc",
+        ".xlsx",
+        ".xls",
+        ".json",
+        ".arrow",
+        ".bson",
+    }:
         return "data"
     if suffix in {".jl", ".py", ".r", ".sh", ".ipynb"}:
         return "code"
@@ -224,7 +237,7 @@ def write_manifest(
 def main() -> int:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     archive_path = RAW_DIR / ARCHIVE_FILENAME
-    retrieved_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    retrieved_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     with httpx.Client(follow_redirects=True, timeout=120.0) as client:
         meta = fetch_zenodo_metadata(client)
@@ -248,7 +261,7 @@ def main() -> int:
         if need_download:
             print(f"Downloading {ARCHIVE_URL} -> {archive_path.relative_to(REPO_ROOT)}")
             download_file(client, ARCHIVE_URL, archive_path)
-            retrieved_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            retrieved_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     md5_hex, sha256_hex = compute_hashes(archive_path)
     print(f"Archive size: {archive_path.stat().st_size} bytes")

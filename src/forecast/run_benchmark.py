@@ -36,7 +36,6 @@ from src.forecast.interface import (
     validate_input_frame,
 )
 from src.forecast.timestral_models import (
-    TimestralSettings,
     build_timestral_model,
     load_timestral_forecaster,
     resolve_timestral_settings,
@@ -105,7 +104,7 @@ def _build_ground_truth_lookup(
     else:
         sonar_present = pd.Series(False, index=masked.index)
 
-    for ts, o2_val, sp in zip(times, masked["oxygen_value"], sonar_present):
+    for ts, o2_val, sp in zip(times, masked["oxygen_value"], sonar_present, strict=True):
         ts_val = pd.Timestamp(ts)
         obs_map[ts_val] = float(o2_val) if pd.notna(o2_val) else np.nan
         sonar_map[ts_val] = bool(sp)
@@ -120,7 +119,9 @@ def _split_dev_val_frames(
     """Slice dev and val subsets strictly before test_start_utc."""
     times = ensure_utc_series(df["time_utc"])
     df_dev = df.loc[times < boundaries.val_start_utc].copy()
-    df_val = df.loc[(times >= boundaries.val_start_utc) & (times < boundaries.test_start_utc)].copy()
+    df_val = df.loc[
+        (times >= boundaries.val_start_utc) & (times < boundaries.test_start_utc)
+    ].copy()
     return df_dev, df_val
 
 
@@ -201,7 +202,6 @@ def _merge_predictions(
     if len(existing_df) == 0:
         return new_df.copy()
 
-    key_cols = ["site_id", "cage_id", "probe_id", "origin_utc", "horizon_h"]
     existing_work = existing_df.copy()
     new_work = new_df.copy()
     for frame in (existing_work, new_work):
@@ -217,6 +217,7 @@ def _merge_predictions(
                 frame["probe_id"].astype(str),
                 frame["origin_utc"],
                 frame["horizon_h"],
+                strict=True,
             )
         )
 
@@ -269,7 +270,9 @@ def run_benchmark(
     sensor_covs = tuple(cov_cfg.get("sensor", list(SENSOR_COVARIATES)))
     behavior_covs = tuple(cov_cfg.get("behavior", list(BEHAVIOR_COVARIATES)))
 
-    requested_models = list(model_ids) if model_ids is not None else list(bench_cfg.get("models", list(MODEL_IDS)))
+    requested_models = (
+        list(model_ids) if model_ids is not None else list(bench_cfg.get("models", list(MODEL_IDS)))
+    )
     valid_ids = BASELINE_IDS | AQUAPATCH_IDS | TIMESTRAL_IDS
     for m_id in requested_models:
         if m_id not in valid_ids:
@@ -284,7 +287,9 @@ def run_benchmark(
 
     val_override = val_start_utc_override or bench_cfg.get("val_start_utc")
     test_override = test_start_utc_override or bench_cfg.get("test_start_utc")
-    cadence_h = float(cadence_h_override) if cadence_h_override is not None else infer_cadence_hours(df)
+    cadence_h = (
+        float(cadence_h_override) if cadence_h_override is not None else infer_cadence_hours(df)
+    )
     boundaries = _resolve_split_boundaries(
         df["time_utc"],
         split_fractions=split_fractions,
@@ -415,7 +420,9 @@ def run_benchmark(
                     "target_utc": target_ts_col,
                     "horizon_h": raw["horizon_h"].astype(float),
                     "model_id": model.model_id,
-                    "observed_oxygen": [obs_lookup.get(pd.Timestamp(t), np.nan) for t in target_ts_col],
+                    "observed_oxygen": [
+                        obs_lookup.get(pd.Timestamp(t), np.nan) for t in target_ts_col
+                    ],
                     "oxygen_unit": oxygen_unit,
                     "point_estimate": raw["point_estimate"].astype(float),
                     "q05": raw["q05"].astype(float),
@@ -425,7 +432,9 @@ def run_benchmark(
                     "q75": raw["q75"].astype(float),
                     "q90": raw["q90"].astype(float),
                     "q95": raw["q95"].astype(float),
-                    "has_paired_sonar": [bool(sonar_lookup.get(pd.Timestamp(o), False)) for o in origin_ts_col],
+                    "has_paired_sonar": [
+                        bool(sonar_lookup.get(pd.Timestamp(o), False)) for o in origin_ts_col
+                    ],
                     "split": [split_lookup.get(pd.Timestamp(o), split_mode) for o in origin_ts_col],
                 },
                 columns=list(PREDICTION_COLUMNS),
@@ -521,9 +530,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise ValueError("Refusing to write synthetic predictions into results/.")
 
     model_ids = (
-        [item.strip() for item in args.models.split(",") if item.strip()]
-        if args.models
-        else None
+        [item.strip() for item in args.models.split(",") if item.strip()] if args.models else None
     )
 
     preds = run_benchmark(

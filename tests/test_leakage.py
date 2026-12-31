@@ -92,8 +92,10 @@ def test_split_embargo_removes_crossing_targets() -> None:
         for i in range(len(unique_ts) - h):
             origin = unique_ts[i]
             target = unique_ts[i + h]
-            split = "dev" if origin < bounds.val_start_utc else (
-                "val" if origin < bounds.test_start_utc else "test"
+            split = (
+                "dev"
+                if origin < bounds.val_start_utc
+                else ("val" if origin < bounds.test_start_utc else "test")
             )
             rows.append(
                 {
@@ -114,12 +116,8 @@ def test_split_embargo_removes_crossing_targets() -> None:
     after = check_split_embargo(clean, bounds)
     assert after["passed"]
     assert after["n_total_violations"] == 0
-    assert (
-        clean.loc[clean["split"] == "dev", "target_utc"] < bounds.val_start_utc
-    ).all()
-    assert (
-        clean.loc[clean["split"] == "val", "target_utc"] < bounds.test_start_utc
-    ).all()
+    assert (clean.loc[clean["split"] == "dev", "target_utc"] < bounds.val_start_utc).all()
+    assert (clean.loc[clean["split"] == "val", "target_utc"] < bounds.test_start_utc).all()
 
 
 def test_invalid_split_fractions_raise() -> None:
@@ -202,8 +200,7 @@ def test_causal_invariance_against_extreme_future_mutations(
         if hasattr(model, "fit"):
             dev_df = df.loc[df["time_utc"] < bounds.val_start_utc].copy()
             val_df = df.loc[
-                (df["time_utc"] >= bounds.val_start_utc)
-                & (df["time_utc"] < bounds.test_start_utc)
+                (df["time_utc"] >= bounds.val_start_utc) & (df["time_utc"] < bounds.test_start_utc)
             ].copy()
             model.fit(dev_df, val_df, horizons, cadence_h=1.0)
     else:

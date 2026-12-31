@@ -99,7 +99,9 @@ def test_causal_invariance_ols_and_residual_xgboost() -> None:
     df = _make_panel(200)
     bounds = compute_split_boundaries(df["time_utc"], split_fractions=(0.6, 0.2, 0.2))
     df_dev = df.loc[df["time_utc"] < bounds.val_start_utc].copy()
-    df_val = df.loc[(df["time_utc"] >= bounds.val_start_utc) & (df["time_utc"] < bounds.test_start_utc)].copy()
+    df_val = df.loc[
+        (df["time_utc"] >= bounds.val_start_utc) & (df["time_utc"] < bounds.test_start_utc)
+    ].copy()
     origin = pd.Timestamp(df["time_utc"].iloc[170])
     mutated = _mutate_future(df, origin)
     horizons = [1, 3, 6]
@@ -143,7 +145,9 @@ def test_aquapatch_parameter_count_and_causal_invariance() -> None:
     df = _make_panel(200)
     bounds = compute_split_boundaries(df["time_utc"], split_fractions=(0.6, 0.2, 0.2))
     df_dev = df.loc[df["time_utc"] < bounds.val_start_utc].copy()
-    df_val = df.loc[(df["time_utc"] >= bounds.val_start_utc) & (df["time_utc"] < bounds.test_start_utc)].copy()
+    df_val = df.loc[
+        (df["time_utc"] >= bounds.val_start_utc) & (df["time_utc"] < bounds.test_start_utc)
+    ].copy()
     origin = pd.Timestamp(df["time_utc"].iloc[170])
     mutated = _mutate_future(df, origin)
     horizons = [1, 3, 6]

@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -90,7 +90,7 @@ def fetch_repo_metadata(repo_slug: str = REPO_SLUG) -> dict[str, Any]:
                 "api",
                 f"repos/{repo_slug}",
                 "--jq",
-                "{license: (.license.spdx_id // \"unspecified\"), description: .description}",
+                '{license: (.license.spdx_id // "unspecified"), description: .description}',
             ],
             text=True,
             stderr=subprocess.PIPE,
@@ -129,7 +129,9 @@ def download_file(url: str, dest: Path, max_bytes: int = MAX_FILE_BYTES) -> int:
             resp.raise_for_status()
             content_len = resp.headers.get("content-length")
             if content_len is not None and int(content_len) > max_bytes:
-                raise ValueError(f"Remote file exceeds safety ceiling ({content_len} > {max_bytes}): {url}")
+                raise ValueError(
+                    f"Remote file exceeds safety ceiling ({content_len} > {max_bytes}): {url}"
+                )
             with tmp_path.open("wb") as out:
                 for chunk in resp.iter_bytes(chunk_size=1024 * 1024):
                     written += len(chunk)
@@ -287,7 +289,7 @@ def main() -> None:
     args = parse_args()
     commit_sha = args.commit_sha or resolve_commit_sha()
     repo_meta = fetch_repo_metadata()
-    retrieved_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    retrieved_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     print(f"Repository: {REPO_SLUG}")
     print(f"Commit SHA: {commit_sha}")

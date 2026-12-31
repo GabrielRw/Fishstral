@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -99,9 +100,7 @@ def compute_split_boundaries(
     unique_ts = np.sort(ts_series.unique())
     n_unique = len(unique_ts)
     if n_unique < 3:
-        raise ValueError(
-            f"Need at least 3 unique UTC timestamps to split, got {n_unique}"
-        )
+        raise ValueError(f"Need at least 3 unique UTC timestamps to split, got {n_unique}")
 
     dev_end_idx = max(1, min(n_unique - 2, int(np.floor(n_unique * dev_frac))))
     val_end_idx = max(
@@ -211,9 +210,7 @@ def apply_split_embargo(
     if split_col is not None and split_col in work.columns:
         splits = work[split_col].astype(str)
     else:
-        splits = assign_split(
-            pd.DataFrame({origin_col: origins}), boundaries, time_col=origin_col
-        )
+        splits = assign_split(pd.DataFrame({origin_col: origins}), boundaries, time_col=origin_col)
         splits.index = work.index
 
     dev_cross = (splits == SPLIT_DEV) & (targets >= boundaries.val_start_utc)
@@ -244,9 +241,7 @@ def check_split_embargo(
     if split_col is not None and split_col in df.columns:
         splits = df[split_col].astype(str)
     else:
-        splits = assign_split(
-            pd.DataFrame({origin_col: origins}), boundaries, time_col=origin_col
-        )
+        splits = assign_split(pd.DataFrame({origin_col: origins}), boundaries, time_col=origin_col)
         splits.index = df.index
 
     n_dev_cross = int(((splits == SPLIT_DEV) & (targets >= boundaries.val_start_utc)).sum())

@@ -78,9 +78,7 @@ def compute_spatial_entropy(
     return round(float(np.clip(norm_entropy, 0.0, 1.0)), 4)
 
 
-def compute_surface_zone_share(
-    boxes_xyxy: np.ndarray, frame_height: int
-) -> float | None:
+def compute_surface_zone_share(boxes_xyxy: np.ndarray, frame_height: int) -> float | None:
     """Compute fraction of detected fish centers in the upper third of frame."""
     centers = _box_centers(boxes_xyxy)
     n = len(centers)

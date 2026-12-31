@@ -123,9 +123,7 @@ def validate_paired_dataframe(
         raise SchemaValidationError("Column 'available_at_utc' must not contain null values.")
 
     if (df["available_at_utc"] < df["time_utc"]).any():
-        raise SchemaValidationError(
-            "Column 'available_at_utc' must never precede 'time_utc'."
-        )
+        raise SchemaValidationError("Column 'available_at_utc' must never precede 'time_utc'.")
 
     for col in ("oxygen_available_at_utc", "sonar_available_at_utc"):
         if col in df.columns:
@@ -136,7 +134,9 @@ def validate_paired_dataframe(
                 )
 
     if "oxygen_observed" in df.columns:
-        if df["oxygen_observed"].dtype != bool and not pd.api.types.is_bool_dtype(df["oxygen_observed"]):
+        if df["oxygen_observed"].dtype != bool and not pd.api.types.is_bool_dtype(
+            df["oxygen_observed"]
+        ):
             raise SchemaValidationError(
                 f"Column 'oxygen_observed' must be boolean, got {df['oxygen_observed'].dtype}"
             )
@@ -159,9 +159,7 @@ def validate_paired_dataframe(
 
     for col in NUMERIC_COLUMNS:
         if col in df.columns and not pd.api.types.is_numeric_dtype(df[col]):
-            raise SchemaValidationError(
-                f"Column {col!r} must be numeric, got {df[col].dtype}"
-            )
+            raise SchemaValidationError(f"Column {col!r} must be numeric, got {df[col].dtype}")
 
     observed_units = set(df["oxygen_unit"].dropna().astype(str).unique())
     unknown_units = observed_units - VALID_OXYGEN_UNITS
@@ -195,9 +193,7 @@ def validate_paired_dataframe(
     no_sonar = df["n_sonar_samples"].fillna(0) == 0
     for col in ("school_depth_m", "depth_spread_m", "upper_share"):
         if (no_sonar & df[col].notna()).any():
-            raise SchemaValidationError(
-                f"Column {col!r} must be NaN when n_sonar_samples == 0."
-            )
+            raise SchemaValidationError(f"Column {col!r} must be NaN when n_sonar_samples == 0.")
 
     valid_upper = df["upper_share"].dropna()
     if ((valid_upper < -1e-9) | (valid_upper > 1.0 + 1e-9)).any():
@@ -215,9 +211,7 @@ def validate_paired_dataframe(
         key_cols = ["site_id", "cage_id", "probe_id", "time_utc"]
         dups = df.duplicated(subset=key_cols).sum()
         if dups > 0:
-            raise SchemaValidationError(
-                f"Found {dups} duplicate rows for key {key_cols}."
-            )
+            raise SchemaValidationError(f"Found {dups} duplicate rows for key {key_cols}.")
         for _, grp in df.groupby(["site_id", "cage_id", "probe_id"], sort=False):
             if not grp["time_utc"].is_monotonic_increasing:
                 raise SchemaValidationError(
@@ -231,7 +225,16 @@ def coerce_paired_dtypes(df: pd.DataFrame) -> pd.DataFrame:
     for col in TIMESTAMP_COLUMNS:
         if col in out.columns:
             out[col] = pd.to_datetime(out[col], utc=True)
-    for col in ("probe_depth_m", "oxygen_value", "temperature_c", "salinity", "school_depth_m", "depth_spread_m", "upper_share", "sonar_coverage"):
+    for col in (
+        "probe_depth_m",
+        "oxygen_value",
+        "temperature_c",
+        "salinity",
+        "school_depth_m",
+        "depth_spread_m",
+        "upper_share",
+        "sonar_coverage",
+    ):
         if col in out.columns:
             out[col] = pd.to_numeric(out[col], errors="coerce").astype(np.float64)
     for col in ("n_oxygen_samples", "n_sonar_samples"):

@@ -187,12 +187,12 @@ def compute_calendar_features(
 ) -> pd.DataFrame:
     """Compute cyclical hour of day and day of year covariates in UTC."""
     idx = ensure_utc_series(timestamps)
-    fractional_hour = idx.hour.to_numpy(dtype=np.float64) + (
-        idx.minute.to_numpy(dtype=np.float64) / 60.0
-    ) + (idx.second.to_numpy(dtype=np.float64) / 3600.0)
-    fractional_doy = (idx.day_of_year.to_numpy(dtype=np.float64) - 1.0) + (
-        fractional_hour / 24.0
+    fractional_hour = (
+        idx.hour.to_numpy(dtype=np.float64)
+        + (idx.minute.to_numpy(dtype=np.float64) / 60.0)
+        + (idx.second.to_numpy(dtype=np.float64) / 3600.0)
     )
+    fractional_doy = (idx.day_of_year.to_numpy(dtype=np.float64) - 1.0) + (fractional_hour / 24.0)
 
     hour_angle = 2.0 * np.pi * fractional_hour / 24.0
     doy_angle = 2.0 * np.pi * fractional_doy / 365.25
@@ -265,17 +265,14 @@ def resolve_future_timestamps(
     """Map each horizon in hours to its target UTC timestamp."""
     origin_ts = ensure_utc_timestamp(origin_utc)
     if future_timestamps is None:
-        return {
-            float(h): origin_ts + hours_to_timedelta(float(h))
-            for h in horizons
-        }
+        return {float(h): origin_ts + hours_to_timedelta(float(h)) for h in horizons}
     if len(future_timestamps) != len(horizons):
         raise ValueError(
             f"future_timestamps length ({len(future_timestamps)}) must match horizons ({len(horizons)})"
         )
     return {
         float(h): ensure_utc_timestamp(ts)
-        for h, ts in zip(horizons, future_timestamps)
+        for h, ts in zip(horizons, future_timestamps, strict=True)
     }
 
 
@@ -431,7 +428,7 @@ def build_point_prediction_frame(
     """
     target_map = resolve_future_timestamps(origin_utc, horizons, future_timestamps)
     rows = []
-    for h, pred in zip(horizons, point_estimates):
+    for h, pred in zip(horizons, point_estimates, strict=True):
         val = float(pred) if np.isfinite(pred) else np.nan
         rows.append(
             {

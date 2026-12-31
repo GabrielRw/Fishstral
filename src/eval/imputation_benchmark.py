@@ -20,8 +20,9 @@ import csv
 import json
 import math
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import matplotlib
 
@@ -149,11 +150,13 @@ def _build_site_blocks(
             raise ValueError(f"{site_id} segment [{s_idx}, {e_idx}] has synthetic oxygen")
         if not bool(np.all(np.isfinite(sub["oxygen_value"].to_numpy(dtype=np.float64)))):
             raise ValueError(f"{site_id} segment [{s_idx}, {e_idx}] has non finite oxygen")
-        bad_flag_mask = sub["quality_flags"].astype(str).str.contains(
-            "air_exposure|oxygen_spike", na=False
+        bad_flag_mask = (
+            sub["quality_flags"].astype(str).str.contains("air_exposure|oxygen_spike", na=False)
         )
         if bool(bad_flag_mask.any()):
-            raise ValueError(f"{site_id} segment [{s_idx}, {e_idx}] contains flagged spike/air rows")
+            raise ValueError(
+                f"{site_id} segment [{s_idx}, {e_idx}] contains flagged spike/air rows"
+            )
 
         segment_summaries.append(
             {
@@ -202,9 +205,7 @@ def _build_site_blocks(
                 masked_f32[~obs_mask] = np.nan
 
                 truth_gap = values_f32[left_ctx : left_ctx + gap_len].astype(np.float64)
-                timestamps = [
-                    ts.strftime("%Y-%m-%dT%H:%M:%SZ") for ts in win["time_utc"].tolist()
-                ]
+                timestamps = [ts.strftime("%Y-%m-%dT%H:%M:%SZ") for ts in win["time_utc"].tolist()]
                 blocks.append(
                     {
                         "site_id": site_id,
@@ -295,7 +296,11 @@ def _run_method_on_blocks(
             quantiles_full = None
             q_levels = None
             strategy = "linear"
-        elif method in ("timestral_5m_forward", "timestral_ops_5m_bidir", "timestral_ops_28m_bidir"):
+        elif method in (
+            "timestral_5m_forward",
+            "timestral_ops_5m_bidir",
+            "timestral_ops_28m_bidir",
+        ):
             if method == "timestral_5m_forward":
                 imputer = imputer_5m
                 direction = "forward"
@@ -338,7 +343,11 @@ def _run_method_on_blocks(
         # Assertion 2: finite predictions across all gap steps
         pred_gap = filled[sl].astype(np.float64)
         assert np.all(np.isfinite(pred_gap)), f"Non finite median for {method} on {key}"
+        idx_10: int | None
+        idx_50: int | None
+        idx_90: int | None
         if quantiles_full is not None:
+            assert q_levels is not None
             q_gap = quantiles_full[sl, :].astype(np.float64)
             assert np.all(np.isfinite(q_gap)), f"Non finite quantiles for {method} on {key}"
             # Assertion 3: monotone quantile ordering across ALL levels (implies q10 <= q50 <= q90)
@@ -702,7 +711,7 @@ def run_benchmark(
                 pred_all = np.concatenate(preds_list)
                 err = pred_all - truth_all
                 mae = float(np.mean(np.abs(err)))
-                rmse = float(np.sqrt(np.mean(err ** 2)))
+                rmse = float(np.sqrt(np.mean(err**2)))
                 raw_mae[method] = mae
 
                 if q_list:
@@ -740,9 +749,7 @@ def run_benchmark(
             lin_mae = raw_mae["linear_interpolation"]
             fwd_mae = raw_mae["timestral_5m_forward"]
             for row in temp_rows:
-                row["mae_reduction_vs_linear_pct"] = float(
-                    100.0 * (lin_mae - row["mae"]) / lin_mae
-                )
+                row["mae_reduction_vs_linear_pct"] = float(100.0 * (lin_mae - row["mae"]) / lin_mae)
                 row["mae_reduction_vs_forward_pct"] = float(
                     100.0 * (fwd_mae - row["mae"]) / fwd_mae
                 )
@@ -820,7 +827,11 @@ def run_benchmark(
     sl_g = slice(chosen_blk["left_ctx"], chosen_blk["left_ctx"] + chosen_blk["gap_len"])
     truth_sample = chosen_blk["truth_gap"]
     sample_trace["block_mae"] = {
-        m: float(np.mean(np.abs(outputs[m][ckey]["filled_median"][sl_g].astype(np.float64) - truth_sample)))
+        m: float(
+            np.mean(
+                np.abs(outputs[m][ckey]["filled_median"][sl_g].astype(np.float64) - truth_sample)
+            )
+        )
         for m in METHODS
     }
 

@@ -7,12 +7,12 @@ causal slicing, zero split boundary leakage, and future mutation invariance.
 
 from __future__ import annotations
 
-import argparse
 import json
 import math
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import matplotlib
 
@@ -20,6 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import torch
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
@@ -28,8 +29,6 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.preprocessing import StandardScaler
-import torch
-
 from timestral_ops import TimestralClassifier
 from timestral_ops.classifier import (
     LOOKernelRidgeClassifier,
@@ -135,7 +134,9 @@ def extract_causal_window(
     causal_df["_ts"] = times.loc[times <= origin_ts]
     causal_df = causal_df.sort_values("_ts", kind="mergesort")
     if len(causal_df) < length:
-        raise ValueError(f"Only {len(causal_df)} causal ticks available at {origin_ts}, need {length}")
+        raise ValueError(
+            f"Only {len(causal_df)} causal ticks available at {origin_ts}, need {length}"
+        )
     tail = causal_df.iloc[-length:]
 
     out = np.empty((len(channels), length), dtype=np.float32)
@@ -146,8 +147,10 @@ def extract_causal_window(
         if series.isna().any():
             hist = pd.to_numeric(causal_df[ch], errors="coerce").ffill()
             last_hist = hist.iloc[: len(causal_df) - length + 1].dropna()
-            fb = float(last_hist.iloc[-1]) if len(last_hist) > 0 else (
-                float(fallback_medians.get(ch, 0.0)) if fallback_medians is not None else 0.0
+            fb = (
+                float(last_hist.iloc[-1])
+                if len(last_hist) > 0
+                else (float(fallback_medians.get(ch, 0.0)) if fallback_medians is not None else 0.0)
             )
             series = series.fillna(fb)
         out[ci] = series.to_numpy(dtype=np.float32)
@@ -162,7 +165,11 @@ def build_causal_windows_matrix(
     fallback_medians: dict[str, float] | None = None,
 ) -> np.ndarray:
     """Vectorized causal window extraction verified equal to extract_causal_window."""
-    meds = fallback_medians if fallback_medians is not None else compute_dev_channel_medians(df, channels)
+    meds = (
+        fallback_medians
+        if fallback_medians is not None
+        else compute_dev_channel_medians(df, channels)
+    )
     arr = np.empty((len(channels), len(df)), dtype=np.float32)
     for ci, ch in enumerate(channels):
         s = pd.to_numeric(df[ch], errors="coerce").ffill().fillna(float(meds.get(ch, 0.0)))
@@ -306,7 +313,8 @@ def evaluate_alert_stream(
     # yet zero observed ticks in [t+1, t+3] fall below threshold.
     n_alerts = int(trig.sum())
     n_false_alerts = 0
-    for i in np.flatnonzero(trig):
+    for i_np in np.flatnonzero(trig):
+        i = int(i_np)
         if is_below[i]:
             continue
         fut_hi = min(n, i + max_lookahead_step + 1)
@@ -318,14 +326,22 @@ def evaluate_alert_stream(
     return {
         "episodes_total": int(episodes_total),
         "episodes_preempted": int(episodes_preempted),
-        "pre_onset_episode_recall": float(episodes_preempted / episodes_total) if episodes_total > 0 else None,
+        "pre_onset_episode_recall": float(episodes_preempted / episodes_total)
+        if episodes_total > 0
+        else None,
         "episodes_preempted_20_60m": int(episodes_preempted_immediate),
-        "pre_onset_20_60m_recall": float(episodes_preempted_immediate / episodes_total) if episodes_total > 0 else None,
+        "pre_onset_20_60m_recall": float(episodes_preempted_immediate / episodes_total)
+        if episodes_total > 0
+        else None,
         "episodes_raw_detected": int(episodes_raw_detected),
-        "raw_episode_recall": float(episodes_raw_detected / episodes_total) if episodes_total > 0 else None,
+        "raw_episode_recall": float(episodes_raw_detected / episodes_total)
+        if episodes_total > 0
+        else None,
         "mean_lead_min": float(np.mean(lead_times_min)) if lead_times_min else None,
         "median_lead_min": float(np.median(lead_times_min)) if lead_times_min else None,
-        "mean_lead_20_60m_min": float(np.mean(immediate_lead_times_min)) if immediate_lead_times_min else None,
+        "mean_lead_20_60m_min": float(np.mean(immediate_lead_times_min))
+        if immediate_lead_times_min
+        else None,
         "n_alerts": int(n_alerts),
         "n_proactive_alerts": int((trig & (~is_below)).sum()),
         "n_false_alerts": int(n_false_alerts),
@@ -391,7 +407,9 @@ def calibrate_thresholds_on_val(
 
     if best_budget_stats is None:
         mask = np.zeros(n_val, dtype=bool)
-        best_budget_stats = evaluate_alert_stream(val_timeline, val_obs, val_episodes, mask, threshold_mg_l)
+        best_budget_stats = evaluate_alert_stream(
+            val_timeline, val_obs, val_episodes, mask, threshold_mg_l
+        )
 
     return {
         "matched_budget_prob_threshold": float(best_budget_thr),
@@ -431,7 +449,9 @@ def compute_oracle_matched_budget_recall(
         else:
             break
     if best_st is None:
-        best_st = evaluate_alert_stream(timeline_times, obs_values, episodes, np.zeros(n, dtype=bool), threshold_mg_l)
+        best_st = evaluate_alert_stream(
+            timeline_times, obs_values, episodes, np.zeros(n, dtype=bool), threshold_mg_l
+        )
     return {
         "oracle_score_threshold": float(best_thr),
         "pre_onset_episode_recall": best_st["pre_onset_episode_recall"],
@@ -482,7 +502,11 @@ def _fit_head_auto(
             else:
                 clf = LOOKernelRidgeClassifier(scoring=scoring, device=device)
             clf.fit(mat, y_train)
-            assert clf.loo_accuracy_ is not None and clf.loo_mse_ is not None and clf.best_alpha_ is not None
+            assert (
+                clf.loo_accuracy_ is not None
+                and clf.loo_mse_ is not None
+                and clf.best_alpha_ is not None
+            )
             tag = f"{feat_name}:{h_type}"
             info: dict[str, Any] = {
                 "loo_accuracy": float(clf.loo_accuracy_),
@@ -492,7 +516,11 @@ def _fit_head_auto(
             if isinstance(clf, LOOKernelRidgeClassifier) and clf.best_kernel_ is not None:
                 info["kernel"] = str(clf.best_kernel_)
             loo_scores[tag] = info
-            key = (-clf.loo_accuracy_, clf.loo_mse_) if scoring == "accuracy" else (clf.loo_mse_, -clf.loo_accuracy_)
+            key = (
+                (-clf.loo_accuracy_, clf.loo_mse_)
+                if scoring == "accuracy"
+                else (clf.loo_mse_, -clf.loo_accuracy_)
+            )
             if best_key is None or key < best_key:
                 best_key = key
                 best_mode = tag
@@ -529,7 +557,11 @@ def _verify_mutation_invariance(
     win_diff_neg = float(np.max(np.abs(w_neg - w_orig)))
 
     def _p_lr(w: np.ndarray) -> float:
-        return float(clf_lr.predict_proba(scaler_lr.transform(compute_summary_stats_features(w[None, ...])))[0, 1])
+        return float(
+            clf_lr.predict_proba(scaler_lr.transform(compute_summary_stats_features(w[None, ...])))[
+                0, 1
+            ]
+        )
 
     p_lr_0, p_lr_p, p_lr_n = _p_lr(w_orig), _p_lr(w_pos), _p_lr(w_neg)
     p_pure_0 = float(clf_pure.predict_proba(w_orig[None, ...])[0, 1])
@@ -589,22 +621,44 @@ def _render_figure(
     }
 
     thr_order = [
-        ("dev_val_p10", f"Dev plus val p10 ({results_by_thr['dev_val_p10']['threshold_mg_l']:.2f} mg/L)"),
-        ("operational_8_5", f"Operational trout buffer (8.50 mg/L)"),
+        (
+            "dev_val_p10",
+            f"Dev plus val p10 ({results_by_thr['dev_val_p10']['threshold_mg_l']:.2f} mg/L)",
+        ),
+        ("operational_8_5", "Operational trout buffer (8.50 mg/L)"),
     ]
 
     for col_idx, (thr_id, thr_title) in enumerate(thr_order):
         ax_pr = axes[0, col_idx]
         curves = pr_curves[thr_id]
         base_rate = float(results_by_thr[thr_id]["test_pre_onset_pos_rate"])
-        for mid in ("T1_28M_regression", "T1_28M_q10_ref", "SummaryStats_LogReg", "TimestralOps_5M_pure", "TimestralOps_5M_hybrid"):
+        for mid in (
+            "T1_28M_regression",
+            "T1_28M_q10_ref",
+            "SummaryStats_LogReg",
+            "TimestralOps_5M_pure",
+            "TimestralOps_5M_hybrid",
+        ):
             if mid not in curves:
                 continue
             prec, rec, ap = curves[mid]
             ls = "--" if mid == "T1_28M_q10_ref" else "-"
             lw = 1.6 if mid == "T1_28M_q10_ref" else 2.0
-            ax_pr.plot(rec, prec, label=f"{labels[mid]} (AP {ap:.3f})", color=palette[mid], linestyle=ls, linewidth=lw)
-        ax_pr.axhline(base_rate, color="#9ca3af", linestyle=":", linewidth=1.2, label=f"Prevalence ({base_rate:.3f})")
+            ax_pr.plot(
+                rec,
+                prec,
+                label=f"{labels[mid]} (AP {ap:.3f})",
+                color=palette[mid],
+                linestyle=ls,
+                linewidth=lw,
+            )
+        ax_pr.axhline(
+            base_rate,
+            color="#9ca3af",
+            linestyle=":",
+            linewidth=1.2,
+            label=f"Prevalence ({base_rate:.3f})",
+        )
         ax_pr.set_title(f"Pre onset PR curve: {thr_title}", fontsize=11, fontweight="bold")
         ax_pr.set_xlabel("Recall (pre onset origins)")
         ax_pr.set_ylabel("Precision")
@@ -615,7 +669,13 @@ def _render_figure(
 
         ax_sc = axes[1, col_idx]
         models_info = results_by_thr[thr_id]["models"]
-        for mid in ("T1_28M_regression", "T1_28M_q10_ref", "SummaryStats_LogReg", "TimestralOps_5M_pure", "TimestralOps_5M_hybrid"):
+        for mid in (
+            "T1_28M_regression",
+            "T1_28M_q10_ref",
+            "SummaryStats_LogReg",
+            "TimestralOps_5M_pure",
+            "TimestralOps_5M_hybrid",
+        ):
             if mid not in models_info:
                 continue
             info = models_info[mid]
@@ -671,7 +731,7 @@ def _render_figure(
         fontsize=8.5,
         color="#4b5563",
     )
-    fig.tight_layout(rect=[0, 0.025, 1, 0.96])
+    fig.tight_layout(rect=(0.0, 0.025, 1.0, 0.96))
     fig.savefig(out_fig, dpi=180)
     plt.close(fig)
 
@@ -688,11 +748,13 @@ def _write_report(summary: dict[str, Any], out_path: Path) -> None:
     lines.append("")
     lines.append("## Experimental Protocol and Causality Guarantees")
     lines.append("")
-    lines.append(f"Dataset: `data/preore_20min.parquet` (4,954 ticks, exact 20 minute cadence, zero gaps, drifting NO3 excluded).")
     lines.append(
-        f"Splits: `dev` 2,972 ticks (`2020-07-01T15:20:00Z` to `2020-08-11T21:40:00Z`), "
-        f"`val` 991 ticks (`2020-08-11T22:00:00Z` to `2020-08-25T16:00:00Z`), "
-        f"`test` 991 ticks (`2020-08-25T16:20:00Z` to `2020-09-08T10:20:00Z`)."
+        "Dataset: `data/preore_20min.parquet` (4,954 ticks, exact 20 minute cadence, zero gaps, drifting NO3 excluded)."
+    )
+    lines.append(
+        "Splits: `dev` 2,972 ticks (`2020-07-01T15:20:00Z` to `2020-08-11T21:40:00Z`), "
+        "`val` 991 ticks (`2020-08-11T22:00:00Z` to `2020-08-25T16:00:00Z`), "
+        "`test` 991 ticks (`2020-08-25T16:20:00Z` to `2020-09-08T10:20:00Z`)."
     )
     lines.append(
         f"Eligible origins (requiring 32 tick past history = 10.67 hours ending at `origin_utc` and full "
@@ -711,12 +773,10 @@ def _write_report(summary: dict[str, Any], out_path: Path) -> None:
         "Primary training formulation: classifiers train strictly on `dev` origins where `oxygen_value(t) >= threshold` "
         "with binary target `y_pre_onset = 1` when `min(oxygen_value[t+1 : t+4]) < threshold` (next 20 to 60 minutes). "
         "Conditioning on `oxygen_value(t) >= threshold` prevents the trivial shortcut of detecting readings that are already below threshold. "
-        "Both `TimestralClassifier` models use `mistralai/Timestral-5M` on CPU with `encoding_mode=\"dual_causal\"`, "
-        "`shifts=(0, 8, 16, 24)`, `head=\"auto\"`, and `scoring=\"mse\"` (proper LOO squared error instead of majority class accuracy for rare events)."
+        'Both `TimestralClassifier` models use `mistralai/Timestral-5M` on CPU with `encoding_mode="dual_causal"`, '
+        '`shifts=(0, 8, 16, 24)`, `head="auto"`, and `scoring="mse"` (proper LOO squared error instead of majority class accuracy for rare events).'
     )
-    lines.append(
-        f"Subsampling note: {summary['counts']['timestral_dev_note']}"
-    )
+    lines.append(f"Subsampling note: {summary['counts']['timestral_dev_note']}")
     mut = summary["mutation_invariance"]
     lines.append(
         f"Strict causal future mutation check at `{mut['origin_utc']}` ({mut['n_future_rows_mutated']} future rows set to 9999.0 and -9999.0): "
@@ -751,16 +811,38 @@ def _write_report(summary: dict[str, Any], out_path: Path) -> None:
             f"Target `T1_28M` median operational false alert budget: {tinfo['target_fa_per_day']:.3f} false alerts per day."
         )
         lines.append("")
-        lines.append("| Model | Pre onset AUROC | Pre onset PR AUC | Brier (raw) | Any next3 AUROC | Pre onset ep recall | Raw ep recall | Mean lead (min) | False alerts/day | Val F1 ep recall | Val F1 fa/d | Fit (s) | Predict (s) |")
-        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-        for mid in ("T1_28M_regression", "T1_28M_q10_ref", "SummaryStats_LogReg", "TimestralOps_5M_pure", "TimestralOps_5M_hybrid"):
+        lines.append(
+            "| Model | Pre onset AUROC | Pre onset PR AUC | Brier (raw) | Any next3 AUROC | Pre onset ep recall | Raw ep recall | Mean lead (min) | False alerts/day | Val F1 ep recall | Val F1 fa/d | Fit (s) | Predict (s) |"
+        )
+        lines.append(
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+        )
+        for mid in (
+            "T1_28M_regression",
+            "T1_28M_q10_ref",
+            "SummaryStats_LogReg",
+            "TimestralOps_5M_pure",
+            "TimestralOps_5M_hybrid",
+        ):
             m = tinfo["models"][mid]
             mb = m["matched_budget_test"]
             vf = m.get("val_f1_test")
-            vf_rec = f"{vf['episodes_preempted']}/{vf['episodes_total']} ({100.0 * vf['pre_onset_episode_recall']:.0f}%)" if vf and vf["pre_onset_episode_recall"] is not None else "n/a"
+            vf_rec = (
+                f"{vf['episodes_preempted']}/{vf['episodes_total']} ({100.0 * vf['pre_onset_episode_recall']:.0f}%)"
+                if vf and vf["pre_onset_episode_recall"] is not None
+                else "n/a"
+            )
             vf_fa = _fmt(vf["false_alerts_per_day"], 2) if vf else "n/a"
-            mb_rec = f"{mb['episodes_preempted']}/{mb['episodes_total']} ({100.0 * mb['pre_onset_episode_recall']:.0f}%)" if mb["pre_onset_episode_recall"] is not None else "n/a"
-            raw_rec = f"{mb['episodes_raw_detected']}/{mb['episodes_total']} ({100.0 * mb['raw_episode_recall']:.0f}%)" if mb["raw_episode_recall"] is not None else "n/a"
+            mb_rec = (
+                f"{mb['episodes_preempted']}/{mb['episodes_total']} ({100.0 * mb['pre_onset_episode_recall']:.0f}%)"
+                if mb["pre_onset_episode_recall"] is not None
+                else "n/a"
+            )
+            raw_rec = (
+                f"{mb['episodes_raw_detected']}/{mb['episodes_total']} ({100.0 * mb['raw_episode_recall']:.0f}%)"
+                if mb["raw_episode_recall"] is not None
+                else "n/a"
+            )
             lines.append(
                 f"| `{mid}` | {_fmt(m['pre_onset_auroc'], 3)} | {_fmt(m['pre_onset_pr_auc'], 3)} | "
                 f"{_fmt(m['pre_onset_brier_raw'], 3)} | {_fmt(m['any_next3_auroc'], 3)} | "
@@ -772,7 +854,13 @@ def _write_report(summary: dict[str, Any], out_path: Path) -> None:
             "Oracle test matched budget diagnostic (exploring ranking power at the exact `T1_28M` median false alert rate without `val` to `test` base rate shift; NOT used for fitted thresholds):"
         )
         lines.append("")
-        for mid in ("T1_28M_regression", "T1_28M_q10_ref", "SummaryStats_LogReg", "TimestralOps_5M_pure", "TimestralOps_5M_hybrid"):
+        for mid in (
+            "T1_28M_regression",
+            "T1_28M_q10_ref",
+            "SummaryStats_LogReg",
+            "TimestralOps_5M_pure",
+            "TimestralOps_5M_hybrid",
+        ):
             oc = tinfo["models"][mid]["oracle_matched_budget_test"]
             lines.append(
                 f"1. `{mid}`: {oc['episodes_preempted']}/{tinfo['episodes_total']} "
@@ -814,11 +902,13 @@ def _write_report(summary: dict[str, Any], out_path: Path) -> None:
         f"`test` {_fmt(summary['timings']['extract_test_s'], 2)} s. "
         "Note on raw Brier score: `LOORidgeClassifier` and `LOOKernelRidgeClassifier` apply softmax to linear one hot `[0, 1]` regression scores, "
         "which compresses raw probabilities toward `[0.27, 0.73]` and inflates raw Brier score even when ranking (AUROC and PR AUC) is strong. "
-        "Similarly, `SummaryStats_LogReg` uses `class_weight=\"balanced\"`, which shifts raw probabilities upward relative to the low empirical base rate. "
+        'Similarly, `SummaryStats_LogReg` uses `class_weight="balanced"`, which shifts raw probabilities upward relative to the low empirical base rate. '
         "Probability thresholds for alerts are always calibrated strictly on `val` (zero test peeking)."
     )
     lines.append("")
-    lines.append("![Causal event classifier PR curves and operating points](figures/event_classifier_roc.png)")
+    lines.append(
+        "![Causal event classifier PR curves and operating points](figures/event_classifier_roc.png)"
+    )
     lines.append("")
     out_path.write_text("\n".join(lines), encoding="utf-8")
 
@@ -839,7 +929,9 @@ def run_experiment() -> dict[str, Any]:
 
     # Derive dev+val p10 strictly without test peeking.
     dv_mask = (df["time_utc"] < TEST_START_UTC) & df["oxygen_observed"].fillna(False).astype(bool)
-    p10_thr = float(np.quantile(pd.to_numeric(df.loc[dv_mask, "oxygen_value"], errors="coerce").dropna(), 0.10))
+    p10_thr = float(
+        np.quantile(pd.to_numeric(df.loc[dv_mask, "oxygen_value"], errors="coerce").dropna(), 0.10)
+    )
     dev_medians = compute_dev_channel_medians(df, CHANNELS, VAL_START_UTC)
 
     o2 = pd.to_numeric(df["oxygen_value"], errors="coerce").to_numpy(dtype=float)
@@ -856,9 +948,15 @@ def run_experiment() -> dict[str, Any]:
         for i in sub:
             if i < WINDOW_LEN - 1 or i + max(LOOKAHEAD_STEPS) >= n_rows:
                 continue
-            if split_name == "dev" and df.loc[i + max(LOOKAHEAD_STEPS), "time_utc"] >= VAL_START_UTC:
+            if (
+                split_name == "dev"
+                and df.loc[i + max(LOOKAHEAD_STEPS), "time_utc"] >= VAL_START_UTC
+            ):
                 continue
-            if split_name == "val" and df.loc[i + max(LOOKAHEAD_STEPS), "time_utc"] >= TEST_START_UTC:
+            if (
+                split_name == "val"
+                and df.loc[i + max(LOOKAHEAD_STEPS), "time_utc"] >= TEST_START_UTC
+            ):
                 continue
             if np.isfinite(o2[i]) and np.isfinite(fut_min[i]):
                 out.append(int(i))
@@ -875,11 +973,15 @@ def run_experiment() -> dict[str, Any]:
 
     for probe_i in (0, 10, 405, 434, 435, len(idx_dev) - 1):
         g_idx = int(idx_dev[probe_i])
-        ref = extract_causal_window(df, df.loc[g_idx, "time_utc"], CHANNELS, WINDOW_LEN, dev_medians)
+        ref = extract_causal_window(
+            df, df.loc[g_idx, "time_utc"], CHANNELS, WINDOW_LEN, dev_medians
+        )
         assert np.allclose(ref, X_dev[probe_i], atol=1e-6), f"Mismatch at dev probe {g_idx}"
     for probe_i in (0, len(idx_test) // 2, len(idx_test) - 1):
         g_idx = int(idx_test[probe_i])
-        ref = extract_causal_window(df, df.loc[g_idx, "time_utc"], CHANNELS, WINDOW_LEN, dev_medians)
+        ref = extract_causal_window(
+            df, df.loc[g_idx, "time_utc"], CHANNELS, WINDOW_LEN, dev_medians
+        )
         assert np.allclose(ref, X_test[probe_i], atol=1e-6), f"Mismatch at test probe {g_idx}"
 
     # Align T1_28M predictions on exact eligible test origins.
@@ -894,8 +996,12 @@ def run_experiment() -> dict[str, Any]:
     test_origin_times = pd.DatetimeIndex(df.loc[idx_test, "time_utc"])
     t28_med_aligned = t28_med_min.reindex(test_origin_times).to_numpy(dtype=float)
     t28_q10_aligned = t28_q10_min.reindex(test_origin_times).to_numpy(dtype=float)
-    assert np.all(np.isfinite(t28_med_aligned)), "Missing T1_28M point estimates on eligible test origins"
-    assert np.all(np.isfinite(t28_q10_aligned)), "Missing T1_28M q10 estimates on eligible test origins"
+    assert np.all(np.isfinite(t28_med_aligned)), (
+        "Missing T1_28M point estimates on eligible test origins"
+    )
+    assert np.all(np.isfinite(t28_q10_aligned)), (
+        "Missing T1_28M q10 estimates on eligible test origins"
+    )
 
     # Full val and test timelines for exact aeration_replay.py episode definitions.
     val_df = df.loc[df["split"] == "val"].reset_index(drop=True)
@@ -907,16 +1013,27 @@ def run_experiment() -> dict[str, Any]:
 
     val_ts_to_pos = {ts: i for i, ts in enumerate(val_timeline)}
     test_ts_to_pos = {ts: i for i, ts in enumerate(test_timeline)}
-    val_elig_pos = np.asarray([val_ts_to_pos[pd.Timestamp(ts)] for ts in df.loc[idx_val, "time_utc"]], dtype=int)
-    test_elig_pos = np.asarray([test_ts_to_pos[pd.Timestamp(ts)] for ts in df.loc[idx_test, "time_utc"]], dtype=int)
+    val_elig_pos = np.asarray(
+        [val_ts_to_pos[pd.Timestamp(ts)] for ts in df.loc[idx_val, "time_utc"]], dtype=int
+    )
+    test_elig_pos = np.asarray(
+        [test_ts_to_pos[pd.Timestamp(ts)] for ts in df.loc[idx_test, "time_utc"]], dtype=int
+    )
 
     # Load operational T1_28M median false alerts/day from replay JSON for cross checking.
-    replay_json = json.loads(REPLAY_PATH.read_text(encoding="utf-8")) if REPLAY_PATH.exists() else {}
+    replay_json = (
+        json.loads(REPLAY_PATH.read_text(encoding="utf-8")) if REPLAY_PATH.exists() else {}
+    )
 
     # Acute 7.0 mg/L counts (reported honestly, NOT trained).
     acute_counts: dict[str, Any] = {}
     for s_name, s_idx, s_tl, s_obs in (
-        ("dev", idx_dev, pd.DatetimeIndex(df.loc[df["split"] == "dev", "time_utc"]), df.loc[df["split"] == "dev", "oxygen_value"].to_numpy(dtype=float)),
+        (
+            "dev",
+            idx_dev,
+            pd.DatetimeIndex(df.loc[df["split"] == "dev", "time_utc"]),
+            df.loc[df["split"] == "dev", "oxygen_value"].to_numpy(dtype=float),
+        ),
         ("val", idx_val, val_timeline, val_obs),
         ("test", idx_test, test_timeline, test_obs),
     ):
@@ -935,7 +1052,10 @@ def run_experiment() -> dict[str, Any]:
     S_val = compute_summary_stats_features(X_val)
     S_test = compute_summary_stats_features(X_test)
     t_stats_feat = time.perf_counter() - t0
-    print(f"[prep] windows dev={X_dev.shape}, val={X_val.shape}, test={X_test.shape}; stats_feat={t_stats_feat:.2f}s", flush=True)
+    print(
+        f"[prep] windows dev={X_dev.shape}, val={X_val.shape}, test={X_test.shape}; stats_feat={t_stats_feat:.2f}s",
+        flush=True,
+    )
 
     # Extract frozen Timestral 5M dual causal dense views ONCE for ALL dev, val, and test windows.
     clf_template = TimestralClassifier.from_pretrained(
@@ -950,7 +1070,10 @@ def run_experiment() -> dict[str, Any]:
         local_files_only=True,
         seed=SEED,
     )
-    def _extract_chunked(arr: np.ndarray, label: str, chunk_size: int = 512) -> tuple[dict[str, torch.Tensor], torch.Tensor]:
+
+    def _extract_chunked(
+        arr: np.ndarray, label: str, chunk_size: int = 512
+    ) -> tuple[dict[str, torch.Tensor], torch.Tensor]:
         n_tot = len(arr)
         last_parts: list[torch.Tensor] = []
         comb_parts: list[torch.Tensor] = []
@@ -974,7 +1097,10 @@ def run_experiment() -> dict[str, Any]:
             torch.cat(val_parts, dim=0),
         )
 
-    print("[timestral] extracting dual causal dense views on CPU (100% of dev, val, test)...", flush=True)
+    print(
+        "[timestral] extracting dual causal dense views on CPU (100% of dev, val, test)...",
+        flush=True,
+    )
     t0 = time.perf_counter()
     views_dev, valid_dev = _extract_chunked(X_dev, "dev")
     t_ext_dev = time.perf_counter() - t0
@@ -991,9 +1117,24 @@ def run_experiment() -> dict[str, Any]:
     print(f"  test ({len(X_test)} windows): {t_ext_test:.2f}s", flush=True)
 
     # Precompute pooled patch embeddings once (stateless).
-    pool_dev = {name: _pool_patch_embeddings(views_dev[name].numpy().astype(np.float32), valid_dev.numpy()).reshape(len(X_dev), -1) for name in ("last", "combined")}
-    pool_val = {name: _pool_patch_embeddings(views_val[name].numpy().astype(np.float32), valid_val.numpy()).reshape(len(X_val), -1) for name in ("last", "combined")}
-    pool_test = {name: _pool_patch_embeddings(views_test[name].numpy().astype(np.float32), valid_test.numpy()).reshape(len(X_test), -1) for name in ("last", "combined")}
+    pool_dev = {
+        name: _pool_patch_embeddings(
+            views_dev[name].numpy().astype(np.float32), valid_dev.numpy()
+        ).reshape(len(X_dev), -1)
+        for name in ("last", "combined")
+    }
+    pool_val = {
+        name: _pool_patch_embeddings(
+            views_val[name].numpy().astype(np.float32), valid_val.numpy()
+        ).reshape(len(X_val), -1)
+        for name in ("last", "combined")
+    }
+    pool_test = {
+        name: _pool_patch_embeddings(
+            views_test[name].numpy().astype(np.float32), valid_test.numpy()
+        ).reshape(len(X_test), -1)
+        for name in ("last", "combined")
+    }
 
     threshold_configs = [
         ("dev_val_p10", "Dev plus val p10", p10_thr),
@@ -1013,8 +1154,6 @@ def run_experiment() -> dict[str, Any]:
         ge_val = o2[idx_val] >= thr_val
         ge_test = o2[idx_test] >= thr_val
 
-        y_dev_any = (fut_min[idx_dev] < thr_val).astype(int)
-        y_val_any = (fut_min[idx_val] < thr_val).astype(int)
         y_test_any = (fut_min[idx_test] < thr_val).astype(int)
 
         y_dev_pre = (ge_dev & (fut_min[idx_dev] < thr_val)).astype(int)
@@ -1027,11 +1166,15 @@ def run_experiment() -> dict[str, Any]:
         # Evaluate native T1_28M median and q10 triggers on exact test timeline.
         trig_t28_med_full = np.zeros(len(test_timeline), dtype=bool)
         trig_t28_med_full[test_elig_pos] = t28_med_aligned < thr_val
-        ep_t28_med = evaluate_alert_stream(test_timeline, test_obs, test_episodes, trig_t28_med_full, thr_val)
+        ep_t28_med = evaluate_alert_stream(
+            test_timeline, test_obs, test_episodes, trig_t28_med_full, thr_val
+        )
 
         trig_t28_q10_full = np.zeros(len(test_timeline), dtype=bool)
         trig_t28_q10_full[test_elig_pos] = t28_q10_aligned < thr_val
-        ep_t28_q10 = evaluate_alert_stream(test_timeline, test_obs, test_episodes, trig_t28_q10_full, thr_val)
+        ep_t28_q10 = evaluate_alert_stream(
+            test_timeline, test_obs, test_episodes, trig_t28_q10_full, thr_val
+        )
 
         target_fa_per_day = float(ep_t28_med["false_alerts_per_day"])
         print(
@@ -1054,7 +1197,13 @@ def run_experiment() -> dict[str, Any]:
             prec, rec, _ = precision_recall_curve(y_test_pre[ge_test], raw_scores[ge_test])
             pr_curves[thr_id][mid] = (prec, rec, ap_pre or 0.0)
             oracle = compute_oracle_matched_budget_recall(
-                test_timeline, test_obs, test_episodes, test_elig_pos, raw_scores, thr_val, target_fa_per_day
+                test_timeline,
+                test_obs,
+                test_episodes,
+                test_elig_pos,
+                raw_scores,
+                thr_val,
+                target_fa_per_day,
             )
             models_out[mid] = {
                 "pre_onset_auroc": auroc_pre,
@@ -1098,7 +1247,15 @@ def run_experiment() -> dict[str, Any]:
         t_lr_pred = time.perf_counter() - t0
 
         cal_lr = calibrate_thresholds_on_val(
-            val_timeline, val_obs, val_episodes, val_elig_pos, p_lr_val, y_val_pre, ge_val, thr_val, target_fa_per_day
+            val_timeline,
+            val_obs,
+            val_episodes,
+            val_elig_pos,
+            p_lr_val,
+            y_val_pre,
+            ge_val,
+            thr_val,
+            target_fa_per_day,
         )
         m_lr_mb = np.zeros(len(test_timeline), dtype=bool)
         m_lr_mb[test_elig_pos] = p_lr_test >= cal_lr["matched_budget_prob_threshold"]
@@ -1120,7 +1277,13 @@ def run_experiment() -> dict[str, Any]:
             "matched_budget_test": ep_lr_mb,
             "val_f1_test": ep_lr_f1,
             "oracle_matched_budget_test": compute_oracle_matched_budget_recall(
-                test_timeline, test_obs, test_episodes, test_elig_pos, p_lr_test, thr_val, target_fa_per_day
+                test_timeline,
+                test_obs,
+                test_episodes,
+                test_elig_pos,
+                p_lr_test,
+                thr_val,
+                target_fa_per_day,
             ),
             "fit_time_s": float(t_lr_fit),
             "predict_time_s": float(t_lr_pred),
@@ -1135,7 +1298,9 @@ def run_experiment() -> dict[str, Any]:
                     "y_any_next3": int(y_test_any[k]),
                     "score": float(p_lr_test[k]),
                     "prob": float(p_lr_test[k]),
-                    "alert_matched_budget": bool(p_lr_test[k] >= cal_lr["matched_budget_prob_threshold"]),
+                    "alert_matched_budget": bool(
+                        p_lr_test[k] >= cal_lr["matched_budget_prob_threshold"]
+                    ),
                     "alert_val_f1": bool(p_lr_test[k] >= cal_lr["val_f1_prob_threshold"]),
                     "split": "test",
                 }
@@ -1148,7 +1313,6 @@ def run_experiment() -> dict[str, Any]:
         )
 
         # --- Shared QConv extraction on dev[ge_thr], val, test (bit-for-bit identical for pure & hybrid) ---
-        t_qconv0 = time.perf_counter()
         dev_ge_idx = np.flatnonzero(ge_dev)
         y_dev_fit = y_dev_pre[ge_dev]
         qconvs: dict[str, QuantileConvFeatureExtractor] = {}
@@ -1161,8 +1325,9 @@ def run_experiment() -> dict[str, Any]:
         t_qconv_pred = 0.0
         for name in ("last", "combined"):
             t_a = time.perf_counter()
-            seq_tr = views_dev[name][dev_ge_idx]
-            val_tr = valid_dev[dev_ge_idx]
+            dev_ge_idx_list = dev_ge_idx.tolist()
+            seq_tr = views_dev[name][dev_ge_idx_list]
+            val_tr = valid_dev[dev_ge_idx_list]
             qconv = QuantileConvFeatureExtractor(
                 in_channels=int(seq_tr.shape[-1]),
                 out_channels=48,
@@ -1171,7 +1336,9 @@ def run_experiment() -> dict[str, Any]:
                 seed=SEED,
             )
             qconv.fit(seq_tr, val_tr, device="cpu")
-            c_tr = qconv.transform(seq_tr, val_tr, device="cpu", batch_size=16).reshape(len(dev_ge_idx), -1)
+            c_tr = qconv.transform(seq_tr, val_tr, device="cpu", batch_size=16).reshape(
+                len(dev_ge_idx), -1
+            )
             raw_tr = np.concatenate([pool_dev[name][dev_ge_idx], c_tr], axis=-1).astype(np.float32)
             mean, std = _fit_block_scaler(raw_tr)
             emb_train[name] = _apply_block_scaler(raw_tr, mean, std, weight=1.0)
@@ -1180,8 +1347,12 @@ def run_experiment() -> dict[str, Any]:
             t_qconv_fit += time.perf_counter() - t_a
 
             t_b = time.perf_counter()
-            c_val = qconv.transform(views_val[name], valid_val, device="cpu", batch_size=16).reshape(len(X_val), -1)
-            c_tst = qconv.transform(views_test[name], valid_test, device="cpu", batch_size=16).reshape(len(X_test), -1)
+            c_val = qconv.transform(
+                views_val[name], valid_val, device="cpu", batch_size=16
+            ).reshape(len(X_val), -1)
+            c_tst = qconv.transform(
+                views_test[name], valid_test, device="cpu", batch_size=16
+            ).reshape(len(X_test), -1)
             raw_val = np.concatenate([pool_val[name], c_val], axis=-1).astype(np.float32)
             raw_tst = np.concatenate([pool_test[name], c_tst], axis=-1).astype(np.float32)
             emb_val[name] = _apply_block_scaler(raw_val, mean, std, weight=1.0)
@@ -1202,7 +1373,15 @@ def run_experiment() -> dict[str, Any]:
         t_pred_p = t_ext_val + t_ext_test + t_qconv_pred + (time.perf_counter() - t_p0)
 
         cal_p = calibrate_thresholds_on_val(
-            val_timeline, val_obs, val_episodes, val_elig_pos, p_pure_val, y_val_pre, ge_val, thr_val, target_fa_per_day
+            val_timeline,
+            val_obs,
+            val_episodes,
+            val_elig_pos,
+            p_pure_val,
+            y_val_pre,
+            ge_val,
+            thr_val,
+            target_fa_per_day,
         )
         m_p_mb = np.zeros(len(test_timeline), dtype=bool)
         m_p_mb[test_elig_pos] = p_pure_test >= cal_p["matched_budget_prob_threshold"]
@@ -1227,7 +1406,13 @@ def run_experiment() -> dict[str, Any]:
             "matched_budget_test": ep_p_mb,
             "val_f1_test": ep_p_f1,
             "oracle_matched_budget_test": compute_oracle_matched_budget_recall(
-                test_timeline, test_obs, test_episodes, test_elig_pos, p_pure_test, thr_val, target_fa_per_day
+                test_timeline,
+                test_obs,
+                test_episodes,
+                test_elig_pos,
+                p_pure_test,
+                thr_val,
+                target_fa_per_day,
             ),
             "fit_time_s": float(t_fit_p),
             "predict_time_s": float(t_pred_p),
@@ -1243,7 +1428,9 @@ def run_experiment() -> dict[str, Any]:
                     "y_any_next3": int(y_test_any[k]),
                     "score": float(p_pure_test[k]),
                     "prob": float(p_pure_test[k]),
-                    "alert_matched_budget": bool(p_pure_test[k] >= cal_p["matched_budget_prob_threshold"]),
+                    "alert_matched_budget": bool(
+                        p_pure_test[k] >= cal_p["matched_budget_prob_threshold"]
+                    ),
                     "alert_val_f1": bool(p_pure_test[k] >= cal_p["val_f1_prob_threshold"]),
                     "split": "test",
                 }
@@ -1277,9 +1464,15 @@ def run_experiment() -> dict[str, Any]:
         for name in ("last", "combined"):
             w_emb = 1.0 / np.sqrt(max(emb_train[name].shape[1], 1))
             w_raw = 1.0 / np.sqrt(max(raw_tr_s.shape[1], 1))
-            hyb_train[f"hybrid_{name}"] = np.concatenate([emb_train[name] * w_emb, raw_tr_s * w_raw], axis=-1)
-            hyb_val[f"hybrid_{name}"] = np.concatenate([emb_val[name] * w_emb, raw_val_s * w_raw], axis=-1)
-            hyb_test[f"hybrid_{name}"] = np.concatenate([emb_test[name] * w_emb, raw_tst_s * w_raw], axis=-1)
+            hyb_train[f"hybrid_{name}"] = np.concatenate(
+                [emb_train[name] * w_emb, raw_tr_s * w_raw], axis=-1
+            )
+            hyb_val[f"hybrid_{name}"] = np.concatenate(
+                [emb_val[name] * w_emb, raw_val_s * w_raw], axis=-1
+            )
+            hyb_test[f"hybrid_{name}"] = np.concatenate(
+                [emb_test[name] * w_emb, raw_tst_s * w_raw], axis=-1
+            )
 
         t_hh0 = time.perf_counter()
         mode_h, head_h, loo_h = _fit_head_auto(hyb_train, y_dev_fit, device="cpu", scoring="mse")
@@ -1292,7 +1485,15 @@ def run_experiment() -> dict[str, Any]:
         t_pred_h = t_ext_val + t_ext_test + t_qconv_pred + t_rc_pred + (time.perf_counter() - t_hp0)
 
         cal_h = calibrate_thresholds_on_val(
-            val_timeline, val_obs, val_episodes, val_elig_pos, p_hyb_val, y_val_pre, ge_val, thr_val, target_fa_per_day
+            val_timeline,
+            val_obs,
+            val_episodes,
+            val_elig_pos,
+            p_hyb_val,
+            y_val_pre,
+            ge_val,
+            thr_val,
+            target_fa_per_day,
         )
         m_h_mb = np.zeros(len(test_timeline), dtype=bool)
         m_h_mb[test_elig_pos] = p_hyb_test >= cal_h["matched_budget_prob_threshold"]
@@ -1317,7 +1518,13 @@ def run_experiment() -> dict[str, Any]:
             "matched_budget_test": ep_h_mb,
             "val_f1_test": ep_h_f1,
             "oracle_matched_budget_test": compute_oracle_matched_budget_recall(
-                test_timeline, test_obs, test_episodes, test_elig_pos, p_hyb_test, thr_val, target_fa_per_day
+                test_timeline,
+                test_obs,
+                test_episodes,
+                test_elig_pos,
+                p_hyb_test,
+                thr_val,
+                target_fa_per_day,
             ),
             "fit_time_s": float(t_fit_h),
             "predict_time_s": float(t_pred_h),
@@ -1333,7 +1540,9 @@ def run_experiment() -> dict[str, Any]:
                     "y_any_next3": int(y_test_any[k]),
                     "score": float(p_hyb_test[k]),
                     "prob": float(p_hyb_test[k]),
-                    "alert_matched_budget": bool(p_hyb_test[k] >= cal_h["matched_budget_prob_threshold"]),
+                    "alert_matched_budget": bool(
+                        p_hyb_test[k] >= cal_h["matched_budget_prob_threshold"]
+                    ),
                     "alert_val_f1": bool(p_hyb_test[k] >= cal_h["val_f1_prob_threshold"]),
                     "split": "test",
                 }
@@ -1382,8 +1591,12 @@ def run_experiment() -> dict[str, Any]:
             clf_hyb_obj.loo_scores_ = loo_h
 
             # Parity check between cached dense-view prediction and direct predict_proba call.
-            parity_p = float(np.max(np.abs(clf_pure_obj.predict_proba(X_test[:4])[:, 1] - p_pure_test[:4])))
-            parity_h = float(np.max(np.abs(clf_hyb_obj.predict_proba(X_test[:4])[:, 1] - p_hyb_test[:4])))
+            parity_p = float(
+                np.max(np.abs(clf_pure_obj.predict_proba(X_test[:4])[:, 1] - p_pure_test[:4]))
+            )
+            parity_h = float(
+                np.max(np.abs(clf_hyb_obj.predict_proba(X_test[:4])[:, 1] - p_hyb_test[:4]))
+            )
             print(f"  [parity check] pure={parity_p:.2e}, hybrid={parity_h:.2e}", flush=True)
             assert parity_p <= 1e-4, f"Pure parity check failed: {parity_p}"
             assert parity_h <= 1e-4, f"Hybrid parity check failed: {parity_h}"
@@ -1394,7 +1607,10 @@ def run_experiment() -> dict[str, Any]:
             )
             mutation_info["cached_vs_direct_parity_pure"] = parity_p
             mutation_info["cached_vs_direct_parity_hybrid"] = parity_h
-            print(f"  [mutation check] passed={mutation_info['passed']} diff={mutation_info['window_max_abs_diff']:.1e}", flush=True)
+            print(
+                f"  [mutation check] passed={mutation_info['passed']} diff={mutation_info['window_max_abs_diff']:.1e}",
+                flush=True,
+            )
 
         thresholds_summary[thr_id] = {
             "label": thr_label,
@@ -1412,7 +1628,11 @@ def run_experiment() -> dict[str, Any]:
             "episodes_total": int(len(test_episodes)),
             "target_fa_per_day": target_fa_per_day,
             "replay_ref_fa_per_day": (
-                replay_json.get("thresholds", {}).get(thr_id, {}).get("policies", {}).get("T1_28M_median", {}).get("false_alerts_per_day")
+                replay_json.get("thresholds", {})
+                .get(thr_id, {})
+                .get("policies", {})
+                .get("T1_28M_median", {})
+                .get("false_alerts_per_day")
             ),
             "models": models_out,
         }
@@ -1420,13 +1640,27 @@ def run_experiment() -> dict[str, Any]:
     # Build honest executive verdict automatically from measured test metrics.
     p10_m = thresholds_summary["dev_val_p10"]["models"]
     b85_m = thresholds_summary["operational_8_5"]["models"]
-    best_ops_p10 = max(("TimestralOps_5M_pure", "TimestralOps_5M_hybrid"), key=lambda k: p10_m[k]["pre_onset_pr_auc"] or -1.0)
-    best_ops_85 = max(("TimestralOps_5M_pure", "TimestralOps_5M_hybrid"), key=lambda k: b85_m[k]["pre_onset_pr_auc"] or -1.0)
+    best_ops_p10 = max(
+        ("TimestralOps_5M_pure", "TimestralOps_5M_hybrid"),
+        key=lambda k: p10_m[k]["pre_onset_pr_auc"] or -1.0,
+    )
+    best_ops_85 = max(
+        ("TimestralOps_5M_pure", "TimestralOps_5M_hybrid"),
+        key=lambda k: b85_m[k]["pre_onset_pr_auc"] or -1.0,
+    )
 
-    p10_beats_lr = (p10_m[best_ops_p10]["pre_onset_pr_auc"] or 0.0) > (p10_m["SummaryStats_LogReg"]["pre_onset_pr_auc"] or 0.0)
-    p10_beats_t28 = (p10_m[best_ops_p10]["pre_onset_pr_auc"] or 0.0) > (p10_m["T1_28M_regression"]["pre_onset_pr_auc"] or 0.0)
-    b85_beats_lr = (b85_m[best_ops_85]["pre_onset_pr_auc"] or 0.0) > (b85_m["SummaryStats_LogReg"]["pre_onset_pr_auc"] or 0.0)
-    b85_beats_t28 = (b85_m[best_ops_85]["pre_onset_pr_auc"] or 0.0) > (b85_m["T1_28M_regression"]["pre_onset_pr_auc"] or 0.0)
+    p10_beats_lr = (p10_m[best_ops_p10]["pre_onset_pr_auc"] or 0.0) > (
+        p10_m["SummaryStats_LogReg"]["pre_onset_pr_auc"] or 0.0
+    )
+    p10_beats_t28 = (p10_m[best_ops_p10]["pre_onset_pr_auc"] or 0.0) > (
+        p10_m["T1_28M_regression"]["pre_onset_pr_auc"] or 0.0
+    )
+    b85_beats_lr = (b85_m[best_ops_85]["pre_onset_pr_auc"] or 0.0) > (
+        b85_m["SummaryStats_LogReg"]["pre_onset_pr_auc"] or 0.0
+    )
+    b85_beats_t28 = (b85_m[best_ops_85]["pre_onset_pr_auc"] or 0.0) > (
+        b85_m["T1_28M_regression"]["pre_onset_pr_auc"] or 0.0
+    )
 
     verdict_prose = (
         f"On held out Preore 20 minute test data, `{best_ops_p10}` achieved "
@@ -1498,7 +1732,10 @@ def run_experiment() -> dict[str, Any]:
 
     _render_figure(thresholds_summary, pr_curves, OUT_FIG)
     _write_report(summary, OUT_REPORT)
-    print(f"\n[done] saved {OUT_PREDS}, {OUT_SUMMARY}, {OUT_FIG}, {OUT_REPORT} in {total_time_s:.1f}s", flush=True)
+    print(
+        f"\n[done] saved {OUT_PREDS}, {OUT_SUMMARY}, {OUT_FIG}, {OUT_REPORT} in {total_time_s:.1f}s",
+        flush=True,
+    )
     return summary
 
 

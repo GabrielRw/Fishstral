@@ -12,8 +12,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import matplotlib
 
@@ -60,7 +61,9 @@ def _derive_threshold_strict_dev_val(
     mask = times < test_start_utc
     if "oxygen_observed" in df.columns:
         mask &= df["oxygen_observed"].fillna(False).astype(bool)
-    vals = pd.to_numeric(df.loc[mask, "oxygen_value"], errors="coerce").dropna().to_numpy(dtype=float)
+    vals = (
+        pd.to_numeric(df.loc[mask, "oxygen_value"], errors="coerce").dropna().to_numpy(dtype=float)
+    )
     if len(vals) == 0:
         raise ValueError("No valid dev and val observations available to derive threshold")
     return float(np.quantile(vals, quantile))
@@ -120,7 +123,6 @@ def _build_policy_triggers(
     lookahead_hours: Sequence[float],
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return boolean (trigger_mask, eligible_mask) aligned to timeline_times."""
-    n = len(timeline_times)
     if policy_spec["kind"] == "reactive":
         eligible = np.isfinite(obs_values)
         trigger = eligible & (obs_values < threshold)
@@ -130,14 +132,20 @@ def _build_policy_triggers(
     col = str(policy_spec["field"])
     sub = preds_df.loc[preds_df["model_id"] == model_id].copy()
     sub["origin_utc"] = pd.to_datetime(sub["origin_utc"], utc=True)
-    sub["horizon_min"] = (pd.to_numeric(sub["horizon_h"], errors="coerce") * 60.0).round().astype(int)
+    sub["horizon_min"] = (
+        (pd.to_numeric(sub["horizon_h"], errors="coerce") * 60.0).round().astype(int)
+    )
     target_mins = {int(round(h * 60.0)) for h in lookahead_hours}
     sub = sub.loc[sub["horizon_min"].isin(target_mins)].copy()
     sub[col] = pd.to_numeric(sub[col], errors="coerce")
 
     grouped = sub.groupby("origin_utc")[col].agg(
         count_finite=lambda s: int(np.isfinite(s.to_numpy(dtype=float)).sum()),
-        min_val=lambda s: float(np.nanmin(s.to_numpy(dtype=float))) if np.isfinite(s.to_numpy(dtype=float)).any() else np.nan,
+        min_val=lambda s: (
+            float(np.nanmin(s.to_numpy(dtype=float)))
+            if np.isfinite(s.to_numpy(dtype=float)).any()
+            else np.nan
+        ),
     )
     min_series = grouped["min_val"].reindex(timeline_times).to_numpy(dtype=float)
     eligible = np.isfinite(min_series)
@@ -218,7 +226,8 @@ def _evaluate_policy(
     # below threshold.
     n_triggers = int(trigger.sum())
     n_false_alerts = 0
-    for i in np.flatnonzero(trigger):
+    for i_np in np.flatnonzero(trigger):
+        i = int(i_np)
         if is_below[i]:
             continue
         fut_hi = min(n, i + max_lookahead_step + 1)
@@ -236,7 +245,9 @@ def _evaluate_policy(
     return {
         "episodes_total": int(episodes_total),
         "episodes_preempted": int(episodes_preempted),
-        "preemption_rate": float(episodes_preempted / episodes_total) if episodes_total > 0 else None,
+        "preemption_rate": float(episodes_preempted / episodes_total)
+        if episodes_total > 0
+        else None,
         "mean_lead_min": float(np.mean(lead_times_min)) if lead_times_min else None,
         "median_lead_min": float(np.median(lead_times_min)) if lead_times_min else None,
         "total_episode_exposure_min": int(total_episode_exposure_min),
@@ -319,7 +330,9 @@ def run_aeration_replay(
     preds = preds.loc[preds["split"].astype(str) == "test"].copy()
     preds["origin_utc"] = pd.to_datetime(preds["origin_utc"], utc=True)
 
-    test_df = df.loc[df["time_utc"] >= test_ts].copy().sort_values("time_utc").reset_index(drop=True)
+    test_df = (
+        df.loc[df["time_utc"] >= test_ts].copy().sort_values("time_utc").reset_index(drop=True)
+    )
     timeline = pd.DatetimeIndex(test_df["time_utc"])
     obs = pd.to_numeric(test_df["oxygen_value"], errors="coerce").to_numpy(dtype=float)
 
@@ -345,8 +358,8 @@ def run_aeration_replay(
     trigger_cache: dict[tuple[str, str], np.ndarray] = {}
 
     for tcfg in threshold_configs:
-        thr_id = tcfg["threshold_id"]
-        thr_val = float(tcfg["threshold_mg_l"])
+        thr_id = str(tcfg["threshold_id"])
+        thr_val = float(str(tcfg["threshold_mg_l"]))
         episodes = _detect_episodes(timeline, obs, threshold=thr_val, cadence_min=CADENCE_MIN)
         reactive_trig, _ = _build_policy_triggers(
             timeline, obs, preds, thr_val, POLICY_SPECS[0], lookahead_hours
@@ -354,7 +367,7 @@ def run_aeration_replay(
 
         policies_out: dict[str, Any] = {}
         for spec in POLICY_SPECS:
-            pid = spec["policy_id"]
+            pid = str(spec["policy_id"])
             trig, elig = _build_policy_triggers(
                 timeline, obs, preds, thr_val, spec, lookahead_hours
             )
@@ -457,8 +470,20 @@ def _render_replay_figure(
     zt = timeline[zmask]
     zo = obs[zmask]
     ax0.plot(zt, zo, color="#1f2937", linewidth=1.3, label="Observed exit DO")
-    ax0.axhline(thr_p10, color="#d97706", linestyle="--", linewidth=1.0, label=f"Dev plus val p10 ({thr_p10:.2f} mg/L)")
-    ax0.axhline(thr_85, color="#dc2626", linestyle=":", linewidth=1.2, label="Operational buffer (8.50 mg/L)")
+    ax0.axhline(
+        thr_p10,
+        color="#d97706",
+        linestyle="--",
+        linewidth=1.0,
+        label=f"Dev plus val p10 ({thr_p10:.2f} mg/L)",
+    )
+    ax0.axhline(
+        thr_85,
+        color="#dc2626",
+        linestyle=":",
+        linewidth=1.2,
+        label="Operational buffer (8.50 mg/L)",
+    )
 
     # Overlay Timestral 28M T1 q10 triggers and reactive triggers on 8.5 mg/L.
     t_q10 = trigger_cache[("operational_8_5", "T1_28M_q10")][zmask]
@@ -486,7 +511,9 @@ def _render_replay_figure(
             label="Reactive trigger (observed DO)",
         )
 
-    ax0.set_title("Preore 20 minute test drops and triggers (offline replay)", fontsize=11, fontweight="bold")
+    ax0.set_title(
+        "Preore 20 minute test drops and triggers (offline replay)", fontsize=11, fontweight="bold"
+    )
     ax0.set_ylabel("Dissolved oxygen (mg/L)")
     ax0.set_xlabel("UTC timestamp")
     ax0.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
@@ -505,11 +532,26 @@ def _render_replay_figure(
         for pid in policy_ids
     ]
     b85_rates = [
-        100.0 * (payload["thresholds"]["operational_8_5"]["policies"][pid]["preemption_rate"] or 0.0)
+        100.0
+        * (payload["thresholds"]["operational_8_5"]["policies"][pid]["preemption_rate"] or 0.0)
         for pid in policy_ids
     ]
-    bars1 = ax1.bar(x - width / 2, p10_rates, width, color="#d97706", alpha=0.88, label=f"Dev plus val p10 ({thr_p10:.2f} mg/L)")
-    bars2 = ax1.bar(x + width / 2, b85_rates, width, color="#2563eb", alpha=0.88, label="Operational buffer (8.50 mg/L)")
+    bars1 = ax1.bar(
+        x - width / 2,
+        p10_rates,
+        width,
+        color="#d97706",
+        alpha=0.88,
+        label=f"Dev plus val p10 ({thr_p10:.2f} mg/L)",
+    )
+    bars2 = ax1.bar(
+        x + width / 2,
+        b85_rates,
+        width,
+        color="#2563eb",
+        alpha=0.88,
+        label="Operational buffer (8.50 mg/L)",
+    )
 
     for bars in (bars1, bars2):
         for bar in bars:
@@ -537,13 +579,15 @@ def _render_replay_figure(
         fontweight="bold",
         y=0.99,
     )
-    fig.tight_layout(rect=[0, 0, 1, 0.94])
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.94))
     fig.savefig(out_fig, dpi=180)
     plt.close(fig)
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run offline historical proactive aeration replay.")
+    parser = argparse.ArgumentParser(
+        description="Run offline historical proactive aeration replay."
+    )
     parser.add_argument("--data", default="data/preore_20min.parquet")
     parser.add_argument("--preds", default="results/preore_20min_predictions.parquet")
     parser.add_argument("--out-json", default="results/aeration_replay.json")
@@ -559,9 +603,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         out_json=Path(args.out_json),
         out_fig=Path(args.out_fig),
     )
-    print(f"[replay] is_offline_replay={payload['is_offline_replay']} saved {args.out_json} and {args.out_fig}")
+    print(
+        f"[replay] is_offline_replay={payload['is_offline_replay']} saved {args.out_json} and {args.out_fig}"
+    )
     for thr_id, tinfo in payload["thresholds"].items():
-        print(f"  Threshold {thr_id} ({tinfo['threshold_mg_l']:.2f} mg/L): {tinfo['episodes_total']} episodes")
+        print(
+            f"  Threshold {thr_id} ({tinfo['threshold_mg_l']:.2f} mg/L): {tinfo['episodes_total']} episodes"
+        )
         for pid, pinfo in tinfo["policies"].items():
             rate = pinfo["preemption_rate"]
             rate_str = f"{100.0 * rate:.1f}%" if rate is not None else "n/a"
