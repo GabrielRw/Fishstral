@@ -109,7 +109,7 @@ class YOLOFishDetector:
         conf = cfg.conf_threshold if conf_override is None else float(conf_override)
         h0, w0 = bgr_image.shape[:2]
 
-        res = self._model.predict(
+        raw_results = self._model.predict(
             source=bgr_image,
             imgsz=cfg.imgsz,
             conf=conf,
@@ -117,11 +117,17 @@ class YOLOFishDetector:
             max_det=cfg.max_detections_per_frame,
             device=self.device,
             verbose=False,
-        )[0]
+        )
+        res: Any = raw_results[0] if isinstance(raw_results, list) else next(iter(raw_results))
+        boxes: Any = getattr(res, "boxes", None)
 
-        if res.boxes is not None and len(res.boxes) > 0:
-            boxes_arr = res.boxes.xyxy.cpu().numpy().astype(np.float32)
-            scores_arr = res.boxes.conf.cpu().numpy().astype(np.float32)
+        if boxes is not None and len(boxes) > 0:
+            xyxy: Any = boxes.xyxy
+            scores: Any = boxes.conf
+            boxes_np = xyxy.cpu().numpy() if hasattr(xyxy, "cpu") else xyxy
+            scores_np = scores.cpu().numpy() if hasattr(scores, "cpu") else scores
+            boxes_arr = np.asarray(boxes_np, dtype=np.float32)
+            scores_arr = np.asarray(scores_np, dtype=np.float32)
             boxes_arr[:, [0, 2]] = np.clip(boxes_arr[:, [0, 2]], 0.0, float(w0))
             boxes_arr[:, [1, 3]] = np.clip(boxes_arr[:, [1, 3]], 0.0, float(h0))
         else:
@@ -204,19 +210,17 @@ def compute_iou_xyxy(box_a: np.ndarray, box_b: np.ndarray) -> float:
 def compute_iou_matrix(boxes_a: np.ndarray, boxes_b: np.ndarray) -> np.ndarray:
     if len(boxes_a) == 0 or len(boxes_b) == 0:
         return np.zeros((len(boxes_a), len(boxes_b)), dtype=np.float32)
-    xa1 = np.maximum(boxes_a[:, None, 0], boxes_b[None, :, 0])
-    ya1 = np.maximum(boxes_a[:, None, 1], boxes_b[None, :, 1])
-    xa2 = np.minimum(boxes_a[:, None, 2], boxes_b[None, :, 2])
-    ya2 = np.minimum(boxes_a[:, None, 3], boxes_b[None, :, 3])
+    a: Any = boxes_a
+    b: Any = boxes_b
+    xa1 = np.maximum(a[:, None, 0], b[None, :, 0])
+    ya1 = np.maximum(a[:, None, 1], b[None, :, 1])
+    xa2 = np.minimum(a[:, None, 2], b[None, :, 2])
+    ya2 = np.minimum(a[:, None, 3], b[None, :, 3])
     inter = np.maximum(0.0, xa2 - xa1) * np.maximum(0.0, ya2 - ya1)
-    area_a = np.maximum(0.0, boxes_a[:, 2] - boxes_a[:, 0]) * np.maximum(
-        0.0, boxes_a[:, 3] - boxes_a[:, 1]
-    )
-    area_b = np.maximum(0.0, boxes_b[:, 2] - boxes_b[:, 0]) * np.maximum(
-        0.0, boxes_b[:, 3] - boxes_b[:, 1]
-    )
+    area_a = np.maximum(0.0, a[:, 2] - a[:, 0]) * np.maximum(0.0, a[:, 3] - a[:, 1])
+    area_b = np.maximum(0.0, b[:, 2] - b[:, 0]) * np.maximum(0.0, b[:, 3] - b[:, 1])
     union = area_a[:, None] + area_b[None, :] - inter
-    return np.where(union > 0.0, inter / union, 0.0).astype(np.float32)
+    return np.asarray(np.where(union > 0.0, inter / union, 0.0), dtype=np.float32)
 
 
 def _nms_xyxy(boxes: np.ndarray, scores: np.ndarray, iou_thresh: float) -> list[int]:
