@@ -59,7 +59,7 @@ jobs:
           fi
 
       # Local gitignored data/raw/ archives are not required by pytest.
-      # All 53 tests read tracked parquets, CSVs, JSON summaries, figures,
+      # All 57 tests read tracked parquets, CSVs, JSON summaries, figures,
       # and synthetic fixtures.
       # Note: tests/test_new_models.py::test_timestral_28m_causal_invariance
       # loads pinned Timestral 28M weights with local_files_only=True, so a
