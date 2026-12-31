@@ -71,6 +71,120 @@ class TrackerConfig:
         return asdict(self)
 
 
+@dataclass
+class YOLODetectorConfig:
+    weights_path: str = "data/raw/vision/yolo_cs_train/runs/salmon_yolov8n/weights/best.pt"
+    imgsz: int = 960
+    conf_threshold: float = 0.25
+    nms_iou_threshold: float = 0.50
+    max_detections_per_frame: int = 300
+    device: str = "mps"
+    valid_pixel_threshold: int = 8
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+class YOLOFishDetector:
+    """Fine tuned YOLOv8n underwater fish detector with unified diagnostics."""
+
+    def __init__(self, config: YOLODetectorConfig | None = None) -> None:
+        self.config = config or YOLODetectorConfig()
+        import torch
+        from ultralytics import YOLO
+
+        resolved_device = self.config.device
+        if resolved_device == "mps" and not torch.backends.mps.is_available():
+            resolved_device = "cpu"
+        self.device = resolved_device
+        self._model = YOLO(str(self.config.weights_path))
+
+    def detect(
+        self,
+        bgr_image: np.ndarray,
+        conf_override: float | None = None,
+    ) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
+        """Detect salmon bounding boxes in original image coordinates."""
+        cfg = self.config
+        conf = cfg.conf_threshold if conf_override is None else float(conf_override)
+        h0, w0 = bgr_image.shape[:2]
+
+        res = self._model.predict(
+            source=bgr_image,
+            imgsz=cfg.imgsz,
+            conf=conf,
+            iou=cfg.nms_iou_threshold,
+            max_det=cfg.max_detections_per_frame,
+            device=self.device,
+            verbose=False,
+        )[0]
+
+        if res.boxes is not None and len(res.boxes) > 0:
+            boxes_arr = res.boxes.xyxy.cpu().numpy().astype(np.float32)
+            scores_arr = res.boxes.conf.cpu().numpy().astype(np.float32)
+            boxes_arr[:, [0, 2]] = np.clip(boxes_arr[:, [0, 2]], 0.0, float(w0))
+            boxes_arr[:, [1, 3]] = np.clip(boxes_arr[:, [1, 3]], 0.0, float(h0))
+        else:
+            boxes_arr = np.zeros((0, 4), dtype=np.float32)
+            scores_arr = np.zeros((0,), dtype=np.float32)
+
+        diagnostics = compute_frame_diagnostics(
+            bgr_image=bgr_image,
+            boxes_xyxy=boxes_arr,
+            valid_pixel_threshold=cfg.valid_pixel_threshold,
+            extra={"confidence_threshold_used": round(conf, 4)},
+        )
+        return boxes_arr, scores_arr, diagnostics
+
+
+def compute_frame_diagnostics(
+    bgr_image: np.ndarray,
+    boxes_xyxy: np.ndarray,
+    valid_pixel_threshold: int = 8,
+    working_max_dim: int = 1024,
+    extra: dict[str, float] | None = None,
+) -> dict[str, float]:
+    """Compute consistent image quality and occupancy diagnostics."""
+    h0, w0 = bgr_image.shape[:2]
+    scale = min(1.0, float(working_max_dim) / float(max(h0, w0)))
+    if scale < 1.0:
+        work_w = max(1, int(round(w0 * scale)))
+        work_h = max(1, int(round(h0 * scale)))
+        work = cv2.resize(bgr_image, (work_w, work_h), interpolation=cv2.INTER_AREA)
+    else:
+        work = bgr_image
+        work_h, work_w = h0, w0
+
+    valid = (work.max(axis=2) > valid_pixel_threshold).astype(np.uint8)
+    valid_frac = float(valid.mean())
+    lab = cv2.cvtColor(work, cv2.COLOR_BGR2LAB)
+    l_chan = lab[:, :, 0]
+    valid_l = l_chan[valid > 0]
+    lap = cv2.Laplacian(l_chan, cv2.CV_32F)
+    blur_var = float(lap[valid > 0].var()) if valid_l.size else 0.0
+    contrast_std = float(valid_l.std()) if valid_l.size else 0.0
+    mean_luma = float(valid_l.mean()) if valid_l.size else 0.0
+    occupancy_pct = 0.0
+    if len(boxes_xyxy) > 0:
+        occ_mask = np.zeros((work_h, work_w), dtype=np.uint8)
+        for b in boxes_xyxy * scale:
+            xi1, yi1 = max(0, int(b[0])), max(0, int(b[1]))
+            xi2, yi2 = min(work_w, int(b[2])), min(work_h, int(b[3]))
+            occ_mask[yi1:yi2, xi1:xi2] = 1
+        occupancy_pct = float(occ_mask[valid > 0].mean() * 100.0)
+
+    out: dict[str, float] = {
+        "valid_area_frac": round(valid_frac, 4),
+        "mean_luma": round(mean_luma, 2),
+        "contrast_std": round(contrast_std, 2),
+        "blur_laplacian_var": round(blur_var, 2),
+        "image_occupancy_pct": round(occupancy_pct, 3),
+    }
+    if extra:
+        out.update(extra)
+    return out
+
+
 def compute_iou_xyxy(box_a: np.ndarray, box_b: np.ndarray) -> float:
     x1 = max(float(box_a[0]), float(box_b[0]))
     y1 = max(float(box_a[1]), float(box_b[1]))

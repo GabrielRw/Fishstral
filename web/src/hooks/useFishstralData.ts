@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AuditData,
   DataSourceMode,
+  DatasetEntry,
+  DatasetId,
+  DatasetsIndex,
+  EarlyWarningBlock,
+  EarlyWarningThresholdGroup,
   FishstralBundle,
   ForecastData,
   ForecastPoint,
   MetricRow,
   MetricsData,
+  PilotProtocolData,
   ProvenanceData,
   SummaryData,
   VisionData,
@@ -25,11 +31,14 @@ function isPending(obj: unknown): boolean {
   return rec.status === 'pending' || rec.status === 'unavailable' || rec.status === 'not_available';
 }
 
-async function fetchJsonSafe(url: string, timeoutMs = 1500): Promise<Record<string, unknown> | null> {
+async function fetchJsonSafe(url: string, timeoutMs = 2000): Promise<Record<string, unknown> | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
     if (!res.ok) return null;
     const ct = res.headers.get('content-type') ?? '';
     if (!ct.includes('application/json')) return null;
@@ -43,6 +52,26 @@ async function fetchJsonSafe(url: string, timeoutMs = 1500): Promise<Record<stri
   }
 }
 
+function normalizeDatasets(raw: Record<string, unknown> | null): DatasetsIndex | null {
+  if (!raw || isPending(raw)) return null;
+  const list = Array.isArray(raw.datasets) ? (raw.datasets as DatasetEntry[]) : [];
+  if (list.length === 0) return null;
+  return {
+    exported_utc: raw.exported_utc ? String(raw.exported_utc) : undefined,
+    default_dataset_id: (raw.default_dataset_id as DatasetId) ?? 'gifas',
+    overlap_audit:
+      raw.overlap_audit && typeof raw.overlap_audit === 'object'
+        ? (raw.overlap_audit as DatasetsIndex['overlap_audit'])
+        : undefined,
+    datasets: list,
+  };
+}
+
+function normalizePilotProtocol(raw: Record<string, unknown> | null): PilotProtocolData | null {
+  if (!raw || isPending(raw)) return null;
+  return raw as unknown as PilotProtocolData;
+}
+
 function normalizeSummary(raw: Record<string, unknown> | null): SummaryData | null {
   if (!raw || isPending(raw)) return null;
   const pd =
@@ -51,17 +80,29 @@ function normalizeSummary(raw: Record<string, unknown> | null): SummaryData | nu
       : {};
 
   const mergedDecision = {
+    comparison: pd.comparison ? String(pd.comparison) : null,
     horizon_h: toNum(pd.horizon_h ?? raw.primary_horizon_h),
+    split: pd.split ? String(pd.split) : null,
+    subset_name: pd.subset_name ? String(pd.subset_name) : null,
+    oxygen_unit: pd.oxygen_unit ? String(pd.oxygen_unit) : null,
     verdict: (pd.verdict ?? raw.verdict ?? 'inconclusive') as string,
-    verdict_reason: (pd.verdict_reason ?? raw.verdict_reason ?? raw.decision_rule ?? null) as string | null,
-    delta_mae: toNum(pd.delta_mae ?? raw.delta_mae),
-    ci_low: toNum(pd.ci_low ?? raw.ci_low),
-    ci_high: toNum(pd.ci_high ?? raw.ci_high),
-    lag1_autocorr: toNum(pd.lag1_autocorr ?? raw.lag1_autocorr),
-    block_length: toNum(pd.block_length ?? raw.block_length),
-    n_independent_blocks: toNum(pd.n_independent_blocks ?? raw.n_blocks),
+    verdict_reason: (pd.verdict_reason ?? raw.verdict_reason ?? raw.decision_rule ?? null) as
+      | string
+      | null,
+    model_a: pd.model_a ? String(pd.model_a) : null,
+    model_b: pd.model_b ? String(pd.model_b) : null,
     mae_a: toNum(pd.mae_a ?? raw.t1_mae),
     mae_b: toNum(pd.mae_b ?? raw.t2_mae),
+    delta_mae: toNum(pd.delta_mae ?? raw.delta_mae),
+    mean_diff: toNum(pd.mean_diff),
+    relative_improvement_pct: toNum(pd.relative_improvement_pct),
+    ci_low: toNum(pd.ci_low ?? raw.ci_low),
+    ci_high: toNum(pd.ci_high ?? raw.ci_high),
+    ci_level: toNum(pd.ci_level),
+    lag1_autocorr: toNum(pd.lag1_autocorr ?? raw.lag1_autocorr),
+    integrated_autocorr_time: toNum(pd.integrated_autocorr_time),
+    block_length: toNum(pd.block_length ?? raw.block_length),
+    n_independent_blocks: toNum(pd.n_independent_blocks ?? raw.n_blocks),
     n_obs: toNum(pd.n_obs ?? raw.paired_hours),
     n_resamples: toNum(pd.n_resamples),
     seed: toNum(pd.seed),
@@ -81,18 +122,18 @@ function normalizeSummary(raw: Record<string, unknown> | null): SummaryData | nu
 
 function normalizeMetrics(raw: Record<string, unknown> | null): MetricsData | null {
   if (!raw || isPending(raw)) return null;
-  const rawRows = (Array.isArray(raw.metrics) ? raw.metrics : Array.isArray(raw.rows) ? raw.rows : []) as Record<
-    string,
-    unknown
-  >[];
+  const rawRows = (
+    Array.isArray(raw.metrics) ? raw.metrics : Array.isArray(raw.rows) ? raw.rows : []
+  ) as Record<string, unknown>[];
 
   const metrics: MetricRow[] = rawRows.map((r) => ({
     split: r.split ? String(r.split) : undefined,
-    subset_name: String(r.subset_name ?? 'paired_sonar'),
+    subset_name: String(r.subset_name ?? 'sensor_all_hours'),
     horizon_h: Number(r.horizon_h ?? 1),
     model_id: String(r.model_id ?? ''),
     oxygen_unit: r.oxygen_unit ? String(r.oxygen_unit) : undefined,
     n_origins: Number(r.n_origins ?? 0),
+    n_total_eligible: toNum(r.n_total_eligible),
     n_missing_preds: toNum(r.n_missing_preds),
     mae: toNum(r.mae),
     rmse: toNum(r.rmse),
@@ -148,7 +189,11 @@ function normalizeMetrics(raw: Record<string, unknown> | null): MetricsData | nu
       : [],
     early_warning:
       raw.early_warning && typeof raw.early_warning === 'object'
-        ? (raw.early_warning as Record<string, unknown>)
+        ? (raw.early_warning as EarlyWarningBlock)
+        : undefined,
+    early_warning_all_thresholds:
+      raw.early_warning_all_thresholds && typeof raw.early_warning_all_thresholds === 'object'
+        ? (raw.early_warning_all_thresholds as Record<string, EarlyWarningThresholdGroup>)
         : undefined,
     missing_sonar_diagnostic:
       raw.missing_sonar_diagnostic && typeof raw.missing_sonar_diagnostic === 'object'
@@ -159,12 +204,13 @@ function normalizeMetrics(raw: Record<string, unknown> | null): MetricsData | nu
 
 function normalizeForecast(raw: Record<string, unknown> | null): ForecastData | null {
   if (!raw || isPending(raw)) return null;
-  const rawByH =
-    (raw.series_by_horizon && typeof raw.series_by_horizon === 'object'
+  const rawByH = (
+    raw.series_by_horizon && typeof raw.series_by_horizon === 'object'
       ? raw.series_by_horizon
       : raw.points_by_horizon && typeof raw.points_by_horizon === 'object'
       ? raw.points_by_horizon
-      : null) as Record<string, unknown> | null;
+      : null
+  ) as Record<string, unknown> | null;
 
   const seriesByHorizon: Record<string, ForecastPoint[]> = {};
   if (rawByH) {
@@ -183,20 +229,34 @@ function normalizeForecast(raw: Record<string, unknown> | null): ForecastData | 
           depth_spread_m: toNum(r.depth_spread_m),
           upper_share: toNum(r.upper_share),
           sonar_coverage: toNum(r.sonar_coverage),
+          inlet_oxygen_value: toNum(r.inlet_oxygen_value),
+          inlet_temperature_c: toNum(r.inlet_temperature_c),
+          temperature_c: toNum(r.temperature_c),
           has_paired_sonar: Boolean(r.has_paired_sonar),
           P: toNum(r.P),
           S: toNum(r.S),
+          OLS: toNum(r.OLS),
           X: toNum(r.X),
           X_plus: toNum(r.X_plus ?? r['X+']),
           X_plus_lag1: toNum(r.X_plus_lag1 ?? r['X+_lag1']),
+          X_res: toNum(r.X_res),
+          X_plus_res: toNum(r.X_plus_res ?? r['X+_res']),
+          AquaPatch: toNum(r.AquaPatch),
           T0: toNum(r.T0),
           T1: toNum(r.T1),
           T2: toNum(r.T2),
           T2_lag1: toNum(r.T2_lag1),
+          T0_28M: toNum(r.T0_28M),
+          T1_28M: toNum(r.T1_28M),
+          T2_28M: toNum(r.T2_28M),
           t1_q10: toNum(r.T1_q10 ?? r.t1_q10 ?? r.T1_q05),
           t1_q90: toNum(r.T1_q90 ?? r.t1_q90 ?? r.T1_q95),
           t2_q10: toNum(r.T2_q10 ?? r.t2_q10 ?? r.T2_q05),
           t2_q90: toNum(r.T2_q90 ?? r.t2_q90 ?? r.T2_q95),
+          t1_28m_q10: toNum(r.T1_28M_q10 ?? r.t1_28m_q10 ?? r.T1_28M_q05),
+          t1_28m_q90: toNum(r.T1_28M_q90 ?? r.t1_28m_q90 ?? r.T1_28M_q95),
+          t2_28m_q10: toNum(r.T2_28M_q10 ?? r.t2_28m_q10 ?? r.T2_28M_q05),
+          t2_28m_q90: toNum(r.T2_28M_q90 ?? r.t2_28m_q90 ?? r.T2_28M_q95),
         };
       });
     }
@@ -204,12 +264,15 @@ function normalizeForecast(raw: Record<string, unknown> | null): ForecastData | 
 
   const horizons = Array.isArray(raw.horizons)
     ? raw.horizons.map(Number)
-    : Object.keys(seriesByHorizon).map(Number).sort((a, b) => a - b);
+    : Object.keys(seriesByHorizon)
+        .map(Number)
+        .sort((a, b) => a - b);
 
   return {
     oxygen_unit: String(raw.oxygen_unit ?? 'pct_sat'),
     primary_horizon_h: toNum(raw.primary_horizon_h) ?? horizons[0] ?? 1,
     horizons,
+    models: Array.isArray(raw.models) ? raw.models.map(String) : undefined,
     split_boundaries:
       raw.split_boundaries && typeof raw.split_boundaries === 'object'
         ? (raw.split_boundaries as ForecastData['split_boundaries'])
@@ -236,13 +299,20 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
     : Array.isArray(raw.manifest)
     ? raw.manifest
     : [];
+  const troutManifest = Array.isArray(raw.trout_manifest) ? raw.trout_manifest : [];
   const visionManifest = Array.isArray(raw.vision_manifest) ? raw.vision_manifest : [];
   return {
     exported_utc: raw.exported_utc ? String(raw.exported_utc) : undefined,
     data_manifest_count: Number(raw.data_manifest_count ?? dataManifest.length),
     data_manifest: dataManifest as ProvenanceData['data_manifest'],
+    trout_manifest_count: Number(raw.trout_manifest_count ?? troutManifest.length),
+    trout_manifest: troutManifest as ProvenanceData['trout_manifest'],
     vision_manifest_count: Number(raw.vision_manifest_count ?? visionManifest.length),
     vision_manifest: visionManifest as ProvenanceData['vision_manifest'],
+    total_manifest_entries: Number(
+      raw.total_manifest_entries ??
+        dataManifest.length + troutManifest.length + visionManifest.length
+    ),
     benchmark_config:
       raw.benchmark_config && typeof raw.benchmark_config === 'object'
         ? (raw.benchmark_config as ProvenanceData['benchmark_config'])
@@ -254,97 +324,175 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
   };
 }
 
+interface DatasetSlice {
+  summary: SummaryData | null;
+  metrics: MetricsData | null;
+  forecast: ForecastData | null;
+  audit: AuditData | null;
+}
+
 export function useFishstralData(): FishstralBundle {
   const [loading, setLoading] = useState(true);
+  const [datasetLoading, setDatasetLoading] = useState(false);
   const [dataSource, setDataSource] = useState<DataSourceMode>('empty');
+  const [apiLive, setApiLive] = useState(false);
   const [availableFigures, setAvailableFigures] = useState<string[]>([]);
-  const [summary, setSummary] = useState<SummaryData | null>(null);
-  const [metrics, setMetrics] = useState<MetricsData | null>(null);
-  const [forecast, setForecast] = useState<ForecastData | null>(null);
-  const [audit, setAudit] = useState<AuditData | null>(null);
+  const [datasets, setDatasets] = useState<DatasetsIndex | null>(null);
+  const [activeDatasetId, setActiveDatasetIdState] = useState<DatasetId>('gifas');
+  const [pilotProtocol, setPilotProtocol] = useState<PilotProtocolData | null>(null);
   const [vision, setVision] = useState<VisionData | null>(null);
   const [provenance, setProvenance] = useState<ProvenanceData | null>(null);
+  const [activeSlice, setActiveSlice] = useState<DatasetSlice>({
+    summary: null,
+    metrics: null,
+    forecast: null,
+    audit: null,
+  });
   const [reloadTick, setReloadTick] = useState(0);
 
+  const cacheRef = useRef<Map<DatasetId, DatasetSlice>>(new Map());
+  const globalLoadedRef = useRef(false);
+
+  const fetchDatasetSlice = useCallback(
+    async (id: DatasetId, useApi: boolean): Promise<DatasetSlice> => {
+      const urls = useApi
+        ? [
+            `/api/datasets/${id}/summary`,
+            `/api/datasets/${id}/metrics`,
+            `/api/datasets/${id}/forecast`,
+            `/api/datasets/${id}/audit`,
+          ]
+        : [
+            `/data/${id}/summary.json`,
+            `/data/${id}/metrics.json`,
+            `/data/${id}/forecast_series.json`,
+            `/data/${id}/audit.json`,
+          ];
+
+      const [rawSummary, rawMetrics, rawForecast, rawAudit] = await Promise.all([
+        fetchJsonSafe(urls[0], 3000),
+        fetchJsonSafe(urls[1], 3500),
+        fetchJsonSafe(urls[2], 6000),
+        fetchJsonSafe(urls[3], 3000),
+      ]);
+
+      return {
+        summary: normalizeSummary(rawSummary),
+        metrics: normalizeMetrics(rawMetrics),
+        forecast: normalizeForecast(rawForecast),
+        audit: normalizeAudit(rawAudit),
+      };
+    },
+    []
+  );
+
   const refresh = useCallback(() => {
+    cacheRef.current.clear();
+    globalLoadedRef.current = false;
     setReloadTick((t) => t + 1);
   }, []);
 
+  const setActiveDatasetId = useCallback((id: DatasetId) => {
+    setActiveDatasetIdState(id);
+  }, []);
+
+  // Load global metadata and initial dataset slice
   useEffect(() => {
     let active = true;
 
-    async function load() {
+    async function loadInitial() {
       setLoading(true);
       const health = await fetchJsonSafe('/api/health', 1200);
-      const apiLive = Boolean(health && health.status === 'ok' && health.service === 'fishstral');
+      const live = Boolean(health && health.status === 'ok' && health.service === 'fishstral');
+      if (!active) return;
+
+      setApiLive(live);
+
+      const globalUrls = live
+        ? ['/api/datasets', '/api/pilot-protocol', '/api/vision', '/api/provenance']
+        : [
+            '/data/datasets.json',
+            '/data/pilot_protocol.json',
+            '/data/vision.json',
+            '/data/provenance.json',
+          ];
+
+      const [rawDatasets, rawPilot, rawVision, rawProvenance, slice] = await Promise.all([
+        fetchJsonSafe(globalUrls[0], 2500),
+        fetchJsonSafe(globalUrls[1], 2500),
+        fetchJsonSafe(globalUrls[2], 3500),
+        fetchJsonSafe(globalUrls[3], 3500),
+        fetchDatasetSlice(activeDatasetId, live),
+      ]);
 
       if (!active) return;
 
-      let rawSummary: Record<string, unknown> | null = null;
-      let rawMetrics: Record<string, unknown> | null = null;
-      let rawForecast: Record<string, unknown> | null = null;
-      let rawAudit: Record<string, unknown> | null = null;
-      let rawVision: Record<string, unknown> | null = null;
-      let rawProvenance: Record<string, unknown> | null = null;
-      let figs: string[] = [];
-
-      if (apiLive) {
-        [rawSummary, rawMetrics, rawForecast, rawAudit, rawVision, rawProvenance] =
-          await Promise.all([
-            fetchJsonSafe('/api/summary', 2500),
-            fetchJsonSafe('/api/metrics', 2500),
-            fetchJsonSafe('/api/forecast', 4000),
-            fetchJsonSafe('/api/audit', 2500),
-            fetchJsonSafe('/api/vision', 2500),
-            fetchJsonSafe('/api/provenance', 2500),
-          ]);
-        if (Array.isArray(health?.figures)) {
-          figs = health.figures.map(String);
-        }
-      } else {
-        [rawSummary, rawMetrics, rawForecast, rawAudit, rawVision, rawProvenance] =
-          await Promise.all([
-            fetchJsonSafe('/data/summary.json', 2500),
-            fetchJsonSafe('/data/metrics.json', 2500),
-            fetchJsonSafe('/data/forecast_series.json', 4000),
-            fetchJsonSafe('/data/audit.json', 2500),
-            fetchJsonSafe('/data/vision.json', 2500),
-            fetchJsonSafe('/data/provenance.json', 2500),
-          ]);
-        if (rawSummary && Array.isArray(rawSummary.figures)) {
-          figs = rawSummary.figures.map(String);
-        }
-      }
-
-      if (!active) return;
-
-      const normSummary = normalizeSummary(rawSummary);
-      const normMetrics = normalizeMetrics(rawMetrics);
-      const normForecast = normalizeForecast(rawForecast);
-      const normAudit = normalizeAudit(rawAudit);
+      const normDatasets = normalizeDatasets(rawDatasets);
+      const normPilot = normalizePilotProtocol(rawPilot);
       const normVision = normalizeVision(rawVision);
       const normProvenance = normalizeProvenance(rawProvenance);
 
+      let figs: string[] = [];
+      if (Array.isArray(health?.figures)) {
+        figs = health.figures.map(String);
+      } else if (slice.summary?.figures && slice.summary.figures.length > 0) {
+        figs = slice.summary.figures;
+      }
+
+      cacheRef.current.set(activeDatasetId, slice);
+      globalLoadedRef.current = true;
+
       const hasAny = Boolean(
-        normSummary || normMetrics || normForecast || normAudit || normVision || normProvenance
+        slice.summary || slice.metrics || slice.forecast || slice.audit || normVision || normProvenance
       );
 
-      setSummary(normSummary);
-      setMetrics(normMetrics);
-      setForecast(normForecast);
-      setAudit(normAudit);
+      setDatasets(normDatasets);
+      setPilotProtocol(normPilot);
       setVision(normVision);
       setProvenance(normProvenance);
+      setActiveSlice(slice);
       setAvailableFigures(figs);
-      setDataSource(apiLive ? 'api' : hasAny ? 'static' : 'empty');
+      setDataSource(live ? 'api' : hasAny ? 'static' : 'empty');
       setLoading(false);
     }
 
-    void load();
+    void loadInitial();
     return () => {
       active = false;
     };
-  }, [reloadTick]);
+    // Intentionally keyed on reloadTick; dataset switching is handled below with cache
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadTick, fetchDatasetSlice]);
+
+  // Switch active dataset smoothly using cache when available
+  useEffect(() => {
+    if (!globalLoadedRef.current) return;
+    const cached = cacheRef.current.get(activeDatasetId);
+    if (cached) {
+      setActiveSlice(cached);
+      return;
+    }
+
+    let active = true;
+    async function loadDataset() {
+      setDatasetLoading(true);
+      const slice = await fetchDatasetSlice(activeDatasetId, apiLive);
+      if (!active) return;
+      cacheRef.current.set(activeDatasetId, slice);
+      setActiveSlice(slice);
+      setDatasetLoading(false);
+    }
+
+    void loadDataset();
+    return () => {
+      active = false;
+    };
+  }, [activeDatasetId, apiLive, fetchDatasetSlice]);
+
+  const activeDatasetMeta = useMemo<DatasetEntry | null>(() => {
+    if (!datasets?.datasets) return null;
+    return datasets.datasets.find((d) => d.id === activeDatasetId) ?? null;
+  }, [datasets, activeDatasetId]);
 
   const figureUrl = useCallback(
     (filename: string) => {
@@ -356,12 +504,18 @@ export function useFishstralData(): FishstralBundle {
 
   return {
     loading,
+    datasetLoading,
     dataSource,
     availableFigures,
-    summary,
-    metrics,
-    forecast,
-    audit,
+    datasets,
+    activeDatasetId,
+    activeDatasetMeta,
+    setActiveDatasetId,
+    pilotProtocol,
+    summary: activeSlice.summary,
+    metrics: activeSlice.metrics,
+    forecast: activeSlice.forecast,
+    audit: activeSlice.audit,
     vision,
     provenance,
     refresh,

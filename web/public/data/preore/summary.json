@@ -1,0 +1,111 @@
+{
+  "dataset_id": "preore",
+  "exported_utc": "2026-12-31T09:22:58Z",
+  "oxygen_unit": "mg/L",
+  "primary_horizon_h": 1,
+  "horizons": [
+    1,
+    3,
+    6,
+    12,
+    24
+  ],
+  "models_evaluated": [
+    "P",
+    "S",
+    "OLS",
+    "X",
+    "X_res",
+    "AquaPatch",
+    "T0",
+    "T1",
+    "T0_28M",
+    "T1_28M"
+  ],
+  "primary_decision": {
+    "comparison": "P_minus_T1_28M",
+    "model_a": "P",
+    "model_b": "T1_28M",
+    "split": "test",
+    "subset_name": "sensor_all_hours",
+    "horizon_h": 1,
+    "oxygen_unit": "mg/L",
+    "mae_a": 0.29173802242609576,
+    "mae_b": 0.23112508822410965,
+    "delta_mae": 0.0606129342019861,
+    "relative_improvement_pct": 20.776494506245175,
+    "mean_diff": 0.060612934201986095,
+    "ci_low": 0.04165734495761791,
+    "ci_high": 0.0796039672617276,
+    "ci_level": 0.95,
+    "n_resamples": 2000,
+    "seed": 42,
+    "verdict": "positive",
+    "verdict_reason": "ci_strictly_above_zero",
+    "n_obs": 654,
+    "lag1_autocorr": -0.09582295012580111,
+    "integrated_autocorr_time": 1.0,
+    "block_length": 4,
+    "n_independent_blocks": 163
+  },
+  "best_model_primary_horizon": "T1_28M",
+  "split_boundaries": {
+    "dev_start_utc": "2019-06-30T23:00:00Z",
+    "dev_end_utc": "2020-07-15T21:00:00Z",
+    "val_start_utc": "2020-07-15T22:00:00Z",
+    "val_end_utc": "2020-08-12T04:00:00Z",
+    "test_start_utc": "2020-08-12T05:00:00Z",
+    "test_end_utc": "2020-09-08T11:00:00Z",
+    "dev_fraction": 0.6,
+    "val_fraction": 0.2,
+    "test_fraction": 0.2,
+    "n_unique_timestamps": 10453,
+    "n_dev_timestamps": 9143,
+    "n_val_timestamps": 655,
+    "n_test_timestamps": 655,
+    "boundary_rule": "Explicit chronological UTC cutoffs from config benchmark section",
+    "embargo_rule": "Exclude dev rows with target_utc >= val_start_utc and val rows with target_utc >= test_start_utc"
+  },
+  "embargo_check": {
+    "passed": true,
+    "n_rows_checked": 32700,
+    "n_dev_crossing_into_val": 0,
+    "n_val_crossing_into_test": 0,
+    "n_total_violations": 0
+  },
+  "low_oxygen_threshold": {
+    "threshold": 8.779499999999999,
+    "oxygen_unit": "mg/L",
+    "quantile": 0.05,
+    "source_splits": [
+      "dev",
+      "val"
+    ],
+    "n_samples": 2620,
+    "method": "empirical_quantile_dev_val_only"
+  },
+  "early_warning_episode_count": 18,
+  "early_warning_scarcity": false,
+  "paired_oxygen_and_sonar_hours": 0,
+  "observed_oxygen_hours": 3275,
+  "independent_site": true,
+  "overlap_note": null,
+  "headline": "Timestral 28M with inlet oxygen and temperature achieves 0.2311 mg/L MAE at 1h, beating Persistence by 20.8 percent and cutting 6h error by 41.9 percent.",
+  "caveats": [
+    "Exit nitrate drifted up to 1,441.19 mg/L in Campaign 3 and was excluded from covariates.",
+    "Seasonal gaps of 2,471h and 4,707h separate the three campaigns.",
+    "Zero sonar or video behavioral streams exist in this archive."
+  ],
+  "figures": [
+    "audit_coverage.png",
+    "audit_one_week.png",
+    "cross_dataset_mae.png",
+    "preore_coverage.png",
+    "preore_forecast.png",
+    "royer_forecast.png",
+    "royer_series.png",
+    "test_week_forecast.png",
+    "vision_comparison.png",
+    "vision_sample_annotated.png"
+  ]
+}

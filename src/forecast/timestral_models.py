@@ -1,7 +1,8 @@
 """Timestral zero shot probabilistic forecasting wrappers.
 
-Wraps mistralai/Timestral-5M via TimestralForecaster with strict per origin
-causal slicing, explicit NaN preservation for missing sonar covariates, and
+Wraps mistralai/Timestral-5M and mistralai/Timestral-28M via TimestralForecaster
+with strict per origin causal slicing, explicit NaN preservation for missing
+covariates, automatic skipping of completely missing covariate channels, and
 batched CPU inference.
 """
 
@@ -35,8 +36,23 @@ from src.forecast.interface import (
     resolve_future_timestamps,
 )
 
-DEFAULT_MODEL_REPO = "mistralai/Timestral-5M"
-DEFAULT_MODEL_REVISION = "bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+TIMESTRAL_5M_REPO = "mistralai/Timestral-5M"
+TIMESTRAL_5M_REVISION = "bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+TIMESTRAL_28M_REPO = "mistralai/Timestral-28M"
+TIMESTRAL_28M_REVISION = "49b26409ac87b5935539a5d8ffe7f397b720db47"
+
+DEFAULT_MODEL_REPO = TIMESTRAL_5M_REPO
+DEFAULT_MODEL_REVISION = TIMESTRAL_5M_REVISION
+
+TIMESTRAL_MODEL_SPECS: dict[str, dict[str, str]] = {
+    "T0": {"variant": "T0", "model_repo": TIMESTRAL_5M_REPO, "revision": TIMESTRAL_5M_REVISION},
+    "T1": {"variant": "T1", "model_repo": TIMESTRAL_5M_REPO, "revision": TIMESTRAL_5M_REVISION},
+    "T2": {"variant": "T2", "model_repo": TIMESTRAL_5M_REPO, "revision": TIMESTRAL_5M_REVISION},
+    "T2_lag1": {"variant": "T2_lag1", "model_repo": TIMESTRAL_5M_REPO, "revision": TIMESTRAL_5M_REVISION},
+    "T0_28M": {"variant": "T0", "model_repo": TIMESTRAL_28M_REPO, "revision": TIMESTRAL_28M_REVISION},
+    "T1_28M": {"variant": "T1", "model_repo": TIMESTRAL_28M_REPO, "revision": TIMESTRAL_28M_REVISION},
+    "T2_28M": {"variant": "T2", "model_repo": TIMESTRAL_28M_REPO, "revision": TIMESTRAL_28M_REVISION},
+}
 
 
 @dataclass(frozen=True)
@@ -54,13 +70,18 @@ class TimestralSettings:
     seed: int = 42
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any] | None) -> "TimestralSettings":
+    def from_dict(
+        cls,
+        data: dict[str, Any] | None,
+        default_repo: str = DEFAULT_MODEL_REPO,
+        default_revision: str | None = DEFAULT_MODEL_REVISION,
+    ) -> "TimestralSettings":
         """Build settings from a YAML dictionary."""
         if not data:
-            return cls()
+            return cls(model_repo=default_repo, revision=default_revision)
         return cls(
-            model_repo=str(data.get("model_repo", DEFAULT_MODEL_REPO)),
-            revision=data.get("revision", DEFAULT_MODEL_REVISION),
+            model_repo=str(data.get("model_repo", default_repo)),
+            revision=data.get("revision", default_revision),
             device=str(data.get("device", "cpu")),
             context_window=int(data.get("context_window", 512)),
             batch_size=int(data.get("batch_size", 16)),
@@ -69,6 +90,46 @@ class TimestralSettings:
             local_files_only=bool(data.get("local_files_only", False)),
             seed=int(data.get("seed", 42)),
         )
+
+
+def resolve_timestral_settings(
+    model_id: str,
+    config: dict[str, Any] | None = None,
+) -> TimestralSettings:
+    """Resolve pinned TimestralSettings for a specific Timestral model ID."""
+    if model_id not in TIMESTRAL_MODEL_SPECS:
+        raise ValueError(f"Unknown Timestral model_id: {model_id}")
+    spec = TIMESTRAL_MODEL_SPECS[model_id]
+    cfg = config or {}
+    base_raw = dict(cfg.get("timestral", {}) or {})
+    if model_id.endswith("_28M"):
+        merged = dict(base_raw)
+        override_28m = cfg.get("timestral_28m", {}) or {}
+        merged.update(override_28m)
+        per_model = (base_raw.get("models") or {}).get(model_id)
+        if isinstance(per_model, dict):
+            merged.update(per_model)
+        merged.setdefault("model_repo", spec["model_repo"])
+        merged.setdefault("revision", spec["revision"])
+        if "model_repo" not in override_28m and not (isinstance(per_model, dict) and "model_repo" in per_model):
+            merged["model_repo"] = spec["model_repo"]
+        if "revision" not in override_28m and not (isinstance(per_model, dict) and "revision" in per_model):
+            merged["revision"] = spec["revision"]
+        return TimestralSettings.from_dict(
+            merged,
+            default_repo=spec["model_repo"],
+            default_revision=spec["revision"],
+        )
+
+    merged = dict(base_raw)
+    per_model = (base_raw.get("models") or {}).get(model_id)
+    if isinstance(per_model, dict):
+        merged.update(per_model)
+    return TimestralSettings.from_dict(
+        merged,
+        default_repo=spec["model_repo"],
+        default_revision=spec["revision"],
+    )
 
 
 def load_timestral_forecaster(settings: TimestralSettings) -> TimestralForecaster:
@@ -192,9 +253,24 @@ class TimestralVariantModel(ForecastModel):
         known_list: list[np.ndarray | None],
         prediction_length: int,
     ) -> Forecast:
-        """Invoke TimestralForecaster.forecast on one aligned batch."""
+        """Invoke TimestralForecaster.forecast on one aligned batch.
+
+        For single origin calls, completely missing (all NaN) past covariate
+        channels are dropped strictly from that origin's causal history.
+        """
         ctx_batch = np.stack(contexts, axis=0)
-        past_batch = np.stack(past_list, axis=0) if self.past_covariates else None
+        past_batch: np.ndarray | None = None
+        if self.past_covariates:
+            stacked = np.stack(past_list, axis=0)
+            valid_channels = [
+                c for c in range(stacked.shape[1]) if np.isfinite(stacked[:, c, :]).any()
+            ]
+            if len(valid_channels) == 0:
+                past_batch = None
+            elif len(valid_channels) < stacked.shape[1]:
+                past_batch = stacked[:, valid_channels, :]
+            else:
+                past_batch = stacked
         known_batch = np.stack(known_list, axis=0) if self.use_known_calendar else None
 
         torch.manual_seed(int(self.settings.seed))
@@ -380,10 +456,13 @@ def build_timestral_model(
     behavior_covariates: Sequence[str] = BEHAVIOR_COVARIATES,
     cadence_h: float | None = None,
 ) -> TimestralVariantModel:
-    """Factory creating Timestral variants by canonical identifier."""
-    if model_id == "T0":
+    """Factory creating Timestral 5M and 28M variants by canonical identifier."""
+    if model_id not in TIMESTRAL_MODEL_SPECS:
+        raise ValueError(f"Unknown Timestral model_id: {model_id}")
+    variant = TIMESTRAL_MODEL_SPECS[model_id]["variant"]
+    if variant == "T0":
         return TimestralVariantModel(
-            model_id="T0",
+            model_id=model_id,
             forecaster=forecaster,
             settings=settings,
             past_covariates=(),
@@ -392,9 +471,9 @@ def build_timestral_model(
             behavior_lag_shift=0,
             cadence_h=cadence_h,
         )
-    if model_id == "T1":
+    if variant == "T1":
         return TimestralVariantModel(
-            model_id="T1",
+            model_id=model_id,
             forecaster=forecaster,
             settings=settings,
             past_covariates=tuple(sensor_covariates),
@@ -403,9 +482,9 @@ def build_timestral_model(
             behavior_lag_shift=0,
             cadence_h=cadence_h,
         )
-    if model_id == "T2":
+    if variant == "T2":
         return TimestralVariantModel(
-            model_id="T2",
+            model_id=model_id,
             forecaster=forecaster,
             settings=settings,
             past_covariates=(*sensor_covariates, *behavior_covariates),
@@ -414,9 +493,9 @@ def build_timestral_model(
             behavior_lag_shift=0,
             cadence_h=cadence_h,
         )
-    if model_id == "T2_lag1":
+    if variant == "T2_lag1":
         return TimestralVariantModel(
-            model_id="T2_lag1",
+            model_id=model_id,
             forecaster=forecaster,
             settings=settings,
             past_covariates=(*sensor_covariates, *behavior_covariates),

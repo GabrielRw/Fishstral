@@ -2,9 +2,9 @@
 
 ## Scope and Provenance
 
-This report evaluates classical underwater fish detection, short track association, and Mistral Vision API model readiness on the BoostCompTrack dataset (Zenodo record 16880877, DOI `10.5281/zenodo.16880877`, license `cc-by-4.0`, retrieved December 31, 2026 UTC).
+This report evaluates two underwater fish detection and tracking pipelines alongside pixel space raceway behavioral feature extraction and Mistral Vision API model readiness on the BoostCompTrack dataset (Zenodo record 16880877, DOI `10.5281/zenodo.16880877`, license `cc-by-4.0`, retrieved December 31, 2026 UTC).
 
-This workstream is strictly a standalone camera feasibility benchmark. BoostCompTrack frames come from separate cameras, locations, and recording dates and are **never paired** with the 2019 GIFAS dissolved oxygen and sonar dataset.
+This workstream is strictly a standalone camera feasibility benchmark. BoostCompTrack frames come from separate cameras, locations, and recording dates and are **never paired** with the 2019 GIFAS dissolved oxygen and sonar dataset or with freshwater trout sensor logs.
 
 Only compact annotated archives were downloaded and verified (multi gigabyte raw MP4 and AVI videos were intentionally excluded):
 
@@ -16,64 +16,106 @@ Only compact annotated archives were downloaded and verified (multi gigabyte raw
 
 Full file level hashes and retrieval metadata (86 archive and extracted entries) are recorded in `data/vision_manifest.csv`.
 
-## Annotation Format and Session Split
+## Annotation Format and Strict Session Split
 
 Programmatic verification confirmed that all `salmon` annotations in both `CS_train` (1,010 boxes) and `TS_train` (679 boxes) are valid LabelMe JSON rectangles with zero invalid or out of bounds boxes. Each JSON file also contains body part labels (`body`, `head`, fins, and jaw landmarks) linked within the same image by `group_id`.
 
-Crucial finding on tracking identifiers: in both archives, `group_id` resets to `1` on every single frame, and consecutive labeled images are spaced 100 video frames apart in `CS_train` and 1,000 video frames apart in `TS_train`. Neither split contains persistent cross frame ground truth track IDs. Consequently, **IDF1 is honestly omitted (`null`)** for both splits.
+Crucial finding on tracking identifiers: in both archives, `group_id` resets to `1` on every single frame, and consecutive labeled images are spaced 100 video frames apart in `CS_train` and 1,000 video frames apart in `TS_train`. Neither split contains persistent cross frame ground truth track IDs. Consequently, **IDF1 is honestly omitted (`null`)** for both pipelines across both splits.
 
-To prevent frame leakage, evaluation splits strictly by recording session:
+To prevent frame leakage, model training, threshold tuning, and evaluation split strictly by recording session:
 
 | Split role | Session ID | Camera ID | Frames | Resolution | Frame spacing | Ground truth `salmon` boxes | UTC timestamp availability |
 | --- | --- | --- | ---: | --- | --- | ---: | --- |
-| Calibration | `CS_train_GH010031` | `GoPro_GH010031` | 31 | 4242 x 4242 | Every 100th frame | 1,010 (mean 32.58) | Absent from archive |
-| Held out evaluation | `TS_train_Korsneset_Merd07_20240502` | `22228352` | 8 | 1224 x 1024 | Every 1,000th frame | 679 (mean 84.88) | Session start `2024-05-02T08:40:36.339056Z` encoded in filename; no FPS metadata for frame offsets |
+| Internal train (YOLOv8n) | `CS_train_GH010031` | `GoPro_GH010031` | 25 | 4242 x 4242 | Every 100th frame (0 to 2400) | 892 | Absent from archive |
+| Internal val (threshold tuning) | `CS_train_GH010031` | `GoPro_GH010031` | 6 | 4242 x 4242 | Every 100th frame (2500 to 3000) | 118 | Absent from archive |
+| Held out evaluation | `TS_train_Korsneset_Merd07_20240502` | `22228352` | 8 | 1224 x 1024 | Every 1,000th frame (30 to 7030) | 679 (mean 84.88) | Session start `2024-05-02T08:40:36.339056Z` encoded in filename; no FPS metadata |
 
-Visual inspection of `CS_train` revealed a critical preprocessing detail: the GoPro footage sits rotated on a 4242 x 4242 canvas padded with pure black borders (mean valid pixel fraction `0.4623`). Masking invalid border pixels prevents false contours along canvas diagonals.
+**Untouched test guarantee**: `TS_train` was never read, inspected during training, or used for threshold selection. All YOLOv8n weights and confidence thresholds were derived solely from `CS_train`.
 
-## Classical OpenCV Detector and Tracker Pipeline
+## Pipelines Compared Side by Side
 
-The CPU only pipeline lives in `src/vision/detector_tracker.py` and requires no neural network weights. Every parameter was calibrated strictly on `CS_train` and frozen before running `TS_train`:
+### Classical OpenCV plus Kalman Baseline
 
-1. **Resolution normalization and border masking**: resize frame so the largest dimension equals `1024` px, exclude black padding pixels (`max(B, G, R) > 8`), and erode padding boundaries by `12` px when invalid area exceeds 2%.
-2. **Underwater contrast enhancement**: convert to CIELAB color space, apply CLAHE (`clipLimit=2.5`, `tileGridSize=8`) to luminance `L*`, and smooth `L*` and `a*` channels with a 5 x 5 Gaussian filter.
-3. **Normalized background subtraction**: estimate local water illumination and color using a 4x downsampled normalized Gaussian blur (`ksize=101`) inside the valid mask to remove vertical sunlight gradients without darkening canvas borders.
-4. **Saliency fusion**: compute `0.6 * max(0, bg_L - L_clahe) + 3.0 * max(0, a* - bg_a)`. On `CS_train`, 66.8% of annotated salmon are darker than their local water ring and 80.4% show higher `a*` (neutral silver or pink fish against green sea water).
-5. **Thresholding and morphology**: apply adaptive threshold `max(6.0, mean + 0.10 * std)`, morphological open (`3 x 3` ellipse) and close (`7 x 7` ellipse), external contour extraction, geometric filtering (area fraction `0.00035` to `0.14`, aspect ratio `1.05` to `8.0`, extent `>= 0.30`, solidity `>= 0.40`), and Non Maximum Suppression (`IoU=0.40`, cap `150` boxes).
-6. **Multi object tracking**: 8 dimensional constant velocity OpenCV Kalman filter (`[cx, cy, w, h, vx, vy, vw, vh]`) paired with Hungarian optimal assignment (`scipy.optimize.linear_sum_assignment`) at `iou_threshold=0.15`, `max_age=2`, and `min_hits=1`.
+Located in `src/vision/detector_tracker.py` (`ClassicalFishDetector` and `KalmanIoUTracker`), CPU only, with zero learned weights:
 
-## Benchmark Results
+1. Resize frame so the largest dimension equals `1024` px and mask pure black rotated padding borders (`valid_pixel_threshold=8`, `valid_area_frac=0.4623` on `CS_train`).
+2. Apply CLAHE (`clipLimit=2.5`, `tileGridSize=8`) to CIELAB luminance `L*` and subtract a 4x downsampled normalized Gaussian water background (`ksize=101`) on both `L*` and `a*`.
+3. Fuse dark silhouette and chromaticity saliency (`0.6 * max(0, bg_L - L_clahe) + 3.0 * max(0, a* - bg_a)`), apply adaptive threshold, morphological open and close, contour geometry filters, and NMS (`IoU=0.40`).
+4. Track detections with an 8 dimensional constant velocity Kalman filter and Hungarian IoU assignment (`iou_threshold=0.15`, `max_age=2`, `min_hits=1`).
 
-Primary localization uses Hungarian matching at IoU `0.50`. Secondary IoU `0.25` metrics are reported purely as partial localization context.
+### Fine Tuned YOLOv8n plus ByteTrack
 
-| Split | Frames | Mean GT count | Mean predicted count | Count MAE | Count bias | Precision (IoU 0.50) | Recall (IoU 0.50) | F1 (IoU 0.50) | Precision (IoU 0.25) | Recall (IoU 0.25) | IDF1 | Mean CPU ms/frame |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| `CS_train` (calibration) | 31 | 32.58 | 19.48 | 13.23 | -13.10 | 0.5911 | 0.3535 | 0.4424 | 0.7483 | 0.4475 | Omitted (no persistent IDs) | 840.1 |
-| `TS_train` (held out) | 8 | 84.88 | 32.00 | 55.12 | -52.88 | 0.2422 | 0.0913 | 0.1326 | 0.4062 | 0.1532 | Omitted (no persistent IDs) | 1,333.9 |
+Located in `src/vision/detector_tracker.py` (`YOLOFishDetector`) and `src/vision/bytetrack.py` (`ByteTracker`):
 
-Short tracker summaries (descriptive only, because sparse frame sampling interrupts identity continuity):
+1. **Dataset conversion**: converted strictly `CS_train` LabelMe rectangles into single class (`0: salmon`) normalized YOLO `xywh` labels under `data/raw/vision/yolo_cs_train/` (gitignored), validated in `[0, 1]`, split chronologically into first 25 frames (`892` boxes) for training and last 6 frames (`118` boxes) for internal validation.
+2. **Fine tuning**: trained `yolov8n.pt` (`ultralytics==8.4.268`, `torch==2.16.0`, Apple M4 MPS, `amp=False`, `imgsz=640`, `batch=8`, `epochs=40`, `AdamW`, `lr0=0.001`, `lrf=0.05`, `seed=42`, `mosaic=0.8`, `close_mosaic=10`, `fliplr=0.5`, `degrees=10.0`, `scale=0.5`, `hsv_h=0.015`, `hsv_s=0.4`, `hsv_v=0.3`). Best weights saved to `data/raw/vision/yolo_cs_train/runs/salmon_yolov8n/weights/best.pt` (`1,204.2` seconds total training time; `deterministic=False` recorded because PyTorch MPS lacks a deterministic `index_put_with_accumulate_mps` kernel).
+3. **Internal validation metrics (Ultralytics on last 6 `CS_train` frames)**: `mAP50=0.8664`, `mAP50_95=0.4544`, `precision=0.8162`, `recall=0.8051`.
+4. **Threshold tuning strictly on `CS_train` internal val**: sweeping `0.10` to `0.70` selected `conf=0.35` (`precision_50=0.8596`, `recall_50=0.8305`, `f1_50=0.8448`, `mae=1.00`).
+5. **Two stage ByteTrack association**: YOLO predicts raw detections down to `track_low_thresh=0.10`. Stage 1 matches confirmed and lost tracks against high confidence detections (`>= 0.35`) using score fused Hungarian IoU assignment (`match_thresh_high=0.25`). Stage 2 recovers remaining unmatched confirmed tracks against low confidence detections (`0.10` to `0.35`) via pure IoU assignment (`match_thresh_low=0.15`). Unconfirmed tentative tracks match against leftover high confidence detections (`match_thresh_unconfirmed=0.30`) or are removed; new tracks spawn only from remaining detections `>= 0.35`.
 
-| Split | Tracks created | Mean track length (frames) | Max track length (frames) | Mean matched center motion (px) |
-| --- | ---: | ---: | ---: | ---: |
-| `CS_train` (calibration) | 396 | 1.53 | 11 | 167.45 |
-| `TS_train` (held out) | 203 | 1.26 | 4 | 55.99 |
+## Side by Side Benchmark Results
 
-## Error Analysis
+Primary localization uses Hungarian matching at IoU `0.50`. Note that `CS_train` full (31 frames) contains 25 training frames for YOLOv8n, so `CS_train` internal val (6 frames) and especially untouched `TS_train` (8 frames) are the honest generalization benchmarks.
 
-Stratified diagnostics explain both the calibration ceiling and the sharp cross camera domain shift on held out `TS_train`:
+| Pipeline | Split | Frames | Count MAE | Count bias | Precision (IoU 0.50) | Recall (IoU 0.50) | F1 (IoU 0.50) | Precision (IoU 0.25) | Recall (IoU 0.25) | Latency (ms/frame) | IDF1 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Classical OpenCV plus Kalman | `CS_train` (all) | 31 | 13.23 | -13.10 | 0.5911 | 0.3535 | 0.4424 | 0.7483 | 0.4475 | 66.2 | Omitted (`null`) |
+| YOLOv8n plus ByteTrack | `CS_train` (25 train, 6 val) | 31 | 3.61 | -0.58 | 0.8246 | 0.8099 | 0.8172 | 0.8548 | 0.8396 | 185.6 | Omitted (`null`) |
+| Classical OpenCV plus Kalman | `CS_train` internal val | 6 | 5.17 | -4.50 | 0.5495 | 0.4237 | 0.4785 | 0.6703 | 0.5169 | 64.5 | Omitted (`null`) |
+| YOLOv8n plus ByteTrack | `CS_train` internal val | 6 | 1.00 | 1.00 | 0.7984 | 0.8390 | 0.8182 | 0.8468 | 0.8898 | 165.8 | Omitted (`null`) |
+| Classical OpenCV plus Kalman | `TS_train` (held out) | 8 | 55.12 | -52.88 | 0.2422 | 0.0913 | 0.1326 | 0.4062 | 0.1532 | 64.2 | Omitted (`null`) |
+| YOLOv8n plus ByteTrack | `TS_train` (held out) | 8 | 29.62 | -29.62 | 0.6448 | 0.4197 | 0.5085 | 0.7964 | 0.5184 | 72.0 | Omitted (`null`) |
 
-1. **Occlusion and crowding**: on `CS_train`, recall at IoU `0.50` drops from `0.3875` on isolated ground truth boxes (n=813) to `0.2132` on occluded boxes with pairwise GT overlap `>= 0.15` (n=197). On `TS_train`, recall drops from `0.1148` isolated (n=427) to `0.0516` occluded (n=252). Classical contour merging routinely fuses overlapping fish into one bounding box.
-2. **Turbidity and contrast**: on `TS_train`, frames below the median contrast standard deviation (`46.20`) suffer severe under detection (MAE `75.50`, mean recall `0.0374`) compared with higher contrast frames (MAE `34.75`, mean recall `0.1846`).
-3. **Fish density**: higher density frames consistently inflate count errors. On `CS_train`, MAE rises from `7.53` (17 low density frames, `<= 33` fish) to `20.14` (14 high density frames, `> 33` fish). On `TS_train`, MAE rises from `32.25` (4 low density frames, `<= 89.5` fish) to `78.00` (4 high density frames, `> 89.5` fish).
-4. **Object scale and camera domain shift**: on `CS_train`, larger foreground fish achieve `0.5359` recall versus `0.2130` for small distant fish. On `TS_train`, large foreground fish actually drop to `0.0619` recall because multiple large overlapping salmon in the center frame merge into a single contour (`ID 30` in the sample figure). Grays and murky water in `TS_train` also lack the strong green background contrast that drove `a*` chromaticity gain on `CS_train`.
+Exact gains from YOLOv8n plus ByteTrack over Classical OpenCV plus Kalman:
 
-Visual example of these failure modes on held out frame 1030 of `TS_train`:
+* On untouched held out **`TS_train`** (cross camera): Precision at IoU `0.50` increased by `+0.4026` (`2.66x`), Recall at IoU `0.50` increased by `+0.3284` (`4.60x`), F1 at IoU `0.50` increased by `+0.3759` (`3.83x`), Count MAE fell by `25.50` fish per frame (`46.3%` reduction), and steady state latency on 1224 x 1024 frames was `72.0` ms per frame (only `7.8` ms slower than classical OpenCV).
+* On strictly unseen **`CS_train` internal val**: F1 at IoU `0.50` rose by `+0.3397` (`0.4785` to `0.8182`) and Count MAE fell from `5.17` to `1.00` fish per frame.
+* Classical baseline metrics reproduced bit for bit against the prior report (`13.23`, `0.5911`, `0.3535`, `0.4424` on `CS_train`; `55.12`, `0.2422`, `0.0913`, `0.1326` on `TS_train`).
 
-![Held out evaluation sample frame with ground truth green boxes and predicted orange track boxes](figures/vision_sample_annotated.png)
+Side by side visual comparison:
+
+![Side by side comparison of Classical OpenCV plus Kalman versus fine tuned YOLOv8n plus ByteTrack](figures/vision_comparison.png)
+
+### Tracker Diagnostics (Descriptive Only)
+
+Sparse frame spacing precludes IDF1, but ByteTrack Stage 2 low confidence recovery clearly extended tracklet continuity on both sessions:
+
+| Pipeline | Session | Tracks created | Stage 1 matches | Stage 2 recoveries | Tracks removed | Mean track length (frames) | Max track length (frames) | Mean motion (px) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Classical Kalman | `CS_train` | 396 | Not applicable | Not applicable | Not tracked | 1.53 | 11 | 167.45 |
+| ByteTrack | `CS_train` | 505 | 389 | 98 | 455 | 1.96 | 10 | 128.21 |
+| Classical Kalman | `TS_train` | 203 | Not applicable | Not applicable | Not tracked | 1.26 | 4 | 55.99 |
+| ByteTrack | `TS_train` | 185 | 136 | 121 | 61 | 2.39 | 7 | 60.27 |
+
+## Error Analysis and Cross Camera Generalization
+
+1. **Occlusion and crowding**: on untouched `TS_train`, recall at IoU `0.50` on occluded ground truth boxes (`>= 0.15` pairwise overlap, `n=252`) jumped `8.5x` from `0.0516` (OpenCV) to `0.4405` (YOLOv8n plus ByteTrack). On `CS_train` internal val (`n=32` occluded), recall jumped from `0.2188` to `0.6562`.
+2. **Foreground scale merging solved**: classical OpenCV collapsed to `0.0619` recall on large foreground salmon in `TS_train` (`n=113`) because overlapping silhouettes merged into a single contour. YOLOv8n plus ByteTrack reached `0.8053` recall on large fish (`13.0x` gain), `0.3949` on medium (`n=433`, up from `0.0878`), and `0.1729` on small distant fish (`n=133`, up from `0.1278`).
+3. **Turbidity and contrast**: on `TS_train`, low contrast frames (`<= 46.20` std, `n=4`) still carry higher error (`MAE=39.75`, mean recall `0.3881`) than higher contrast frames (`MAE=19.50`, mean recall `0.4789`), though vastly improved over classical OpenCV (`MAE=75.50`, recall `0.0374` in low contrast).
+4. **Density scaling**: on `TS_train`, high density frames (`> 89.5` fish, `n=4`) yield `MAE=43.25` (down from `78.00` classical) and low density frames yield `MAE=16.00` (down from `32.25`). The remaining `-29.62` count bias comes largely from distant faint small salmon in crowded net pen footage outside the 25 frame `CS_train` GoPro training distribution.
+
+Annotated held out evaluation frame (`TS_train`, frame `1030`) with ground truth (green), YOLOv8n plus ByteTrack tracks (orange), and subtle 3x3 raceway behavioral zone overlay:
+
+![Held out evaluation sample frame with ground truth green boxes, YOLOv8n plus ByteTrack orange boxes, and 3x3 zone overlay](figures/vision_sample_annotated.png)
+
+## Raceway Behavioral Features (Pixel Space Uncalibrated)
+
+`src/vision/raceway_features.py` extracts six per frame behavioral metrics tailored to shallow trout raceways. **All values remain strictly in uncalibrated pixel space pending intrinsic and stereo camera calibration** (not depth in metres or physical swimming speed in metres per second). Farneback optical flow spans sparse frame gaps (100 or 1,000 video frames with no FPS metadata) and is flagged explicitly inside `results/vision_activity.csv`.
+
+Summary computed on YOLOv8n plus ByteTrack detections (means and ranges across frames):
+
+| Metric (pixel space) | `CS_train` (31 frames, 30 flow pairs) | `TS_train` (8 frames, 7 flow pairs) | Physical caveat |
+| --- | ---: | ---: | --- |
+| `inlet_crowding_index` | 0.2322 (`-0.2000` to `0.6154`) | `-0.0854` (`-0.6250` to `0.4286`) | Left vs right third skew divided by max third share; requires confirmed inlet orientation |
+| `spatial_entropy` | 0.6998 (`0.3863` to `0.7946`) | 0.9659 (`0.9373` to `0.9859`) | Normalized 3x3 grid Shannon entropy in `[0, 1]` |
+| `surface_zone_share` | 0.0447 (`0.0000` to `0.1875`) | 0.4406 (`0.3636` to `0.5161`) | Upper third of image frame; `CS_train` rotated canvas has black padding across top edges |
+| `school_dispersion_norm` | 0.0443 (`0.0350` to `0.0651`) | 0.0573 (`0.0475` to `0.0788`) | Mean nearest neighbor center distance divided by frame diagonal |
+| `optical_flow_mean_px` | 32.12 (`5.04` to `46.19`) | 15.86 (`11.07` to `22.44`) | Farneback magnitude inside detected boxes across 100 or 1,000 frame gaps |
+| `optical_flow_p95_px` | 111.55 (`23.97` to `151.16`) | 42.74 (`37.18` to `50.48`) | 95th percentile Farneback magnitude inside detected boxes |
 
 ## Mistral Vision API Model Status Audit
 
-Live HTTP documentation checks were performed on December 31, 2026 UTC via `src/vision/mistral_vision.py`:
+Live HTTP documentation checks remain recorded in `results/vision_summary.json` via `src/vision/mistral_vision.py`:
 
 | Model / Documentation Page | HTTP status | Lifecycle status | Key finding and pricing (USD per 1M tokens) |
 | --- | ---: | --- | --- |
@@ -85,11 +127,12 @@ Live HTTP documentation checks were performed on December 31, 2026 UTC via `src/
 | `ministral-14b-2512` (`docs.mistral.ai/models/ministral-3-14b-25-12`) | 200 | GA (compact edge) | 256K context. Input `$0.20`, output `$0.20`. |
 | Vision guide (`docs.mistral.ai/capabilities/vision`) | 200 | Active redirect | Redirects to `docs.mistral.ai/inference/conversations/vision`. |
 
-**API benchmark status**: `not_run_missing_api_key`. The `MISTRAL_API_KEY` environment variable is absent, so no live inference calls were executed and no API metrics were fabricated. The benchmark harness in `src/vision/mistral_vision.py` is ready to run against `mistral-large-4-0` whenever a key is supplied and logs `model_id`, `prompt`, `frame_resolution`, `latency_ms`, `input_tokens`, `output_tokens`, `estimated_cost_usd`, `predicted_count`, and `raw_response`.
+**API benchmark status**: `not_run_missing_api_key`. The `MISTRAL_API_KEY` environment variable is absent, so no live inference calls were executed and no API metrics were fabricated.
 
 ## Operational Caveats
 
-1. **Pixel positions are uncalibrated**: bounding box vertical coordinates require intrinsic and stereo camera calibration (plus tilt compensation on moving cages) before they can represent depth in metres.
-2. **Visible count is not total stock**: a single underwater camera sees only a turbidity limited cone of the net pen, so visible fish counts cannot establish total cage population or biomass.
-3. **No temporal pairing with GIFAS**: `results/vision_activity.csv` leaves `time_utc` empty and flags missing per frame UTC timestamps explicitly so downstream tools never align these clips with 2019 GIFAS dissolved oxygen readings.
-4. **Classical baseline versus learned detectors**: the BoostCompTrack authors' own precision and recall curves (`detector_optimization.zip`) show trained YOLOv5 detectors reaching roughly `0.61` precision and `0.60` recall on their data. Our CPU OpenCV baseline demonstrates the much lower cross camera ceiling (`0.2422` precision, `0.0913` recall at IoU `0.50` on held out `TS_train`) of handcrafted color and luminance segmentation under industrial cage crowding.
+1. **Pixel positions are uncalibrated**: bounding box coordinates require intrinsic and stereo camera calibration (plus tilt compensation on moving cages) before representing depth in metres or velocity in metres per second.
+2. **Visible count is not total stock**: a single underwater camera observes only a turbidity limited cone of the net pen, so visible fish counts cannot establish total cage population or biomass.
+3. **No temporal pairing with GIFAS or trout logs**: `results/vision_activity.csv` leaves `time_utc` empty and flags missing per frame UTC timestamps explicitly so downstream tools never align BoostCompTrack clips with dissolved oxygen logs.
+4. **Domain gap remains on small distant fish**: fine tuning YOLOv8n on just 25 rotated GoPro frames (`CS_train`) raised untouched `TS_train` F1 from `0.1326` to `0.5085`, matching near the BoostCompTrack authors' reported ~0.61 precision (`0.6448` here) while trailing on dense small fish recall (`0.4197` vs ~0.60). Training on multi camera annotated frames would close the remaining recall gap.
+5. **Sparse optical flow caveat**: consecutive labeled frames are 100 or 1,000 video frames apart with no FPS metadata; `optical_flow_mean_px` and `optical_flow_p95_px` serve only as pipeline readiness demonstrations until continuous video streams are ingested.

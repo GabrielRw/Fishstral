@@ -1,0 +1,111 @@
+{
+  "dataset_id": "royer",
+  "exported_utc": "2026-12-31T09:22:58Z",
+  "oxygen_unit": "mg/L",
+  "primary_horizon_h": 1,
+  "horizons": [
+    1,
+    3,
+    6,
+    12,
+    24
+  ],
+  "models_evaluated": [
+    "P",
+    "S",
+    "OLS",
+    "X",
+    "X_res",
+    "AquaPatch",
+    "T0",
+    "T1",
+    "T0_28M",
+    "T1_28M"
+  ],
+  "primary_decision": {
+    "comparison": "P_minus_T1_28M",
+    "model_a": "P",
+    "model_b": "T1_28M",
+    "split": "test",
+    "subset_name": "sensor_all_hours",
+    "horizon_h": 1,
+    "oxygen_unit": "mg/L",
+    "mae_a": 0.5150719424460432,
+    "mae_b": 0.42484384639657663,
+    "delta_mae": 0.09022809604946652,
+    "relative_improvement_pct": 17.51757154951581,
+    "mean_diff": 0.09022809604946658,
+    "ci_low": 0.057574002994908016,
+    "ci_high": 0.12678189036657486,
+    "ci_level": 0.95,
+    "n_resamples": 2000,
+    "seed": 42,
+    "verdict": "positive",
+    "verdict_reason": "ci_strictly_above_zero",
+    "n_obs": 278,
+    "lag1_autocorr": -0.19002154880478,
+    "integrated_autocorr_time": 1.0,
+    "block_length": 4,
+    "n_independent_blocks": 69
+  },
+  "best_model_primary_horizon": "T1_28M",
+  "split_boundaries": {
+    "dev_start_utc": "2019-07-02T23:00:00Z",
+    "dev_end_utc": "2019-07-15T22:00:00Z",
+    "val_start_utc": "2019-07-15T23:00:00Z",
+    "val_end_utc": "2019-07-20T07:00:00Z",
+    "test_start_utc": "2019-07-20T08:00:00Z",
+    "test_end_utc": "2019-07-31T22:00:00Z",
+    "dev_fraction": 0.45,
+    "val_fraction": 0.15,
+    "test_fraction": 0.4,
+    "n_unique_timestamps": 696,
+    "n_dev_timestamps": 312,
+    "n_val_timestamps": 105,
+    "n_test_timestamps": 279,
+    "boundary_rule": "Explicit chronological UTC cutoffs from config benchmark section",
+    "embargo_rule": "Exclude dev rows with target_utc >= val_start_utc and val rows with target_utc >= test_start_utc"
+  },
+  "embargo_check": {
+    "passed": true,
+    "n_rows_checked": 13950,
+    "n_dev_crossing_into_val": 0,
+    "n_val_crossing_into_test": 0,
+    "n_total_violations": 0
+  },
+  "low_oxygen_threshold": {
+    "threshold": 8.888,
+    "oxygen_unit": "mg/L",
+    "quantile": 0.05,
+    "source_splits": [
+      "dev",
+      "val"
+    ],
+    "n_samples": 417,
+    "method": "empirical_quantile_dev_val_only"
+  },
+  "early_warning_episode_count": 30,
+  "early_warning_scarcity": false,
+  "paired_oxygen_and_sonar_hours": 0,
+  "observed_oxygen_hours": 696,
+  "independent_site": false,
+  "overlap_note": "Royer and Pastres (Zenodo 7309038, 696h) is a strict subset of Preore Campaign 1 (Zenodo 5907365), not an independent farm.",
+  "headline": "Strict 696h subset of Preore Campaign 1. Timestral 28M achieves 0.4248 mg/L MAE at 1h, beating Persistence by 17.5 percent.",
+  "caveats": [
+    "Strict subset of Preore Campaign 1 augmented with VAKI_WEIGHT_g and LEO_BIOMASS_kg; not an independent farm.",
+    "All 5 test dips below 7.0 mg/L are single hour shocks missed by every 1h model.",
+    "Zero sonar or video behavioral streams exist in this archive."
+  ],
+  "figures": [
+    "audit_coverage.png",
+    "audit_one_week.png",
+    "cross_dataset_mae.png",
+    "preore_coverage.png",
+    "preore_forecast.png",
+    "royer_forecast.png",
+    "royer_series.png",
+    "test_week_forecast.png",
+    "vision_comparison.png",
+    "vision_sample_annotated.png"
+  ]
+}

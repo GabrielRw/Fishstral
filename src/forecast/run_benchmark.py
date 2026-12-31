@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from src.forecast.aquapatch_model import AquaPatchConfig, AquaPatchModel
 from src.forecast.baselines import XGBoostConfig, build_baseline_model
 from src.forecast.interface import (
     BEHAVIOR_COVARIATES,
@@ -28,6 +29,7 @@ from src.forecast.interface import (
     SplitBoundaries,
     compute_split_boundaries,
     ensure_utc_series,
+    ensure_utc_timestamp,
     infer_cadence_hours,
     mask_unobserved_oxygen,
     validate_input_frame,
@@ -36,10 +38,12 @@ from src.forecast.timestral_models import (
     TimestralSettings,
     build_timestral_model,
     load_timestral_forecaster,
+    resolve_timestral_settings,
 )
 
-BASELINE_IDS = {"P", "S", "X", "X+", "X+_lag1"}
-TIMESTRAL_IDS = {"T0", "T1", "T2", "T2_lag1"}
+BASELINE_IDS = {"P", "S", "OLS", "X", "X_res", "X+", "X+_lag1", "X+_res"}
+AQUAPATCH_IDS = {"AquaPatch"}
+TIMESTRAL_IDS = {"T0", "T1", "T2", "T2_lag1", "T0_28M", "T1_28M", "T2_28M"}
 
 
 def load_config(config_path: str | Path) -> dict[str, Any]:
@@ -119,6 +123,128 @@ def _split_dev_val_frames(
     return df_dev, df_val
 
 
+def _filter_dev_available_covariates(
+    df_dev: pd.DataFrame,
+    candidates: Sequence[str],
+) -> tuple[str, ...]:
+    """Keep only covariates that exist and have at least one finite value in df_dev."""
+    if len(df_dev) == 0:
+        return ()
+    kept: list[str] = []
+    for col in candidates:
+        if col in df_dev.columns:
+            vals = pd.to_numeric(df_dev[col], errors="coerce").to_numpy(dtype=np.float64)
+            if np.isfinite(vals).any():
+                kept.append(col)
+    return tuple(kept)
+
+
+def _resolve_split_boundaries(
+    timestamps: pd.Series | pd.DatetimeIndex,
+    split_fractions: Sequence[float],
+    val_start_override: str | pd.Timestamp | None = None,
+    test_start_override: str | pd.Timestamp | None = None,
+) -> SplitBoundaries:
+    """Compute chronological split boundaries honoring optional UTC overrides."""
+    unique_times = ensure_utc_series(timestamps).unique().sort_values()
+    if len(unique_times) < 3:
+        raise ValueError(f"Need at least 3 unique timestamps to split, got {len(unique_times)}")
+
+    start_ts = pd.Timestamp(unique_times[0])
+    end_ts = pd.Timestamp(unique_times[-1])
+
+    if val_start_override is None and test_start_override is None:
+        return compute_split_boundaries(unique_times, split_fractions=split_fractions)
+
+    test_ts = (
+        ensure_utc_timestamp(test_start_override)
+        if test_start_override is not None
+        else compute_split_boundaries(unique_times, split_fractions=split_fractions).test_start_utc
+    )
+
+    if val_start_override is not None:
+        val_ts = ensure_utc_timestamp(val_start_override)
+    else:
+        pre_test = unique_times[unique_times < test_ts]
+        if len(pre_test) < 2:
+            raise ValueError(
+                f"Need at least 2 timestamps before test_start_utc={test_ts.isoformat()}"
+            )
+        dev_f, val_f, _ = (float(x) for x in split_fractions)
+        frac = dev_f / (dev_f + val_f) if (dev_f + val_f) > 0 else 0.75
+        val_idx = max(1, min(len(pre_test) - 1, int(np.floor(len(pre_test) * frac))))
+        val_ts = pd.Timestamp(pre_test[val_idx])
+
+    if not (start_ts < val_ts < test_ts <= end_ts):
+        raise ValueError(
+            "Invalid split boundaries: require start < val_start < test_start <= end, "
+            f"got start={start_ts.isoformat()}, val_start={val_ts.isoformat()}, "
+            f"test_start={test_ts.isoformat()}, end={end_ts.isoformat()}"
+        )
+
+    return SplitBoundaries(
+        start_utc=start_ts,
+        val_start_utc=val_ts,
+        test_start_utc=test_ts,
+        end_utc=end_ts,
+    )
+
+
+def _merge_predictions(
+    existing_df: pd.DataFrame,
+    new_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """Merge new model predictions onto existing parquet after verifying exact origin alignment."""
+    if len(new_df) == 0:
+        raise ValueError("Refusing to merge empty new predictions frame.")
+    if len(existing_df) == 0:
+        return new_df.copy()
+
+    key_cols = ["site_id", "cage_id", "probe_id", "origin_utc", "horizon_h"]
+    existing_work = existing_df.copy()
+    new_work = new_df.copy()
+    for frame in (existing_work, new_work):
+        frame["origin_utc"] = ensure_utc_series(frame["origin_utc"])
+        frame["target_utc"] = ensure_utc_series(frame["target_utc"])
+        frame["horizon_h"] = frame["horizon_h"].astype(float)
+
+    def _key_set(frame: pd.DataFrame) -> set[tuple[Any, ...]]:
+        return set(
+            zip(
+                frame["site_id"].astype(str),
+                frame["cage_id"].astype(str),
+                frame["probe_id"].astype(str),
+                frame["origin_utc"],
+                frame["horizon_h"],
+            )
+        )
+
+    new_models = set(new_work["model_id"].astype(str).unique())
+    ref_df = existing_work.loc[~existing_work["model_id"].astype(str).isin(new_models)]
+    if len(ref_df) == 0:
+        ref_df = existing_work
+
+    ref_keys = _key_set(ref_df)
+    for model_id, m_grp in new_work.groupby("model_id", sort=True):
+        m_keys = _key_set(m_grp)
+        if m_keys != ref_keys:
+            missing = len(ref_keys - m_keys)
+            extra = len(m_keys - ref_keys)
+            raise ValueError(
+                f"Origin alignment mismatch when merging model {model_id}: "
+                f"existing has {len(ref_keys)} keys, new has {len(m_keys)} keys "
+                f"(missing={missing}, extra={extra})."
+            )
+
+    kept = existing_work.loc[~existing_work["model_id"].astype(str).isin(new_models)]
+    merged = pd.concat([kept, new_work], ignore_index=True)
+    merged = merged.sort_values(
+        ["site_id", "cage_id", "probe_id", "model_id", "origin_utc", "horizon_h"],
+        kind="mergesort",
+    ).reset_index(drop=True)
+    return merged[list(PREDICTION_COLUMNS)]
+
+
 def run_benchmark(
     config: dict[str, Any],
     df_input: pd.DataFrame,
@@ -127,6 +253,8 @@ def run_benchmark(
     max_origins: int | None = None,
     cadence_h_override: float | None = None,
     only_evaluable_origins: bool = False,
+    val_start_utc_override: str | pd.Timestamp | None = None,
+    test_start_utc_override: str | pd.Timestamp | None = None,
 ) -> pd.DataFrame:
     """Execute rolling origin benchmark across selected models and return predictions."""
     validate_input_frame(df_input)
@@ -141,8 +269,9 @@ def run_benchmark(
     behavior_covs = tuple(cov_cfg.get("behavior", list(BEHAVIOR_COVARIATES)))
 
     requested_models = list(model_ids) if model_ids is not None else list(bench_cfg.get("models", list(MODEL_IDS)))
+    valid_ids = BASELINE_IDS | AQUAPATCH_IDS | TIMESTRAL_IDS
     for m_id in requested_models:
-        if m_id not in BASELINE_IDS and m_id not in TIMESTRAL_IDS:
+        if m_id not in valid_ids:
             raise ValueError(f"Unknown model id: {m_id}")
 
     df = df_input.copy()
@@ -152,15 +281,25 @@ def run_benchmark(
     if len(df) < 3:
         raise ValueError("Input dataframe must contain at least 3 rows")
 
+    val_override = val_start_utc_override or bench_cfg.get("val_start_utc")
+    test_override = test_start_utc_override or bench_cfg.get("test_start_utc")
     cadence_h = float(cadence_h_override) if cadence_h_override is not None else infer_cadence_hours(df)
-    boundaries = compute_split_boundaries(df["time_utc"], split_fractions=split_fractions)
+    boundaries = _resolve_split_boundaries(
+        df["time_utc"],
+        split_fractions=split_fractions,
+        val_start_override=val_override,
+        test_start_override=test_override,
+    )
     df_dev, df_val = _split_dev_val_frames(df, boundaries)
 
-    xgb_cfg = XGBoostConfig.from_dict(config.get("xgboost", {}))
-    ts_settings = TimestralSettings.from_dict(config.get("timestral", {}))
+    # Filter covariates strictly on dev so zero future leakage occurs and trout datasets skip missing columns.
+    active_sensor_covs = _filter_dev_available_covariates(df_dev, sensor_covs)
+    active_behavior_covs = _filter_dev_available_covariates(df_dev, behavior_covs)
 
-    need_timestral = any(m in TIMESTRAL_IDS for m in requested_models)
-    shared_forecaster = load_timestral_forecaster(ts_settings) if need_timestral else None
+    xgb_cfg = XGBoostConfig.from_dict(config.get("xgboost", {}))
+    aquapatch_cfg = AquaPatchConfig.from_dict(config.get("aquapatch", {}))
+
+    forecaster_cache: dict[tuple[str, str | None, str, int], Any] = {}
 
     models = []
     for m_id in requested_models:
@@ -168,8 +307,8 @@ def run_benchmark(
             model = build_baseline_model(
                 model_id=m_id,
                 xgb_config=xgb_cfg,
-                sensor_covariates=sensor_covs,
-                behavior_covariates=behavior_covs,
+                sensor_covariates=active_sensor_covs,
+                behavior_covariates=active_behavior_covs,
             )
             t0 = time.perf_counter()
             model.fit(
@@ -180,17 +319,50 @@ def run_benchmark(
                 boundaries=boundaries,
             )
             elapsed = time.perf_counter() - t0
-            if m_id.startswith("X"):
+            if m_id.startswith("X") or m_id == "OLS":
                 print(f"[fit] {m_id} completed in {elapsed:.2f}s (cadence_h={cadence_h})")
             models.append(model)
+        elif m_id in AQUAPATCH_IDS:
+            model = AquaPatchModel(
+                sensor_covariates=active_sensor_covs,
+                config=aquapatch_cfg,
+            )
+            t0 = time.perf_counter()
+            model.fit(
+                df_dev=df_dev,
+                df_val=df_val,
+                horizons=horizons,
+                cadence_h=cadence_h,
+                boundaries=boundaries,
+            )
+            elapsed = time.perf_counter() - t0
+            print(
+                f"[fit] {m_id} completed in {elapsed:.2f}s "
+                f"(params={model.n_parameters}, best_epoch={model.best_epoch}, "
+                f"best_val_loss={model.best_val_loss:.4f}, covariates={list(active_sensor_covs)})"
+            )
+            models.append(model)
         else:
-            assert shared_forecaster is not None
+            ts_settings = resolve_timestral_settings(m_id, config)
+            cache_key = (
+                ts_settings.model_repo,
+                ts_settings.revision,
+                ts_settings.device,
+                ts_settings.context_window,
+            )
+            if cache_key not in forecaster_cache:
+                t0 = time.perf_counter()
+                forecaster_cache[cache_key] = load_timestral_forecaster(ts_settings)
+                print(
+                    f"[load] {ts_settings.model_repo}@{ts_settings.revision} "
+                    f"in {time.perf_counter() - t0:.2f}s"
+                )
             model = build_timestral_model(
                 model_id=m_id,
-                forecaster=shared_forecaster,
+                forecaster=forecaster_cache[cache_key],
                 settings=ts_settings,
-                sensor_covariates=sensor_covs,
-                behavior_covariates=behavior_covs,
+                sensor_covariates=active_sensor_covs,
+                behavior_covariates=active_behavior_covs,
                 cadence_h=cadence_h,
             )
             models.append(model)
@@ -304,6 +476,21 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Skip origins where zero requested horizons have observed oxygen targets.",
     )
     parser.add_argument(
+        "--val-start-utc",
+        default=None,
+        help="Optional ISO 8601 UTC override for validation split start.",
+    )
+    parser.add_argument(
+        "--test-start-utc",
+        default=None,
+        help="Optional ISO 8601 UTC override for test split start.",
+    )
+    parser.add_argument(
+        "--merge-into",
+        default=None,
+        help="Optional existing predictions parquet to merge newly run models into after origin check.",
+    )
+    parser.add_argument(
         "--allow-synthetic",
         action="store_true",
         help="Explicitly allow synthetic input fixtures for non benchmark checks.",
@@ -343,7 +530,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         max_origins=args.max_origins,
         cadence_h_override=args.cadence_h,
         only_evaluable_origins=args.only_evaluable_origins,
+        val_start_utc_override=args.val_start_utc,
+        test_start_utc_override=args.test_start_utc,
     )
+
+    if args.merge_into:
+        merge_path = Path(args.merge_into)
+        existing = pd.read_parquet(merge_path)
+        preds = _merge_predictions(existing, preds)
+        print(
+            f"[merge] Verified origin alignment against {merge_path}; "
+            f"merged total rows={len(preds)}, models={sorted(preds['model_id'].unique())}"
+        )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     preds.to_parquet(out_path, index=False)

@@ -94,13 +94,20 @@ DEFAULT_HORIZONS: tuple[int, ...] = (1, 3, 6, 12, 24)
 MODEL_IDS: tuple[str, ...] = (
     "P",
     "S",
+    "OLS",
     "X",
+    "X_res",
     "X+",
     "X+_lag1",
+    "X+_res",
+    "AquaPatch",
     "T0",
     "T1",
     "T2",
     "T2_lag1",
+    "T0_28M",
+    "T1_28M",
+    "T2_28M",
 )
 
 SERIES_KEY_COLUMNS: tuple[str, ...] = ("site_id", "cage_id", "probe_id")
@@ -183,7 +190,7 @@ def compute_calendar_features(
     fractional_hour = idx.hour.to_numpy(dtype=np.float64) + (
         idx.minute.to_numpy(dtype=np.float64) / 60.0
     ) + (idx.second.to_numpy(dtype=np.float64) / 3600.0)
-    fractional_doy = (idx.dayofyear.to_numpy(dtype=np.float64) - 1.0) + (
+    fractional_doy = (idx.day_of_year.to_numpy(dtype=np.float64) - 1.0) + (
         fractional_hour / 24.0
     )
 

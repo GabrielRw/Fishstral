@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { EmptyState } from './ui';
 
@@ -18,6 +18,10 @@ export function FigureFrame({
   fallbackDescription = 'Run the audit or benchmark script to render this visual.',
 }: FigureFrameProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (failed) {
     return (

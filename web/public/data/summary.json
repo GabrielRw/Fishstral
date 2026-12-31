@@ -1,5 +1,6 @@
 {
-  "exported_utc": "2026-12-31T08:12:50Z",
+  "dataset_id": "gifas",
+  "exported_utc": "2026-12-31T09:22:58Z",
   "oxygen_unit": "pct_sat",
   "primary_horizon_h": 1,
   "horizons": [
@@ -8,6 +9,24 @@
     6,
     12,
     24
+  ],
+  "models_evaluated": [
+    "P",
+    "S",
+    "OLS",
+    "X",
+    "X+",
+    "X+_lag1",
+    "X_res",
+    "X+_res",
+    "AquaPatch",
+    "T0",
+    "T1",
+    "T2",
+    "T2_lag1",
+    "T0_28M",
+    "T1_28M",
+    "T2_28M"
   ],
   "primary_decision": {
     "comparison": "T1_minus_T2",
@@ -35,7 +54,7 @@
     "block_length": 4,
     "n_independent_blocks": 50
   },
-  "best_model_primary_horizon": "T0",
+  "best_model_primary_horizon": "T2_28M",
   "split_boundaries": {
     "dev_start_utc": "2019-05-21T09:00:00Z",
     "dev_end_utc": "2019-08-09T20:00:00Z",
@@ -55,7 +74,7 @@
   },
   "embargo_check": {
     "passed": true,
-    "n_rows_checked": 10440,
+    "n_rows_checked": 18560,
     "n_dev_crossing_into_val": 0,
     "n_val_crossing_into_test": 0,
     "n_total_violations": 0
@@ -79,7 +98,19 @@
   "figures": [
     "audit_coverage.png",
     "audit_one_week.png",
+    "cross_dataset_mae.png",
+    "preore_coverage.png",
+    "preore_forecast.png",
+    "royer_forecast.png",
+    "royer_series.png",
     "test_week_forecast.png",
+    "vision_comparison.png",
     "vision_sample_annotated.png"
+  ],
+  "headline": "Primary 1h behavior test inconclusive on both Timestral 5M and 28M; residual XGBoost cuts 1h MAE by 1.12 pct sat.",
+  "caveats": [
+    "Sonar missingness differs sharply between day and night hours.",
+    "Zero low oxygen episodes fell inside the paired autumn test split.",
+    "BoostCompTrack vision frames are strictly unpaired camera feasibility evidence."
   ]
 }

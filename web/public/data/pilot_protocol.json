@@ -1,0 +1,111 @@
+{
+  "title": "French Rainbow Trout Raceway Passive Pilot Protocol",
+  "exported_utc": "2026-12-31T09:22:58Z",
+  "mode": "passive_shadow_only",
+  "target_species": "Oncorhynchus mykiss (rainbow trout)",
+  "minimum_duration_days": 90,
+  "target_paired_hours": 2000,
+  "target_independent_blocks": 30,
+  "target_low_oxygen_excursions": 15,
+  "cadence": {
+    "raw_sensor_minutes": 1,
+    "aligned_model_bin_minutes": 5,
+    "video_continuous_fps": 2,
+    "video_event_burst_fps": 25,
+    "primary_horizon_minutes": 30,
+    "continuity_horizon_minutes": 60
+  },
+  "phases": [
+    {
+      "id": "phase_1",
+      "name": "Site layout and sensor instrumentation",
+      "items": [
+        "Select two adjacent hydraulically comparable concrete raceways (monitored plus shadow control).",
+        "Install optical dissolved oxygen probes at both outlet weir and inlet mixing zone (mg/L and pct_sat, 1 min raw).",
+        "Co locate temperature probes, intake flow meter (L/s), feeder dry contact logs, and aerator or LOX valve status clamps.",
+        "Sync edge gateway and cameras via NTP UTC with zero write access to existing farm control PLCs."
+      ]
+    },
+    {
+      "id": "phase_2",
+      "name": "Camera setup and spatial calibration",
+      "items": [
+        "Mount overhead IP68 global shutter cameras over inlet third and outlet third plus one angled wall camera.",
+        "Capture rigid floating checkerboard at 9 grid positions to derive intrinsic undistortion and pixel to metre homography.",
+        "Deploy diffused 850 nm near IR illuminators and circular polarizing filters to avoid day versus night missingness.",
+        "Annotate 150 to 250 local raceway frames across day, night IR, feeding, and turbidity regimes before freezing weights."
+      ]
+    },
+    {
+      "id": "phase_3",
+      "name": "Behavioral feature extraction",
+      "items": [
+        "Run fine tuned YOLOv8n plus two stage ByteTrack (3.83x F1 jump over classical OpenCV on BoostCompTrack).",
+        "Extract inlet crowding index, 3x3 spatial entropy, surface zone share, dispersion, optical flow burst velocity, and feeding cessation score.",
+        "Treat visible count strictly as a relative activity index, never total stock biomass.",
+        "Emit per frame turbidity, occlusion, and glare quality flags into causal 5 minute completed bins."
+      ]
+    },
+    {
+      "id": "phase_4",
+      "name": "Pre registered statistical design",
+      "items": [
+        "Freeze chronological 60 / 20 / 20 split boundaries with strict target embargo prior to test evaluation.",
+        "Compare T1 (sensor, flow, feeding, valve state) against T2 (adding vision behavioral features) on Timestral 28M.",
+        "Apply moving block bootstrap (2,000 resamples, seed 42, autocorrelation block length) with minimum 8 independent blocks.",
+        "Score early warning recall, pre onset recall, false alerts per day, and lead time on dev and val percentile thresholds plus 7.0 mg/L."
+      ]
+    },
+    {
+      "id": "phase_5",
+      "name": "Safety isolation and governance",
+      "items": [
+        "Keep certified farm oxygen probes and hardware backup alarms fully authoritative.",
+        "Allow zero automated valve, aerator, or feeder actuation from pilot forecasts.",
+        "Route research uptime alerts solely to engineering staff with SHA256 manifests for full auditability."
+      ]
+    }
+  ],
+  "readiness_gates": [
+    {
+      "id": "G1",
+      "requirement": "Passive tap verified with zero PLC write path",
+      "artifact": "Electrical schematic and farm sign off"
+    },
+    {
+      "id": "G2",
+      "requirement": "NTP UTC drift under 1 second over 7 days",
+      "artifact": "Edge clock audit log"
+    },
+    {
+      "id": "G3",
+      "requirement": "Optical probes calibrated and co aligned",
+      "artifact": "Weekly calibration JSON log"
+    },
+    {
+      "id": "G4",
+      "requirement": "Homography RMS error under 0.03 m",
+      "artifact": "Checkerboard calibration report"
+    },
+    {
+      "id": "G5",
+      "requirement": "Night IR missingness gap under 10 percentage points",
+      "artifact": "Day versus night Fisher exact test"
+    },
+    {
+      "id": "G6",
+      "requirement": "Local YOLOv8n plus ByteTrack F1 at least 0.70 and IDF1 at least 0.65",
+      "artifact": "Held out 5 fps video report"
+    },
+    {
+      "id": "G7",
+      "requirement": "Split boundaries and bootstrap script frozen",
+      "artifact": "Versioned YAML plus SHA256 manifest"
+    },
+    {
+      "id": "G8",
+      "requirement": "Minimum 90 days and 15 natural excursions under 7.5 mg/L",
+      "artifact": "Pilot audit and decision memo"
+    }
+  ]
+}

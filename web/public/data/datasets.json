@@ -1,0 +1,98 @@
+{
+  "exported_utc": "2026-12-31T09:22:58Z",
+  "default_dataset_id": "gifas",
+  "overlap_audit": {
+    "royer_is_strict_subset_of_preore_c1": true,
+    "independent_farm": false,
+    "royer_rows": 696,
+    "matched_utc_rows": 696,
+    "max_abs_outlet_oxygen_diff_mg_l": 0.0,
+    "max_abs_inlet_oxygen_diff_mg_l": 0.0,
+    "max_abs_temp_diff_c": 3.552713678800501e-15,
+    "royer_extra_columns": [
+      "vaki_weight_g",
+      "leo_biomass_kg"
+    ],
+    "overlap_note": "Royer and Pastres (Zenodo 7309038, 696h) is a strict subset of Preore Campaign 1 (Zenodo 5907365) augmented with daily VAKI_WEIGHT_g and LEO_BIOMASS_kg, not an independent farm."
+  },
+  "datasets": [
+    {
+      "id": "gifas",
+      "label": "GIFAS Sea Cage (Salmon)",
+      "water_type": "marine_sea_cage",
+      "oxygen_unit": "pct_sat",
+      "source_doi": "10.5281/zenodo.5870744",
+      "primary_horizon_h": 1,
+      "best_model_1h": "T2_28M",
+      "n_models": 16,
+      "observed_oxygen_hours": 2673,
+      "has_sonar_behavior": true,
+      "independent_site": true,
+      "overlap_note": null,
+      "headline": "Primary 1h behavior test inconclusive on both Timestral 5M and 28M; residual XGBoost cuts 1h MAE by 1.12 pct sat.",
+      "caveats": [
+        "Sonar missingness differs sharply between day and night hours.",
+        "Zero low oxygen episodes fell inside the paired autumn test split.",
+        "BoostCompTrack vision frames are strictly unpaired camera feasibility evidence."
+      ],
+      "paths": {
+        "summary": "data/gifas/summary.json",
+        "metrics": "data/gifas/metrics.json",
+        "forecast_series": "data/gifas/forecast_series.json",
+        "audit": "data/gifas/audit.json"
+      }
+    },
+    {
+      "id": "preore",
+      "label": "Preore Raceway (Trout)",
+      "water_type": "freshwater_raceway",
+      "oxygen_unit": "mg/L",
+      "source_doi": "10.5281/zenodo.5907365",
+      "primary_horizon_h": 1,
+      "best_model_1h": "T1_28M",
+      "n_models": 10,
+      "observed_oxygen_hours": 3275,
+      "has_sonar_behavior": false,
+      "independent_site": true,
+      "overlap_note": null,
+      "headline": "Timestral 28M with inlet oxygen and temperature achieves 0.2311 mg/L MAE at 1h, beating Persistence by 20.8 percent and cutting 6h error by 41.9 percent.",
+      "caveats": [
+        "Exit nitrate drifted up to 1,441.19 mg/L in Campaign 3 and was excluded from covariates.",
+        "Seasonal gaps of 2,471h and 4,707h separate the three campaigns.",
+        "Zero sonar or video behavioral streams exist in this archive."
+      ],
+      "paths": {
+        "summary": "data/preore/summary.json",
+        "metrics": "data/preore/metrics.json",
+        "forecast_series": "data/preore/forecast_series.json",
+        "audit": "data/preore/audit.json"
+      }
+    },
+    {
+      "id": "royer",
+      "label": "Royer Subset (Preore C1)",
+      "water_type": "freshwater_raceway",
+      "oxygen_unit": "mg/L",
+      "source_doi": "10.5281/zenodo.7309038",
+      "primary_horizon_h": 1,
+      "best_model_1h": "T1_28M",
+      "n_models": 10,
+      "observed_oxygen_hours": 696,
+      "has_sonar_behavior": false,
+      "independent_site": false,
+      "overlap_note": "Royer and Pastres (Zenodo 7309038, 696h) is a strict subset of Preore Campaign 1 (Zenodo 5907365), not an independent farm.",
+      "headline": "Strict 696h subset of Preore Campaign 1. Timestral 28M achieves 0.4248 mg/L MAE at 1h, beating Persistence by 17.5 percent.",
+      "caveats": [
+        "Strict subset of Preore Campaign 1 augmented with VAKI_WEIGHT_g and LEO_BIOMASS_kg; not an independent farm.",
+        "All 5 test dips below 7.0 mg/L are single hour shocks missed by every 1h model.",
+        "Zero sonar or video behavioral streams exist in this archive."
+      ],
+      "paths": {
+        "summary": "data/royer/summary.json",
+        "metrics": "data/royer/metrics.json",
+        "forecast_series": "data/royer/forecast_series.json",
+        "audit": "data/royer/audit.json"
+      }
+    }
+  ]
+}

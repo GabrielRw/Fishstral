@@ -1,3 +1,5 @@
+import type { DatasetId } from './types';
+
 export function formatNumber(
   value: number | null | undefined,
   digits = 2,
@@ -55,8 +57,8 @@ export function formatBytes(value: number | string | null | undefined): string {
 export function formatUnitLabel(unit: string | null | undefined): string {
   if (!unit) return 'pct saturation';
   if (unit === 'pct_sat') return 'pct saturation';
-  if (unit === 'mg_L') return 'mg/L';
-  return unit.replace(/_/g, ' ');
+  if (unit === 'mg_L' || unit === 'mg/L') return 'mg/L';
+  return unit.replace(/_/g, ' ').replace(/-/g, ' ');
 }
 
 export function formatUtcShort(iso: string | null | undefined): string {
@@ -68,7 +70,7 @@ export function formatUtcShort(iso: string | null | undefined): string {
 export function formatUtcTick(iso: string | null | undefined): string {
   if (!iso) return '';
   const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return iso.slice(5, 10);
+  if (Number.isNaN(dt.getTime())) return iso.slice(5, 10).replace(/-/g, '/');
   const month = dt.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
   const day = dt.getUTCDate();
   return `${month} ${day}`;
@@ -99,30 +101,64 @@ export function formatModelName(modelId: string): string {
   const names: Record<string, string> = {
     P: 'Persistence (P)',
     S: 'Seasonal 24 h (S)',
+    OLS: 'Ridge linear (OLS)',
     X: 'XGBoost sensor only (X)',
     'X+': 'XGBoost with behavior (X+)',
     X_plus: 'XGBoost with behavior (X+)',
     'X+_lag1': 'XGBoost delayed behavior (X+ lag 1)',
     X_plus_lag1: 'XGBoost delayed behavior (X+ lag 1)',
-    T0: 'Timestral univariate (T0)',
-    T1: 'Timestral sensor only (T1)',
-    T2: 'Timestral behavior informed (T2)',
-    T2_lag1: 'Timestral delayed behavior (T2 lag 1)',
+    X_res: 'Residual XGBoost sensor (X res)',
+    'X+_res': 'Residual XGBoost behavior (X+ res)',
+    X_plus_res: 'Residual XGBoost behavior (X+ res)',
+    AquaPatch: 'AquaPatch baseline',
+    T0: 'Timestral 5M univariate (T0)',
+    T1: 'Timestral 5M sensor only (T1)',
+    T2: 'Timestral 5M behavior informed (T2)',
+    T2_lag1: 'Timestral 5M delayed behavior (T2 lag 1)',
+    T0_28M: 'Timestral 28M univariate (T0 28M)',
+    T1_28M: 'Timestral 28M sensor only (T1 28M)',
+    T2_28M: 'Timestral 28M behavior informed (T2 28M)',
   };
-  return names[modelId] ?? modelId.replace(/_/g, ' ');
+  return names[modelId] ?? modelId.replace(/_/g, ' ').replace(/-/g, ' ');
+}
+
+export function formatModelShort(modelId: string | null | undefined): string {
+  if (!modelId) return 'n/a';
+  const map: Record<string, string> = {
+    P: 'P',
+    S: 'S',
+    OLS: 'OLS',
+    X: 'X',
+    'X+': 'X+',
+    X_plus: 'X+',
+    X_res: 'X res',
+    'X+_res': 'X+ res',
+    X_plus_res: 'X+ res',
+    AquaPatch: 'AquaPatch',
+    T0: 'T0 (5M)',
+    T1: 'T1 (5M)',
+    T2: 'T2 (5M)',
+    T2_lag1: 'T2 lag 1',
+    T0_28M: 'T0 (28M)',
+    T1_28M: 'T1 (28M)',
+    T2_28M: 'T2 (28M)',
+  };
+  return map[modelId] ?? modelId.replace(/_/g, ' ');
 }
 
 export function formatSubsetName(subset: string): string {
   const map: Record<string, string> = {
     paired_sonar: 'Paired sonar hours',
+    sensor_all_hours: 'All observed oxygen hours',
     all_observed_oxygen: 'All observed oxygen hours',
     all_hours: 'All observed oxygen hours',
     sonar_missing: 'Missing sonar hours',
   };
-  return map[subset] ?? subset.replace(/_/g, ' ');
+  return map[subset] ?? subset.replace(/_/g, ' ').replace(/-/g, ' ');
 }
 
 export function formatQualityFlag(flag: string): string {
+  if (!flag || flag.trim() === '') return 'clean';
   return flag.replace(/;/g, ', ').replace(/_/g, ' ').replace(/-/g, ' ');
 }
 
@@ -132,4 +168,55 @@ export function formatPValue(value: number | null | undefined, fallback = 'n/a')
   }
   if (value < 0.0001) return '< 0.0001';
   return value.toFixed(4);
+}
+
+export function formatDatasetShortLabel(id: DatasetId): string {
+  if (id === 'gifas') return 'GIFAS sea cage';
+  if (id === 'preore') return 'Preore trout farm';
+  return 'Royer subset';
+}
+
+export function formatComparisonLabel(comp: {
+  comparison?: string | null;
+  model_a?: string | null;
+  model_b?: string | null;
+}): string {
+  if (comp.comparison === 'strongest_baseline_minus_best_timestral') {
+    return `Best baseline (${formatModelShort(comp.model_a)}) minus best Timestral (${formatModelShort(comp.model_b)})`;
+  }
+  if (comp.comparison === 'strongest_baseline_minus_T2') {
+    return `Best baseline (${formatModelShort(comp.model_a)}) minus T2 (5M)`;
+  }
+  if (comp.model_a && comp.model_b) {
+    return `${formatModelShort(comp.model_a)} minus ${formatModelShort(comp.model_b)}`;
+  }
+  return (comp.comparison ?? 'Comparison').replace(/_/g, ' ').replace(/-/g, ' ');
+}
+
+export function formatThresholdKey(key: string): string {
+  if (key === 'p05_dev_val') return '5th percentile (dev and val)';
+  if (key === 'p10_dev_val') return '10th percentile (dev and val)';
+  if (key === 'ref_7mg_l') return '7.0 mg/L reference';
+  return key.replace(/_/g, ' ').replace(/-/g, ' ');
+}
+
+export function formatFeatureName(key: string): string {
+  const map: Record<string, string> = {
+    inlet_crowding_index: 'Inlet crowding index',
+    spatial_entropy: 'Spatial entropy (3x3 grid)',
+    surface_zone_share: 'Surface zone share',
+    school_dispersion_norm: 'School dispersion (normalized)',
+    optical_flow_mean_px: 'Optical flow mean (px)',
+    optical_flow_p95_px: 'Optical flow 95th percentile (px)',
+  };
+  return map[key] ?? key.replace(/_/g, ' ').replace(/-/g, ' ');
+}
+
+export function formatDateClean(iso: string | null | undefined): string {
+  if (!iso) return 'n/a';
+  return iso.replace(/-/g, ' ');
+}
+
+export function formatDecimalsForUnit(unit: string | null | undefined): number {
+  return unit === 'mg/L' || unit === 'mg_L' ? 4 : 3;
 }

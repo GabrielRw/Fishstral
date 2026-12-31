@@ -25,6 +25,13 @@ DATA_DIR = REPO_ROOT / "data"
 CONFIG_PATH = REPO_ROOT / "configs" / "benchmark.yaml"
 
 SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+\.png$")
+ALLOWED_DATASETS = {"gifas", "preore", "royer"}
+DATASET_RESOURCE_FILES = {
+    "summary": "summary.json",
+    "metrics": "metrics.json",
+    "forecast": "forecast_series.json",
+    "audit": "audit.json",
+}
 
 app = FastAPI(
     title="Fishstral API",
@@ -257,6 +264,13 @@ def _build_live_audit() -> dict[str, Any] | None:
 @app.get("/api/health")
 def get_health() -> dict[str, Any]:
     """Return API availability and readiness of each exported dataset."""
+    dataset_status = {
+        ds: {
+            res: (WEB_DATA_DIR / ds / filename).is_file()
+            for res, filename in DATASET_RESOURCE_FILES.items()
+        }
+        for ds in sorted(ALLOWED_DATASETS)
+    }
     resources = {
         "summary": (WEB_DATA_DIR / "summary.json").is_file()
         or (RESULTS_DIR / "decision_summary.json").is_file(),
@@ -269,13 +283,69 @@ def get_health() -> dict[str, Any]:
         or (RESULTS_DIR / "vision_summary.json").is_file(),
         "provenance": (WEB_DATA_DIR / "provenance.json").is_file()
         or (DATA_DIR / "manifest.csv").is_file(),
+        "datasets": (WEB_DATA_DIR / "datasets.json").is_file(),
+        "pilot_protocol": (WEB_DATA_DIR / "pilot_protocol.json").is_file(),
     }
     return {
         "status": "ok",
         "service": "fishstral",
         "resources": resources,
+        "dataset_bundles": dataset_status,
         "figures": _available_figures(),
     }
+
+
+@app.get("/api/datasets")
+def get_datasets() -> dict[str, Any]:
+    """Return multi dataset index and overlap audit metadata."""
+    data = _read_json(WEB_DATA_DIR / "datasets.json")
+    if isinstance(data, dict):
+        return data
+    return _pending_payload(
+        "datasets",
+        "Multi dataset index has not been exported yet.",
+    )
+
+
+@app.get("/api/datasets/{dataset_id}/{resource}")
+def get_dataset_resource(dataset_id: str, resource: str) -> dict[str, Any]:
+    """Safely serve exported JSON bundles for GIFAS, Preore, or Royer."""
+    if dataset_id not in ALLOWED_DATASETS:
+        raise HTTPException(status_code=404, detail="Dataset not found.")
+    filename = DATASET_RESOURCE_FILES.get(resource)
+    if filename is None:
+        raise HTTPException(status_code=404, detail="Resource not found.")
+
+    base_dir = (WEB_DATA_DIR / dataset_id).resolve()
+    candidate = (base_dir / filename).resolve()
+    if candidate.parent != base_dir or candidate.name != filename:
+        raise HTTPException(status_code=404, detail="Resource not found.")
+
+    data = _read_json(candidate)
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=404, detail="Exported dataset bundle not found.")
+
+    if dataset_id == "gifas" and resource == "summary":
+        memo_text = _read_text_if_exists(REPORTS_DIR / "decision_memo.md")
+        if memo_text and "decision_memo_markdown" not in data:
+            data["decision_memo_markdown"] = memo_text
+    if dataset_id == "gifas" and resource == "audit":
+        audit_md = _read_text_if_exists(REPORTS_DIR / "audit.md")
+        if audit_md and "audit_markdown" not in data:
+            data["audit_markdown"] = audit_md
+    return data
+
+
+@app.get("/api/pilot-protocol")
+def get_pilot_protocol() -> dict[str, Any]:
+    """Return French rainbow trout raceway passive pilot protocol."""
+    data = _read_json(WEB_DATA_DIR / "pilot_protocol.json")
+    if isinstance(data, dict):
+        return data
+    return _pending_payload(
+        "pilot_protocol",
+        "Pilot protocol bundle has not been exported yet.",
+    )
 
 
 @app.get("/api/summary")

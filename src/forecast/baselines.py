@@ -1,4 +1,4 @@
-"""Baseline forecasting models: Persistence, Seasonal Persistence, and XGBoost.
+"""Baseline forecasting models: Persistence, Seasonal Persistence, OLS, and XGBoost.
 
 All models enforce strict causality at every prediction origin by slicing out
 rows with time_utc greater than origin_utc (and unavailable rows when
@@ -184,6 +184,220 @@ class SeasonalPersistenceModel(ForecastModel):
         )
 
 
+DEFAULT_OLS_LAGS_HOURS: tuple[float, ...] = (0.0, 1.0, 2.0, 3.0, 6.0, 12.0, 24.0)
+
+
+def _filter_non_empty_columns(df: pd.DataFrame, candidates: Sequence[str]) -> tuple[str, ...]:
+    """Return candidate column names that contain at least one finite numeric value in df."""
+    if len(df) == 0:
+        return ()
+    kept: list[str] = []
+    for col in candidates:
+        if col in df.columns:
+            vals = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=np.float64)
+            if np.isfinite(vals).any():
+                kept.append(col)
+    return tuple(kept)
+
+
+def _latest_finite_value(values: np.ndarray) -> float:
+    """Return the latest finite value in a 1D array, or NaN if none exist."""
+    idx = np.flatnonzero(np.isfinite(values))
+    if len(idx) == 0:
+        return float("nan")
+    return float(values[idx[-1]])
+
+
+class DirectOLSModel(ForecastModel):
+    """Direct multi horizon Ordinary Least Squares regression with causal oxygen lags.
+
+    Uses causal oxygen lags [0, 1, 2, 3, 6, 12, 24] hours plus daily sin_hour and
+    cos_hour computed at origin_utc, matching datum trout hypoxia benchmarks.
+    Incomplete training rows are dropped strictly on the dev split with boundary
+    embargo. At inference, if any lag value is missing while at least one earlier
+    observed oxygen reading exists at or before origin_utc, missing lags are
+    filled strictly causally with the latest observed oxygen reading from history
+    at or before origin_utc (so missing lag differences default to zero rather
+    than reverting to a stale dev mean). If no oxygen observation exists at or
+    before origin_utc, the model returns NaN.
+    """
+
+    model_id = "OLS"
+    uses_behavior = False
+
+    def __init__(
+        self,
+        oxygen_lags_hours: Sequence[float] = DEFAULT_OLS_LAGS_HOURS,
+    ) -> None:
+        self.oxygen_lags_hours = tuple(float(x) for x in oxygen_lags_hours)
+        self._cadence_h: float = 1.0
+        self._cadence: pd.Timedelta = pd.Timedelta(hours=1)
+        self._lag_steps: tuple[int, ...] = tuple(int(round(x)) for x in self.oxygen_lags_hours)
+        self._max_lookback_steps: int = max(self._lag_steps) + 1 if self._lag_steps else 1
+        self._betas: dict[float, np.ndarray | None] = {}
+        self._fitted: bool = False
+
+    def _configure_steps(self, cadence_h: float) -> None:
+        self._cadence_h = float(cadence_h)
+        self._cadence = pd.Timedelta(hours=self._cadence_h)
+        steps = sorted({max(0, int(round(h / self._cadence_h))) for h in self.oxygen_lags_hours})
+        self._lag_steps = tuple(steps)
+        self._max_lookback_steps = (max(self._lag_steps) + 1) if self._lag_steps else 1
+
+    def _regularize_o2(self, df: pd.DataFrame) -> pd.DataFrame:
+        work = mask_unobserved_oxygen(df)
+        work["time_utc"] = ensure_utc_series(work["time_utc"])
+        work = work.sort_values("time_utc", kind="mergesort")
+        work = work.drop_duplicates(subset=["time_utc"], keep="last")
+        work = work.set_index("time_utc")
+        grid = pd.date_range(
+            start=work.index.min(),
+            end=work.index.max(),
+            freq=self._cadence,
+            tz="UTC",
+        )
+        out = pd.DataFrame(index=grid)
+        out["oxygen_value"] = pd.to_numeric(work["oxygen_value"], errors="coerce").reindex(grid).astype(float)
+        return out
+
+    def fit(
+        self,
+        df_dev: pd.DataFrame,
+        df_val: pd.DataFrame,
+        horizons: Sequence[float],
+        cadence_h: float | None = None,
+        boundaries: SplitBoundaries | None = None,
+    ) -> None:
+        """Fit direct OLS weights per horizon strictly on dev with boundary embargo."""
+        inferred = infer_cadence_hours(df_dev if len(df_dev) > 1 else df_val)
+        self._configure_steps(cadence_h if cadence_h is not None else inferred)
+
+        if len(df_dev) == 0:
+            self._betas = {float(h): None for h in horizons}
+            self._fitted = True
+            return
+
+        if boundaries is not None:
+            val_start = boundaries.val_start_utc
+        elif len(df_val) > 0:
+            val_start = pd.Timestamp(ensure_utc_series(df_val["time_utc"]).min())
+        else:
+            val_start = None
+
+        series_list = [self._regularize_o2(g) for g in _group_series_frames(df_dev)]
+        n_features = len(self._lag_steps) + 2
+        self._betas = {}
+
+        for h in horizons:
+            h_f = float(h)
+            step = horizon_hours_to_steps(h_f, self._cadence_h)
+            target_delta = pd.Timedelta(hours=h_f)
+            x_parts: list[np.ndarray] = []
+            y_parts: list[np.ndarray] = []
+
+            for reg_df in series_list:
+                o2 = reg_df["oxygen_value"]
+                origin_times = reg_df.index
+                target_times = origin_times + target_delta
+                cal = compute_calendar_features(origin_times)
+
+                lag_cols = [o2.shift(lag).to_numpy(dtype=np.float64) for lag in self._lag_steps]
+                feat_mat = np.column_stack(
+                    [
+                        *lag_cols,
+                        cal["sin_hour"].to_numpy(dtype=np.float64),
+                        cal["cos_hour"].to_numpy(dtype=np.float64),
+                    ]
+                )
+                y = o2.shift(-step).to_numpy(dtype=np.float64)
+
+                mask = np.isfinite(y) & np.all(np.isfinite(feat_mat), axis=1)
+                if val_start is not None:
+                    mask &= (origin_times < val_start) & (target_times < val_start)
+                if mask.any():
+                    x_parts.append(feat_mat[mask])
+                    y_parts.append(y[mask])
+
+            if not x_parts:
+                self._betas[h_f] = None
+                continue
+
+            x_all = np.concatenate(x_parts, axis=0)
+            y_all = np.concatenate(y_parts, axis=0)
+            if len(x_all) < n_features + 1:
+                self._betas[h_f] = None
+                continue
+
+            design = np.column_stack([np.ones(len(x_all), dtype=np.float64), x_all])
+            beta, _, _, _ = np.linalg.lstsq(design, y_all, rcond=None)
+            self._betas[h_f] = beta if np.all(np.isfinite(beta)) else None
+
+        self._fitted = True
+
+    def predict_at_origin(
+        self,
+        df_history: pd.DataFrame,
+        origin_utc: Any,
+        horizons: Sequence[float],
+        future_timestamps: Sequence[Any] | None = None,
+    ) -> pd.DataFrame:
+        if not self._fitted:
+            raise RuntimeError(f"Model {self.model_id} must be fit before calling predict_at_origin")
+
+        origin_ts = ensure_utc_timestamp(origin_utc)
+        hist = mask_unobserved_oxygen(causal_slice(df_history, origin_ts))
+        _, aligned = build_regular_grid_context(
+            df_hist=hist,
+            origin_utc=origin_ts,
+            context_length=self._max_lookback_steps,
+            cadence=self._cadence,
+            value_cols=["oxygen_value"],
+        )
+
+        o2_arr = aligned["oxygen_value"].to_numpy(dtype=np.float64)
+        last_obs = _latest_finite_value(o2_arr)
+        if not np.isfinite(last_obs):
+            all_o2 = pd.to_numeric(hist["oxygen_value"], errors="coerce").to_numpy(dtype=np.float64)
+            last_obs = _latest_finite_value(all_o2)
+
+        if not np.isfinite(last_obs):
+            return build_point_prediction_frame(
+                origin_utc=origin_ts,
+                horizons=horizons,
+                point_estimates=[np.nan for _ in horizons],
+                future_timestamps=future_timestamps,
+            )
+
+        lag_vals: list[float] = []
+        n_grid = len(o2_arr)
+        for lag in self._lag_steps:
+            idx = n_grid - 1 - lag
+            raw_val = o2_arr[idx] if 0 <= idx < n_grid else np.nan
+            lag_vals.append(float(raw_val) if np.isfinite(raw_val) else last_obs)
+
+        cal = compute_calendar_features(pd.DatetimeIndex([origin_ts]))
+        design_row = np.asarray(
+            [1.0, *lag_vals, float(cal["sin_hour"].iloc[0]), float(cal["cos_hour"].iloc[0])],
+            dtype=np.float64,
+        )
+
+        preds: list[float] = []
+        for h in horizons:
+            beta = self._betas.get(float(h))
+            if beta is None:
+                preds.append(np.nan)
+            else:
+                val = float(np.dot(design_row, beta))
+                preds.append(val if np.isfinite(val) else np.nan)
+
+        return build_point_prediction_frame(
+            origin_utc=origin_ts,
+            horizons=horizons,
+            point_estimates=preds,
+            future_timestamps=future_timestamps,
+        )
+
+
 @dataclass
 class XGBoostConfig:
     """Hyperparameters and lag layout shared identically across X, X+, and X+_lag1."""
@@ -249,14 +463,18 @@ class XGBoostDirectModel(ForecastModel):
         behavior_covariates: Sequence[str] = (),
         behavior_lag_shift: int = 0,
         config: XGBoostConfig | None = None,
+        residual_target: bool = False,
     ) -> None:
         self.model_id = model_id
         self.sensor_covariates = tuple(sensor_covariates)
         self.behavior_covariates = tuple(behavior_covariates)
         self.uses_behavior = len(self.behavior_covariates) > 0
         self.behavior_lag_shift = int(behavior_lag_shift)
+        self.residual_target = bool(residual_target)
         self.config = config if config is not None else XGBoostConfig()
 
+        self._active_sensor_covariates: tuple[str, ...] = self.sensor_covariates
+        self._active_behavior_covariates: tuple[str, ...] = self.behavior_covariates
         self._cadence_h: float = 1.0
         self._cadence: pd.Timedelta = pd.Timedelta(hours=1)
         self._oxygen_lag_steps: tuple[int, ...] = ()
@@ -294,7 +512,7 @@ class XGBoostDirectModel(ForecastModel):
         work = work.drop_duplicates(subset=["time_utc"], keep="last")
         work = work.set_index("time_utc")
         grid = pd.date_range(start=work.index.min(), end=work.index.max(), freq=self._cadence, tz="UTC")
-        cols = ["oxygen_value", *self.sensor_covariates, *self.behavior_covariates]
+        cols = ["oxygen_value", *self._active_sensor_covariates, *self._active_behavior_covariates]
         out = pd.DataFrame(index=grid)
         for col in cols:
             if col in work.columns:
@@ -325,15 +543,20 @@ class XGBoostDirectModel(ForecastModel):
                 oxygen_lag_steps=self._oxygen_lag_steps,
                 cov_lag_steps=self._cov_lag_steps,
                 rolling_window_steps=self._rolling_steps,
-                sensor_cols=self.sensor_covariates,
-                behavior_cols=self.behavior_covariates,
+                sensor_cols=self._active_sensor_covariates,
+                behavior_cols=self._active_behavior_covariates,
                 behavior_lag_shift=self.behavior_lag_shift,
                 target_timestamps=target_times,
                 origin_timestamps=origin_times,
             )
-            y = reg_df["oxygen_value"].shift(-step).to_numpy(dtype=np.float64)
-
-            mask = np.isfinite(y)
+            y_future = reg_df["oxygen_value"].shift(-step).to_numpy(dtype=np.float64)
+            if self.residual_target:
+                y_origin = reg_df["oxygen_value"].to_numpy(dtype=np.float64)
+                y = y_future - y_origin
+                mask = np.isfinite(y_future) & np.isfinite(y_origin)
+            else:
+                y = y_future
+                mask = np.isfinite(y_future)
             if min_origin_utc is not None:
                 mask &= (origin_times >= min_origin_utc)
             if max_origin_exclusive_utc is not None:
@@ -360,6 +583,10 @@ class XGBoostDirectModel(ForecastModel):
         """Fit one XGBRegressor per horizon strictly on dev, early stopping on val."""
         inferred = infer_cadence_hours(df_dev if len(df_dev) > 1 else df_val)
         self._configure_steps(cadence_h if cadence_h is not None else inferred)
+
+        # Filter out covariate columns that are entirely NaN on dev (for example salinity on trout).
+        self._active_sensor_covariates = _filter_non_empty_columns(df_dev, self.sensor_covariates)
+        self._active_behavior_covariates = _filter_non_empty_columns(df_dev, self.behavior_covariates)
 
         # Combine dev and val histories only (never test) so early val rows can look
         # back causally into dev observations without reading across test boundary.
@@ -467,7 +694,7 @@ class XGBoostDirectModel(ForecastModel):
         hist = mask_unobserved_oxygen(causal_slice(df_history, origin_ts))
         target_map = resolve_future_timestamps(origin_ts, horizons, future_timestamps)
 
-        value_cols = ["oxygen_value", *self.sensor_covariates, *self.behavior_covariates]
+        value_cols = ["oxygen_value", *self._active_sensor_covariates, *self._active_behavior_covariates]
         grid, aligned = build_regular_grid_context(
             df_hist=hist,
             origin_utc=origin_ts,
@@ -475,12 +702,20 @@ class XGBoostDirectModel(ForecastModel):
             cadence=self._cadence,
             value_cols=value_cols,
         )
+        y_origin = float(aligned["oxygen_value"].iloc[-1]) if len(aligned) > 0 else np.nan
+        if not np.isfinite(y_origin):
+            # Fall back strictly causally to the latest observed reading at or before origin_ts
+            # (handles small gaps or delayed available_at_utc matching Persistence and AquaPatch).
+            y_origin = _latest_finite_value(aligned["oxygen_value"].to_numpy(dtype=np.float64))
+        if not np.isfinite(y_origin):
+            all_o2 = pd.to_numeric(hist["oxygen_value"], errors="coerce").to_numpy(dtype=np.float64)
+            y_origin = _latest_finite_value(all_o2)
 
         preds: list[float] = []
         for h in horizons:
             h_f = float(h)
             model = self._models.get(h_f)
-            if model is None:
+            if model is None or (self.residual_target and not np.isfinite(y_origin)):
                 preds.append(np.nan)
                 continue
             target_ts = target_map[h_f]
@@ -489,14 +724,15 @@ class XGBoostDirectModel(ForecastModel):
                 oxygen_lag_steps=self._oxygen_lag_steps,
                 cov_lag_steps=self._cov_lag_steps,
                 rolling_window_steps=self._rolling_steps,
-                sensor_cols=self.sensor_covariates,
-                behavior_cols=self.behavior_covariates,
+                sensor_cols=self._active_sensor_covariates,
+                behavior_cols=self._active_behavior_covariates,
                 behavior_lag_shift=self.behavior_lag_shift,
                 target_timestamps=pd.DatetimeIndex([target_ts] * len(grid)),
                 origin_timestamps=pd.DatetimeIndex([origin_ts] * len(grid)),
             )
             row = feats.iloc[[-1]][self._feature_columns[h_f]]
-            pred = float(model.predict(row)[0])
+            raw_pred = float(model.predict(row)[0])
+            pred = (y_origin + raw_pred) if self.residual_target else raw_pred
             preds.append(pred if np.isfinite(pred) else np.nan)
 
         return build_point_prediction_frame(
@@ -547,15 +783,18 @@ class XGBoostDirectModel(ForecastModel):
                     oxygen_lag_steps=self._oxygen_lag_steps,
                     cov_lag_steps=self._cov_lag_steps,
                     rolling_window_steps=self._rolling_steps,
-                    sensor_cols=self.sensor_covariates,
-                    behavior_cols=self.behavior_covariates,
+                    sensor_cols=self._active_sensor_covariates,
+                    behavior_cols=self._active_behavior_covariates,
                     behavior_lag_shift=self.behavior_lag_shift,
                     target_timestamps=reg_df.index + target_delta,
                     origin_timestamps=reg_df.index,
                 )
                 cols = self._feature_columns[h_f]
                 aligned_feats = feats.reindex(origin_index)[cols]
-                raw_preds = model.predict(aligned_feats)
+                raw_preds = model.predict(aligned_feats).astype(np.float64)
+                if self.residual_target:
+                    y_origin = reg_df["oxygen_value"].ffill().reindex(origin_index).to_numpy(dtype=np.float64)
+                    raw_preds = y_origin + raw_preds
                 vals = np.where(np.isfinite(raw_preds), raw_preds, np.nan).astype(np.float64)
 
             part = pd.DataFrame(
@@ -592,6 +831,8 @@ def build_baseline_model(
         return PersistenceModel()
     if model_id == "S":
         return SeasonalPersistenceModel(season_hours=24.0)
+    if model_id == "OLS":
+        return DirectOLSModel()
     if model_id == "X":
         return XGBoostDirectModel(
             model_id="X",
@@ -599,6 +840,16 @@ def build_baseline_model(
             behavior_covariates=(),
             behavior_lag_shift=0,
             config=cfg,
+            residual_target=False,
+        )
+    if model_id == "X_res":
+        return XGBoostDirectModel(
+            model_id="X_res",
+            sensor_covariates=sensor_covariates,
+            behavior_covariates=(),
+            behavior_lag_shift=0,
+            config=cfg,
+            residual_target=True,
         )
     if model_id == "X+":
         return XGBoostDirectModel(
@@ -607,6 +858,7 @@ def build_baseline_model(
             behavior_covariates=behavior_covariates,
             behavior_lag_shift=0,
             config=cfg,
+            residual_target=False,
         )
     if model_id == "X+_lag1":
         return XGBoostDirectModel(
@@ -615,5 +867,15 @@ def build_baseline_model(
             behavior_covariates=behavior_covariates,
             behavior_lag_shift=1,
             config=cfg,
+            residual_target=False,
+        )
+    if model_id == "X+_res":
+        return XGBoostDirectModel(
+            model_id="X+_res",
+            sensor_covariates=sensor_covariates,
+            behavior_covariates=behavior_covariates,
+            behavior_lag_shift=0,
+            config=cfg,
+            residual_target=True,
         )
     raise ValueError(f"Unknown baseline model_id: {model_id}")

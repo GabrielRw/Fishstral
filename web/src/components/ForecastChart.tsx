@@ -1,6 +1,12 @@
 import { useMemo, useState, type MouseEvent } from 'react';
 import type { ForecastPoint } from '../lib/types';
-import { formatNumber, formatUnitLabel, formatUtcShort, formatUtcTick } from '../lib/format';
+import {
+  formatModelShort,
+  formatNumber,
+  formatUnitLabel,
+  formatUtcShort,
+  formatUtcTick,
+} from '../lib/format';
 import { EmptyState } from './ui';
 import { Activity } from 'lucide-react';
 
@@ -8,6 +14,9 @@ export interface ForecastChartProps {
   points: ForecastPoint[];
   oxygenUnit?: string;
   horizonH?: number;
+  referenceModelId?: string;
+  bestModelId?: string;
+  hasSonarBehavior?: boolean;
   showQuantiles?: boolean;
   showDepthOverlay?: boolean;
   showBaselines?: boolean;
@@ -40,6 +49,33 @@ const GAP_SLOT_UNITS = 14;
 function parseUtcMs(iso: string): number {
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? ms : NaN;
+}
+
+function resolveModelField(modelId: string): keyof ForecastPoint {
+  if (modelId === 'X+') return 'X_plus';
+  if (modelId === 'X+_lag1') return 'X_plus_lag1';
+  if (modelId === 'X+_res') return 'X_plus_res';
+  const valid: Array<keyof ForecastPoint> = [
+    'P',
+    'S',
+    'OLS',
+    'X',
+    'X_plus',
+    'X_plus_lag1',
+    'X_res',
+    'X_plus_res',
+    'AquaPatch',
+    'T0',
+    'T1',
+    'T2',
+    'T2_lag1',
+    'T0_28M',
+    'T1_28M',
+    'T2_28M',
+  ];
+  return valid.includes(modelId as keyof ForecastPoint)
+    ? (modelId as keyof ForecastPoint)
+    : 'T2_28M';
 }
 
 function buildPath(
@@ -107,6 +143,9 @@ export function ForecastChart({
   points,
   oxygenUnit = 'pct_sat',
   horizonH = 1,
+  referenceModelId,
+  bestModelId,
+  hasSonarBehavior = true,
   showQuantiles = false,
   showDepthOverlay = false,
   showBaselines = false,
@@ -117,78 +156,187 @@ export function ForecastChart({
 }: ForecastChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
+  const isMgL = oxygenUnit === 'mg/L' || oxygenUnit === 'mg_L';
+  const tickDigits = isMgL ? 1 : 0;
+  const valDigits = isMgL ? 3 : 2;
+
+  const effRefId = referenceModelId ?? (hasSonarBehavior ? 'T1' : 'P');
+  const effBestId = bestModelId ?? (hasSonarBehavior ? 'T2_28M' : 'T1_28M');
+  const refField = resolveModelField(effRefId);
+  const bestField = resolveModelField(effBestId);
+
   const width = 900;
   const padLeft = 56;
-  const padRight = showDepthOverlay ? 58 : 24;
-  const padTop = 26;
+  const hasDepthPoints = useMemo(
+    () => points.some((p) => p.school_depth_m !== null && Number.isFinite(p.school_depth_m)),
+    [points]
+  );
+  const activeDepthOverlay = showDepthOverlay && hasDepthPoints;
+  const padRight = activeDepthOverlay ? 58 : 24;
+  const padTop = 28;
   const padBottom = 40;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
+  const hasDelayedPoints = useMemo(
+    () => points.some((p) => p.T2_lag1 !== null && Number.isFinite(p.T2_lag1)),
+    [points]
+  );
+
+  const hasInletPoints = useMemo(
+    () => points.some((p) => p.inlet_oxygen_value !== null && Number.isFinite(p.inlet_oxygen_value)),
+    [points]
+  );
+
+  const quantileSpec = useMemo(() => {
+    const check = (loKey: keyof ForecastPoint, hiKey: keyof ForecastPoint, label: string) => {
+      const ok = points.some((p) => typeof p[loKey] === 'number' && typeof p[hiKey] === 'number');
+      return ok ? { loKey, hiKey, label } : null;
+    };
+    if (bestField === 'T2_28M') {
+      return (
+        check('t2_28m_q10', 't2_28m_q90', 'T2 (28M)') ??
+        check('t2_q10', 't2_q90', 'T2 (5M)') ??
+        check('t1_28m_q10', 't1_28m_q90', 'T1 (28M)') ??
+        check('t1_q10', 't1_q90', 'T1 (5M)')
+      );
+    }
+    if (bestField === 'T1_28M') {
+      return (
+        check('t1_28m_q10', 't1_28m_q90', 'T1 (28M)') ??
+        check('t1_q10', 't1_q90', 'T1 (5M)')
+      );
+    }
+    return (
+      check('t2_q10', 't2_q90', 'T2 (5M)') ??
+      check('t1_28m_q10', 't1_28m_q90', 'T1 (28M)') ??
+      check('t1_q10', 't1_q90', 'T1 (5M)')
+    );
+  }, [points, bestField]);
+
   const seriesList = useMemo<SeriesSpec[]>(() => {
     const list: SeriesSpec[] = [
       { key: 'observed_oxygen', label: 'Observed oxygen', color: 'var(--ink-primary)', width: 2.1 },
-      {
-        key: 'T1',
-        label: 'Sensor only (T1)',
-        color: 'var(--ink-secondary)',
-        width: 1.7,
-        dash: '5 4',
-      },
-      { key: 'T2', label: 'Behavior informed (T2)', color: '#FA500F', width: 2.2 },
     ];
-    if (showDelayed) {
+    if (refField !== bestField) {
+      list.push({
+        key: refField,
+        label:
+          effRefId === 'T1'
+            ? 'Sensor only T1 (5M)'
+            : effRefId === 'P'
+            ? 'Persistence (P)'
+            : formatModelShort(effRefId),
+        color: 'var(--ink-secondary)',
+        width: 1.65,
+        dash: '5 4',
+      });
+    }
+    list.push({
+      key: bestField,
+      label:
+        effBestId === 'T2_28M'
+          ? 'Timestral 28M (T2)'
+          : effBestId === 'T1_28M'
+          ? 'Timestral 28M (T1)'
+          : formatModelShort(effBestId),
+      color: '#FA500F',
+      width: 2.2,
+    });
+
+    if (showDelayed && hasDelayedPoints) {
       list.push({
         key: 'T2_lag1',
-        label: 'Delayed behavior (T2 lag 1)',
+        label: 'Delayed T2 (lag 1)',
         color: '#FFAF01',
-        width: 1.7,
+        width: 1.6,
         dash: '6 3',
       });
     }
+
     if (showBaselines) {
-      list.push(
+      const baselineCandidates: SeriesSpec[] = [
         {
-          key: 'P',
-          label: 'Persistence (P)',
-          color: 'var(--agent-lavender)',
-          width: 1.3,
-          dash: '2 3',
-          opacity: 0.85,
+          key: 'OLS',
+          label: 'Ridge linear (OLS)',
+          color: '#0F766E',
+          width: 1.4,
+          dash: '3 2',
+          opacity: 0.9,
         },
         {
-          key: 'S',
-          label: 'Seasonal 24 h (S)',
-          color: 'var(--audio-olive)',
-          width: 1.3,
-          dash: '2 3',
-          opacity: 0.85,
-        },
-        {
-          key: 'X',
-          label: 'XGBoost sensor (X)',
+          key: 'X_res',
+          label: 'Residual XGBoost (X res)',
           color: 'var(--info-blue)',
           width: 1.4,
           opacity: 0.9,
         },
         {
-          key: 'X_plus',
-          label: 'XGBoost behavior (X+)',
-          color: '#FF8204',
+          key: 'AquaPatch',
+          label: 'AquaPatch',
+          color: 'var(--agent-lavender)',
           width: 1.4,
-          dash: '4 3',
+          dash: '5 3',
           opacity: 0.9,
-        }
-      );
+        },
+        {
+          key: 'P',
+          label: 'Persistence (P)',
+          color: '#71717A',
+          width: 1.2,
+          dash: '2 3',
+          opacity: 0.78,
+        },
+        {
+          key: 'S',
+          label: 'Seasonal 24 h (S)',
+          color: 'var(--audio-olive)',
+          width: 1.25,
+          dash: '2 3',
+          opacity: 0.8,
+        },
+      ];
+      for (const spec of baselineCandidates) {
+        if (spec.key === refField || spec.key === bestField) continue;
+        const present = points.some((p) => {
+          const v = p[spec.key];
+          return typeof v === 'number' && Number.isFinite(v);
+        });
+        if (present) list.push(spec);
+      }
+      if (hasInletPoints) {
+        list.push({
+          key: 'inlet_oxygen_value',
+          label: 'Inlet oxygen',
+          color: '#FF8204',
+          width: 1.25,
+          dash: '2 2',
+          opacity: 0.72,
+        });
+      }
     }
     return list;
-  }, [showBaselines, showDelayed]);
+  }, [
+    refField,
+    bestField,
+    effRefId,
+    effBestId,
+    showDelayed,
+    hasDelayedPoints,
+    showBaselines,
+    hasInletPoints,
+    points,
+  ]);
 
   // Compute broken x coordinates reserving a clear visual band across outage gaps > 6 hours
   const { xPositions, gapBreaks, gapAfterSet } = useMemo(() => {
     const n = points.length;
     if (n === 0) {
-      return { xPositions: [] as number[], gapBreaks: [] as GapBreak[], gapAfterSet: new Set<number>() };
+      return {
+        xPositions: [] as number[],
+        gapBreaks: [] as GapBreak[],
+        gapAfterSet: new Set<number>(),
+      };
     }
     if (n === 1) {
       return {
@@ -206,9 +354,7 @@ export function ForecastChart({
       const prevMs = parseUtcMs(points[i - 1].time_utc);
       const currMs = parseUtcMs(points[i].time_utc);
       const dtHours =
-        Number.isFinite(prevMs) && Number.isFinite(currMs)
-          ? (currMs - prevMs) / 3600000
-          : 1;
+        Number.isFinite(prevMs) && Number.isFinite(currMs) ? (currMs - prevMs) / 3600000 : 1;
       if (dtHours > GAP_THRESHOLD_HOURS) {
         detected.push({ afterIdx: i - 1, beforeIdx: i, gapHours: dtHours });
         afterSet.add(i - 1);
@@ -231,19 +377,20 @@ export function ForecastChart({
     return { xPositions: xs, gapBreaks: breaks, gapAfterSet: afterSet };
   }, [points, plotW, padLeft]);
 
-  const { yMin, yMax, yTicks, dMin, dMax, dTicks, hasDepthData, hasQuantileData } = useMemo(() => {
+  const { yMin, yMax, yTicks, dMin, dMax, dTicks } = useMemo(() => {
     const vals: number[] = [];
     const depths: number[] = [];
-    let qFound = false;
 
     for (const p of points) {
       for (const s of seriesList) {
         const v = p[s.key];
         if (typeof v === 'number' && Number.isFinite(v)) vals.push(v);
       }
-      if (showQuantiles && p.t2_q10 !== null && p.t2_q90 !== null) {
-        vals.push(p.t2_q10, p.t2_q90);
-        qFound = true;
+      if (showQuantiles && quantileSpec) {
+        const lo = p[quantileSpec.loKey];
+        const hi = p[quantileSpec.hiKey];
+        if (typeof lo === 'number' && Number.isFinite(lo)) vals.push(lo);
+        if (typeof hi === 'number' && Number.isFinite(hi)) vals.push(hi);
       }
       if (p.school_depth_m !== null && Number.isFinite(p.school_depth_m)) {
         depths.push(p.school_depth_m);
@@ -255,11 +402,13 @@ export function ForecastChart({
     }
 
     const rawMin = vals.length > 0 ? Math.min(...vals) : 0;
-    const rawMax = vals.length > 0 ? Math.max(...vals) : 100;
-    const span = Math.max(4, rawMax - rawMin);
+    const rawMax = vals.length > 0 ? Math.max(...vals) : isMgL ? 12 : 100;
+    const minSpan = isMgL ? 1.5 : 8;
+    const span = Math.max(minSpan, rawMax - rawMin);
     const pad = span * 0.1;
-    const lo = Math.floor((rawMin - pad) / 2) * 2;
-    const hi = Math.ceil((rawMax + pad) / 2) * 2;
+    const step = isMgL ? 0.5 : 2;
+    const lo = Math.floor((rawMin - pad) / step) * step;
+    const hi = Math.ceil((rawMax + pad) / step) * step;
 
     const tickCount = 5;
     const ticks: number[] = [];
@@ -268,7 +417,8 @@ export function ForecastChart({
     }
 
     const depthMin = 0;
-    const depthMax = depths.length > 0 ? Math.max(10, Math.ceil(Math.max(...depths) / 2) * 2 + 2) : 16;
+    const depthMax =
+      depths.length > 0 ? Math.max(10, Math.ceil(Math.max(...depths) / 2) * 2 + 2) : 16;
     const depthTicks: number[] = [0, depthMax * 0.25, depthMax * 0.5, depthMax * 0.75, depthMax];
 
     return {
@@ -278,10 +428,8 @@ export function ForecastChart({
       dMin: depthMin,
       dMax: depthMax,
       dTicks: depthTicks,
-      hasDepthData: depths.length > 0,
-      hasQuantileData: qFound,
     };
-  }, [points, seriesList, showQuantiles, showEarlyWarning, earlyWarningThreshold]);
+  }, [points, seriesList, showQuantiles, quantileSpec, showEarlyWarning, earlyWarningThreshold, isMgL]);
 
   const xAt = (idx: number) => xPositions[idx] ?? padLeft;
 
@@ -290,7 +438,6 @@ export function ForecastChart({
     return padTop + plotH - ratio * plotH;
   };
 
-  // Inverted depth axis: 0 m surface at top, deeper values lower down
   const yDepthAt = (depth: number) => {
     const ratio = (depth - dMin) / Math.max(1e-6, dMax - dMin);
     return padTop + ratio * plotH;
@@ -302,7 +449,7 @@ export function ForecastChart({
     const desired = 6;
     if (n <= desired) return points.map((_, i) => i);
 
-    const minSpacingPx = 64;
+    const minSpacingPx = 74;
     const chosen: number[] = [];
     const canPlace = (idx: number) =>
       chosen.every((existing) => Math.abs(xPositions[idx] - xPositions[existing]) >= minSpacingPx);
@@ -318,7 +465,9 @@ export function ForecastChart({
     const step = Math.max(1, Math.floor(n / (desired - 1)));
     for (let i = step; i < n - 1; i += step) {
       const tooCloseToGap = gapBreaks.some(
-        (g) => Math.abs(xPositions[i] - g.xStart) < minSpacingPx || Math.abs(xPositions[i] - g.xEnd) < minSpacingPx
+        (g) =>
+          Math.abs(xPositions[i] - g.xStart) < minSpacingPx ||
+          Math.abs(xPositions[i] - g.xEnd) < minSpacingPx
       );
       if (!tooCloseToGap && canPlace(i)) chosen.push(i);
     }
@@ -326,21 +475,27 @@ export function ForecastChart({
   }, [points, gapBreaks, xPositions]);
 
   const bandPaths = useMemo(() => {
-    if (!showQuantiles || !hasQuantileData || points.length === 0) return [];
+    if (!showQuantiles || !quantileSpec || points.length === 0) return [];
     return buildBandSegments(
       points,
       xAt,
       yAt,
-      (p) => p.t2_q10,
-      (p) => p.t2_q90,
+      (p) => {
+        const v = p[quantileSpec.loKey];
+        return typeof v === 'number' && Number.isFinite(v) ? v : null;
+      },
+      (p) => {
+        const v = p[quantileSpec.hiKey];
+        return typeof v === 'number' && Number.isFinite(v) ? v : null;
+      },
       gapAfterSet
     );
-  }, [points, showQuantiles, hasQuantileData, yMin, yMax, xPositions, gapAfterSet]);
+  }, [points, showQuantiles, quantileSpec, yMin, yMax, xPositions, gapAfterSet]);
 
   const depthPath = useMemo(() => {
-    if (!showDepthOverlay || !hasDepthData || points.length === 0) return '';
+    if (!activeDepthOverlay || points.length === 0) return '';
     return buildPath(points, xAt, yDepthAt, (p) => p.school_depth_m, gapAfterSet);
-  }, [points, showDepthOverlay, hasDepthData, dMin, dMax, xPositions, gapAfterSet]);
+  }, [points, activeDepthOverlay, dMin, dMax, xPositions, gapAfterSet]);
 
   if (points.length === 0) {
     return (
@@ -374,6 +529,10 @@ export function ForecastChart({
 
   const hovered = hoverIdx !== null ? points[hoverIdx] : null;
   const unitLabel = formatUnitLabel(oxygenUnit);
+  const ewThresholdY =
+    earlyWarningThreshold !== null && Number.isFinite(earlyWarningThreshold)
+      ? yAt(earlyWarningThreshold)
+      : null;
 
   return (
     <div className="space-y-3">
@@ -387,10 +546,10 @@ export function ForecastChart({
           onMouseLeave={() => setHoverIdx(null)}
         >
           {/* Horizontal gridlines */}
-          {yTicks.map((tick) => {
+          {yTicks.map((tick, i) => {
             const y = yAt(tick);
             return (
-              <g key={tick}>
+              <g key={`${tick}-${i}`}>
                 <line
                   x1={padLeft}
                   y1={y}
@@ -407,7 +566,7 @@ export function ForecastChart({
                   fontSize="11"
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
-                  {formatNumber(tick, 0)}
+                  {formatNumber(tick, tickDigits)}
                 </text>
               </g>
             );
@@ -453,7 +612,7 @@ export function ForecastChart({
                   fontSize="9.5"
                   fontWeight="500"
                 >
-                  Outage gap
+                  Gap
                 </text>
                 <text
                   x={midX}
@@ -470,18 +629,12 @@ export function ForecastChart({
           })}
 
           {/* Primary axis unit label */}
-          <text
-            x={padLeft}
-            y={14}
-            fill="var(--ink-muted)"
-            fontSize="10.5"
-            fontWeight="500"
-          >
+          <text x={padLeft} y={15} fill="var(--ink-muted)" fontSize="10.5" fontWeight="500">
             {`Oxygen (${unitLabel})`}
           </text>
 
           {/* Optional inverted right axis for fish school depth */}
-          {showDepthOverlay && hasDepthData ? (
+          {activeDepthOverlay ? (
             <g>
               {dTicks.map((d) => {
                 const y = yDepthAt(d);
@@ -501,7 +654,7 @@ export function ForecastChart({
               })}
               <text
                 x={width - padRight}
-                y={14}
+                y={15}
                 textAnchor="end"
                 fill="var(--teal-text)"
                 fontSize="10.5"
@@ -512,46 +665,22 @@ export function ForecastChart({
             </g>
           ) : null}
 
-          {/* T2 quantile ribbon (10th to 90th percentile) */}
+          {/* Quantile ribbon (10th to 90th percentile) */}
           {bandPaths.map((d, i) => (
             <path key={`band-${i}`} d={d} fill="#FA500F" fillOpacity={0.14} stroke="none" />
           ))}
 
           {/* Optional early warning threshold line */}
-          {showEarlyWarning &&
-          earlyWarningThreshold !== null &&
-          Number.isFinite(earlyWarningThreshold) ? (
-            <g>
-              <line
-                x1={padLeft}
-                y1={yAt(earlyWarningThreshold)}
-                x2={width - padRight}
-                y2={yAt(earlyWarningThreshold)}
-                stroke="#E51300"
-                strokeWidth={1.5}
-                strokeDasharray="6 4"
-              />
-              <rect
-                x={width - padRight - 144}
-                y={yAt(earlyWarningThreshold) - 18}
-                width={142}
-                height={15}
-                rx={4}
-                fill="var(--bg-canvas)"
-                fillOpacity={0.9}
-              />
-              <text
-                x={width - padRight - 6}
-                y={yAt(earlyWarningThreshold) - 7}
-                textAnchor="end"
-                fill="#E51300"
-                fontSize="10"
-                fontWeight="500"
-                style={{ fontVariantNumeric: 'tabular-nums' }}
-              >
-                {`Early warning ${formatNumber(earlyWarningThreshold, 1)}`}
-              </text>
-            </g>
+          {showEarlyWarning && ewThresholdY !== null && earlyWarningThreshold !== null ? (
+            <line
+              x1={padLeft}
+              y1={ewThresholdY}
+              x2={width - padRight}
+              y2={ewThresholdY}
+              stroke="#E51300"
+              strokeWidth={1.4}
+              strokeDasharray="6 4"
+            />
           ) : null}
 
           {/* Depth overlay curve */}
@@ -560,7 +689,7 @@ export function ForecastChart({
               d={depthPath}
               fill="none"
               stroke="var(--teal-text)"
-              strokeWidth={1.6}
+              strokeWidth={1.5}
               strokeDasharray="3 3"
               opacity={0.9}
             />
@@ -593,6 +722,36 @@ export function ForecastChart({
               />
             );
           })}
+
+          {/* Early warning threshold pill rendered above curves for crisp legibility */}
+          {showEarlyWarning && ewThresholdY !== null && earlyWarningThreshold !== null ? (
+            <g>
+              <rect
+                x={width - padRight - 186}
+                y={Math.max(padTop + 4, ewThresholdY - 22)}
+                width={182}
+                height={18}
+                rx={4}
+                fill="var(--bg-canvas)"
+                fillOpacity={0.96}
+                stroke="rgba(229, 19, 0, 0.35)"
+                strokeWidth={0.8}
+              />
+              <text
+                x={width - padRight - 10}
+                y={Math.max(padTop + 16.5, ewThresholdY - 9.5)}
+                textAnchor="end"
+                fill="#E51300"
+                fontSize="10"
+                fontWeight="500"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {`Alert threshold ${formatNumber(earlyWarningThreshold, isMgL ? 2 : 1)} ${
+                  isMgL ? 'mg/L' : 'pct'
+                }`}
+              </text>
+            </g>
+          ) : null}
 
           {/* X axis labels */}
           {xTickIndices.map((idx) => (
@@ -632,10 +791,10 @@ export function ForecastChart({
                   strokeWidth={1.5}
                 />
               ) : null}
-              {hovered?.T2 !== null && hovered?.T2 !== undefined ? (
+              {hovered && typeof hovered[bestField] === 'number' ? (
                 <circle
                   cx={xAt(hoverIdx)}
-                  cy={yAt(hovered.T2)}
+                  cy={yAt(hovered[bestField] as number)}
                   r={4}
                   fill="#FA500F"
                   stroke="var(--bg-canvas)"
@@ -645,19 +804,12 @@ export function ForecastChart({
             </g>
           ) : null}
 
-          {/* Invisible hit area */}
-          <rect
-            x={padLeft}
-            y={padTop}
-            width={plotW}
-            height={plotH}
-            fill="transparent"
-          />
+          <rect x={padLeft} y={padTop} width={plotW} height={plotH} fill="transparent" />
         </svg>
 
         {hovered && hoverIdx !== null ? (
           <div
-            className="pointer-events-none absolute top-3 z-10 w-[236px] rounded-[10px] border border-[var(--border-light)] bg-[var(--bg-elevated)] p-3 text-[12px]"
+            className="pointer-events-none absolute top-3 z-10 w-[252px] rounded-[10px] border border-[var(--border-light)] bg-[var(--bg-elevated)] p-3 text-[12px]"
             style={{
               left: xAt(hoverIdx) > width * 0.6 ? '16px' : undefined,
               right: xAt(hoverIdx) <= width * 0.6 ? '16px' : undefined,
@@ -681,24 +833,45 @@ export function ForecastChart({
                       {s.label}
                     </span>
                     <span className="font-medium text-[var(--ink-primary)]">
-                      {formatNumber(num, 2)}
+                      {formatNumber(num, valDigits)}
                     </span>
                   </div>
                 );
               })}
-              {showQuantiles && hovered.t2_q10 !== null && hovered.t2_q90 !== null ? (
+              {showQuantiles &&
+              quantileSpec &&
+              typeof hovered[quantileSpec.loKey] === 'number' &&
+              typeof hovered[quantileSpec.hiKey] === 'number' ? (
                 <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-1">
-                  <span className="text-[var(--ink-secondary)]">T2 p10 to p90</span>
+                  <span className="text-[var(--ink-secondary)]">{`${quantileSpec.label} p10 to p90`}</span>
                   <span className="font-medium text-[var(--ink-primary)]">
-                    {`${formatNumber(hovered.t2_q10, 1)} to ${formatNumber(hovered.t2_q90, 1)}`}
+                    {`${formatNumber(hovered[quantileSpec.loKey] as number, isMgL ? 2 : 1)} to ${formatNumber(
+                      hovered[quantileSpec.hiKey] as number,
+                      isMgL ? 2 : 1
+                    )}`}
                   </span>
                 </div>
               ) : null}
-              {showDepthOverlay && hovered.school_depth_m !== null ? (
+              {activeDepthOverlay && hovered.school_depth_m !== null ? (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[var(--teal-text)]">School depth</span>
                   <span className="font-medium text-[var(--teal-text)]">
                     {`${formatNumber(hovered.school_depth_m, 2)} m`}
+                  </span>
+                </div>
+              ) : null}
+              {hovered.inlet_temperature_c !== null ? (
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-1">
+                  <span className="text-[var(--ink-muted)]">Inlet temp</span>
+                  <span className="font-medium text-[var(--ink-primary)]">
+                    {`${formatNumber(hovered.inlet_temperature_c, 1)} C`}
+                  </span>
+                </div>
+              ) : hovered.temperature_c !== null ? (
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-1">
+                  <span className="text-[var(--ink-muted)]">Water temp</span>
+                  <span className="font-medium text-[var(--ink-primary)]">
+                    {`${formatNumber(hovered.temperature_c, 1)} C`}
                   </span>
                 </div>
               ) : null}
@@ -718,13 +891,13 @@ export function ForecastChart({
             {s.label}
           </span>
         ))}
-        {showQuantiles && hasQuantileData ? (
+        {showQuantiles && quantileSpec ? (
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-4 rounded-[2px] bg-[#FA500F]/25" />
-            T2 uncertainty band (p10 to p90)
+            {`${quantileSpec.label} uncertainty band (p10 to p90)`}
           </span>
         ) : null}
-        {showDepthOverlay && hasDepthData ? (
+        {activeDepthOverlay ? (
           <span className="inline-flex items-center gap-1.5 text-[var(--teal-text)]">
             <span className="inline-block h-[2.5px] w-4 border-t-2 border-dashed border-[var(--teal-text)]" />
             Fish school depth (m)

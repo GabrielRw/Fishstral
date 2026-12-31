@@ -1,7 +1,8 @@
-"""Unit and schema tests for vision evaluation metrics and activity exports."""
+"""Unit and schema tests for vision evaluation metrics, ByteTrack, and raceway features."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -10,14 +11,22 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 VISION_ACTIVITY_PATH = ROOT / "results" / "vision_activity.csv"
+VISION_SUMMARY_PATH = ROOT / "results" / "vision_summary.json"
 
 REQUIRED_ACTIVITY_COLUMNS = (
     "camera_id",
     "session_id",
     "time_utc",
+    "tracker_id",
     "visible_count",
     "mean_motion_px",
     "image_occupancy_pct",
+    "inlet_crowding_index",
+    "spatial_entropy",
+    "surface_zone_share",
+    "school_dispersion_norm",
+    "optical_flow_mean_px",
+    "optical_flow_p95_px",
     "quality_flags",
 )
 
@@ -115,29 +124,63 @@ def test_idf1_formula_verification() -> None:
     assert compute_idf1(idtp=0, idfp=0, idfn=0) == pytest.approx(0.0)
 
 
-def test_vision_activity_csv_schema_helper() -> None:
-    sample = pd.DataFrame(
-        {
-            "camera_id": ["cam_1", "cam_1"],
-            "session_id": ["sess_a", "sess_a"],
-            "time_utc": ["2020-01-01T00:00:00Z", "2020-01-01T00:01:00Z"],
-            "visible_count": [3, 4],
-            "mean_motion_px": [1.2, 1.5],
-            "image_occupancy_pct": [4.5, 5.1],
-            "quality_flags": ["synthetic_time_missing_in_archive", "synthetic_time_missing_in_archive"],
-        }
-    )
-    missing = [c for c in REQUIRED_ACTIVITY_COLUMNS if c not in sample.columns]
-    assert not missing
-    assert (sample["visible_count"] >= 0).all()
-    assert ((sample["image_occupancy_pct"] >= 0.0) & (sample["image_occupancy_pct"] <= 100.0)).all()
-
-
-def test_real_vision_activity_csv_if_present() -> None:
-    if not VISION_ACTIVITY_PATH.exists():
-        pytest.skip("results/vision_activity.csv not generated yet")
+def test_real_vision_activity_csv_schema_and_ranges() -> None:
+    assert VISION_ACTIVITY_PATH.exists(), "results/vision_activity.csv missing"
     df = pd.read_csv(VISION_ACTIVITY_PATH)
     missing = [c for c in REQUIRED_ACTIVITY_COLUMNS if c not in df.columns]
     assert not missing, f"Missing columns in vision_activity.csv: {missing}"
-    assert len(df) > 0
+    assert len(df) == 78
+
+    trackers = set(df["tracker_id"].dropna().astype(str).unique())
+    assert {"classical_opencv_kalman", "yolov8n_bytetrack"}.issubset(trackers)
+
     assert (pd.to_numeric(df["visible_count"], errors="coerce") >= 0).all()
+    occ = pd.to_numeric(df["image_occupancy_pct"], errors="coerce").dropna()
+    assert ((occ >= 0.0) & (occ <= 100.0)).all()
+
+    crowding = pd.to_numeric(df["inlet_crowding_index"], errors="coerce").dropna()
+    assert ((crowding >= -1.0) & (crowding <= 1.0)).all()
+
+    entropy = pd.to_numeric(df["spatial_entropy"], errors="coerce").dropna()
+    assert ((entropy >= 0.0) & (entropy <= 1.0)).all()
+
+    surface = pd.to_numeric(df["surface_zone_share"], errors="coerce").dropna()
+    assert ((surface >= 0.0) & (surface <= 1.0)).all()
+
+    disp = pd.to_numeric(df["school_dispersion_norm"], errors="coerce").dropna()
+    assert ((disp >= 0.0) & (disp <= 1.0)).all()
+
+    flow_mean = pd.to_numeric(df["optical_flow_mean_px"], errors="coerce").dropna()
+    flow_p95 = pd.to_numeric(df["optical_flow_p95_px"], errors="coerce").dropna()
+    assert len(flow_mean) > 0 and (flow_mean >= 0.0).all()
+    assert len(flow_p95) > 0 and (flow_p95 >= 0.0).all()
+
+    # Never pair BoostCompTrack clips with GIFAS/trout timestamps.
+    assert df["time_utc"].isna().all()
+
+
+def test_real_vision_summary_comparison_structure() -> None:
+    assert VISION_SUMMARY_PATH.exists(), "results/vision_summary.json missing"
+    with VISION_SUMMARY_PATH.open("r", encoding="utf-8") as f:
+        vs = json.load(f)
+
+    assert vs["dataset"]["paired_with_gifas"] is False
+    comp = vs["detector_comparison"]
+    assert "classical_opencv_kalman" in comp
+    assert "yolov8n_bytetrack" in comp
+    assert "deltas_yolo_minus_classical" in comp
+
+    cls_ts = comp["classical_opencv_kalman"]["held_out_eval_session"]
+    yolo_ts = comp["yolov8n_bytetrack"]["held_out_eval_session"]
+    assert yolo_ts["f1_50"] > cls_ts["f1_50"]
+    assert yolo_ts["precision_50"] > cls_ts["precision_50"]
+    assert yolo_ts["recall_50"] > cls_ts["recall_50"]
+    assert yolo_ts["visible_count_mae"] < cls_ts["visible_count_mae"]
+    # Sparse spacing precludes IDF1; verify honest null omission.
+    assert cls_ts["idf1"] is None
+    assert yolo_ts["idf1"] is None
+
+    rfs = vs["raceway_features_summary"]
+    assert rfs["coordinate_space"] == "pixel_space_uncalibrated"
+    assert "yolov8n_bytetrack" in rfs
+    assert "classical_opencv_kalman" in rfs
