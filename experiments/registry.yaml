@@ -1,0 +1,460 @@
+schema_version: 1
+updated_utc: "2026-12-31T00:00:00Z"
+experiments:
+  - id: EXP-001
+    title: "GIFAS marine salmon 16 model oxygen and sonar depth ablation"
+    track: track1
+    status: verified
+    model_versions:
+      timestral_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+      timestral_28m: "mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47"
+      baselines: "P, S, OLS, X, X+, X+_lag1, X_res, X+_res, AquaPatch"
+    dataset:
+      name: "GIFAS sea cage (dissolved oxygen and hydroacoustic sonar)"
+      source: "10.5281/zenodo.5870744 (cc-by-4.0)"
+      split: "Chronological 60/20/20 UTC split (dev_start 2019-05-21T09:00:00Z, val_start 2019-08-09T21:00:00Z, test_start 2019-09-05T17:00:00Z), embargo verified"
+      caveats:
+        - "Sonar depth suffers 37.9 percent day versus night missingness."
+        - "Paired sonar depth subset contains n=176 evaluable origins at 1 h (n=200 in bootstrap comparison) and n=185 across all sensor hours."
+        - "Marine pct_sat units are not interchangeable with freshwater mg/L."
+    seed: 42
+    key_metrics:
+      unit: "pct_sat"
+      primary_horizon_h: 1
+      best_paired_sonar_model: "T2_28M"
+      best_paired_sonar_mae_1h: 1.6519
+      best_sensor_all_hours_model: "T1_28M"
+      best_sensor_all_hours_mae_1h: 1.6329
+      sonar_depth_delta_mae_5m: 0.0184
+      sonar_depth_delta_mae_28m: 0.0169
+      sonar_depth_verdict: "inconclusive (95 pct bootstrap CI spans zero)"
+      x_minus_x_res_delta_mae_1h: 1.1157
+      bootstrap_resamples: 2000
+      embargo_passed: true
+    verdict: "Inconclusive sonar depth gain (+0.0184 for 5M, +0.0169 for 28M); residual target XGBoost beat direct level XGBoost by +1.1157 pct_sat. Motivated ADR 0001 Dual Track pivot."
+    reproduction_command: ".venv/bin/python -m src.forecast.run_benchmark --config configs/benchmark.yaml --data data/paired.parquet --out results/predictions.parquet --split test --only-evaluable-origins"
+    artifacts:
+      - configs/benchmark.yaml
+      - data/paired.parquet
+      - data/manifest.csv
+      - results/metrics.csv
+      - results/predictions.parquet
+      - results/decision_summary.json
+      - reports/audit.md
+      - reports/benchmark.md
+      - reports/figures/test_week_forecast.png
+      - web/public/data/gifas/forecast_series.json
+
+  - id: EXP-002
+    title: "Preore 1 h freshwater trout raceway 10 model sensor benchmark"
+    track: track1
+    status: verified
+    model_versions:
+      timestral_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+      timestral_28m: "mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47"
+      baselines: "P, S, OLS, X, X_res, AquaPatch"
+    dataset:
+      name: "Preore 1 h raceway (3 campaigns, 3,275 observed hours)"
+      source: "10.5281/zenodo.5907365 (cc-by-4.0)"
+      split: "Chronological 60/20/20 over observed hours (1,965 dev, 655 val, 655 test; val_start 2020-07-15T22:00:00Z, test_start 2020-08-12T05:00:00Z)"
+      caveats:
+        - "Calendar 60/20/20 leaves zero validation hours because of a 4,707 h winter to summer outage."
+        - "Exit NO3 drifts severely in Campaign 3 and is strictly excluded."
+        - "Zero sonar or video signals; abrupt shocks below 7.0 mg/L scored 0.0 percent pre onset recall."
+    seed: 42
+    key_metrics:
+      unit: "mg/L"
+      primary_horizon_h: 1
+      n_origins_1h: 654
+      winner_1h_model: "T1_28M"
+      winner_1h_mae: 0.2311
+      winner_1h_rmse: 0.4206
+      winner_1h_coverage_80: 0.7829
+      persistence_1h_mae: 0.2917
+      winner_6h_model: "T1"
+      winner_6h_mae: 0.4324
+      x_res_1h_mae: 0.2805
+      aquapatch_1h_mae: 0.2808
+    verdict: "Sensor only T1_28M wins 1 h, 3 h, and 24 h MAE; T1 wins 6 h and 12 h MAE. Inlet oxygen and temperature covariates improve hourly forecasts."
+    reproduction_command: ".venv/bin/python -m src.forecast.run_benchmark --config configs/preore.yaml --data data/preore.parquet --out results/preore_predictions.parquet --split test --only-evaluable-origins"
+    artifacts:
+      - configs/preore.yaml
+      - data/preore.parquet
+      - data/trout_manifest.csv
+      - results/preore_metrics.csv
+      - results/preore_predictions.parquet
+      - results/trout_comparison.json
+      - reports/trout_audit.md
+      - reports/trout_benchmark.md
+      - reports/figures/preore_forecast.png
+      - web/public/data/preore/forecast_series.json
+
+  - id: EXP-003
+    title: "Royer and Pastres 417/279 trout raceway benchmark and subset identity audit"
+    track: track1
+    status: verified
+    model_versions:
+      timestral_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+      timestral_28m: "mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47"
+      baselines: "P, S, OLS, X, X_res, AquaPatch"
+    dataset:
+      name: "Royer and Pastres raceway (696 h strict subset of Preore Campaign 1)"
+      source: "10.5281/zenodo.7309038 (cc-by-4.0)"
+      split: "Aligned 417 h dev plus val (312 h dev, 105 h val; val_start 2019-07-15T23:00:00Z) and 279 h test (test_start 2019-07-20T08:00:00Z)"
+      caveats:
+        - "Not an independent farm: exact 696 h UTC match against Preore Campaign 1 (0.0 mg/L outlet and inlet DO diff, 3.55e-15 C temp diff)."
+        - "Extra columns are daily VAKI_WEIGHT_g and LEO_BIOMASS_kg."
+        - "Abrupt operational shocks below 7.0 mg/L scored 0.0 percent pre onset recall."
+    seed: 42
+    key_metrics:
+      unit: "mg/L"
+      primary_horizon_h: 1
+      n_origins_1h: 278
+      winner_1h_model: "T1_28M"
+      winner_1h_mae: 0.4248
+      winner_1h_rmse: 0.6214
+      winner_6h_model: "T1_28M"
+      winner_6h_mae: 0.5012
+      persistence_1h_mae: 0.5151
+      matched_utc_rows_vs_preore_c1: 696
+      max_abs_oxygen_diff_mg_l: 0.0
+      max_abs_temp_diff_c: 3.552713678800501e-15
+      independent_farm: false
+    verdict: "T1_28M wins 1 h, 6 h, and 12 h MAE, and T0_28M wins 3 h and 24 h. Audit proves Royer is strictly a subset of Preore Campaign 1."
+    reproduction_command: ".venv/bin/python -m src.forecast.run_benchmark --config configs/royer.yaml --data data/royer.parquet --out results/royer_predictions.parquet --split test --only-evaluable-origins"
+    artifacts:
+      - configs/royer.yaml
+      - data/royer.parquet
+      - data/trout_manifest.csv
+      - results/royer_metrics.csv
+      - results/royer_predictions.parquet
+      - results/trout_comparison.json
+      - reports/trout_audit.md
+      - reports/trout_benchmark.md
+      - reports/figures/royer_forecast.png
+      - web/public/data/royer/forecast_series.json
+
+  - id: EXP-004
+    title: "Preore 20 min high frequency forecasting and offline proactive aeration replay"
+    track: track1
+    status: offline_replay
+    model_versions:
+      timestral_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+      timestral_28m: "mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47"
+      baselines: "P, S, OLS, X, X_res, AquaPatch"
+    dataset:
+      name: "Preore 20 min Campaign 3 raceway (4,954 contiguous ticks)"
+      source: "10.5281/zenodo.5907365 (cc-by-4.0)"
+      split: "Exact chronological 60/20/20 (2,972 dev, 991 val, 991 test; val_start 2020-08-11T22:00:00Z, test_start 2020-08-25T16:20:00Z)"
+      caveats:
+        - "Higher resolution source behind hourly Preore Campaign 3, not an independent farm relative to EXP-002."
+        - "Exit NO3 drifted up to 3,994.88 mg/L and is strictly excluded."
+        - "Aeration trigger replay is strictly offline (is_offline_replay: true) with a fixed 20 min valve ramp assumption, not closed loop physical validation."
+        - "Severe daytime shocks below 7.0 mg/L scored 0.0 percent pre onset recall (0 of 6 episodes)."
+    seed: 42
+    key_metrics:
+      unit: "mg/L"
+      primary_horizon_min: 20
+      n_origins_20m: 990
+      winner_20m_model: "T1_28M"
+      winner_20m_mae: 0.1918
+      winner_20m_rmse: 0.3802
+      winner_20m_coverage_80: 0.7707
+      t1_5m_20m_mae: 0.1957
+      persistence_20m_mae: 0.2124
+      replay_is_offline: true
+      replay_threshold_mg_l: 9.63
+      replay_episodes_total: 26
+      replay_reactive_preemption_rate: 0.0
+      replay_t1_28m_median_preemption_rate: 0.3846
+      replay_t1_28m_median_mean_lead_min: 42.0
+      replay_t1_28m_median_avoided_min: 160
+      replay_t1_28m_median_overhead_h_day: 0.218
+      replay_t1_28m_median_fa_day: 0.2906
+      replay_t1_28m_q10_preemption_rate: 1.0
+      replay_t1_28m_q10_mean_lead_min: 83.0769
+      replay_t1_28m_q10_avoided_min: 500
+      replay_t1_28m_q10_overhead_h_day: 3.9475
+      replay_t1_28m_q10_fa_day: 7.774
+    verdict: "T1_28M wins every horizon from 20 min to 180 min; 5M closely trails in half the CPU time. Offline replay shows meaningful preemption at 9.63 mg/L while confirming acute < 7.0 mg/L shocks still require fail safe alarms."
+    reproduction_command: ".venv/bin/python -m src.forecast.run_benchmark --config configs/preore_20min.yaml --data data/preore_20min.parquet --out results/preore_20min_predictions.parquet --split test --only-evaluable-origins && .venv/bin/python -m src.forecast.aeration_replay"
+    artifacts:
+      - configs/preore_20min.yaml
+      - data/preore_20min.parquet
+      - data/highfreq_manifest.csv
+      - results/preore_20min_metrics.csv
+      - results/preore_20min_predictions.parquet
+      - results/aeration_replay.json
+      - reports/highfreq_audit.md
+      - reports/highfreq_benchmark.md
+      - reports/figures/preore_20min_forecast.png
+      - reports/figures/aeration_replay.png
+      - web/public/data/aeration_replay.json
+      - web/public/data/preore_20min/forecast_series.json
+
+  - id: EXP-005
+    title: "Oman low cost IoT 5 min Nile tilapia pond high frequency benchmark"
+    track: track1
+    status: verified
+    model_versions:
+      timestral_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+      timestral_28m: "mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47"
+      baselines: "P, S, OLS, X, X_res, AquaPatch"
+    dataset:
+      name: "Oman IoT 5 min segment S3 (515 contiguous windows, 42.92 h)"
+      source: "10.3390/s26134242 (cc-by-4.0)"
+      split: "Exact chronological 60/20/20 (309 dev, 103 val, 103 test; val_start 2026-03-29T10:40:00Z, test_start 2026-03-29T19:15:00Z)"
+      caveats:
+        - "Analog galvanic probe exhibits high noise (MAD sigma 0.583 mg/L, 4.9x Preore)."
+        - "Operational flag columns are identically zero and excluded."
+        - "Short 42.92 h span limits test sample size to n=102 origins at 5 min."
+    seed: 42
+    key_metrics:
+      unit: "mg/L"
+      primary_horizon_min: 5
+      n_origins_5m: 102
+      winner_5m_model: "AquaPatch"
+      winner_5m_mae: 0.4371
+      ols_5m_mae: 0.4585
+      t0_28m_5m_mae: 0.4651
+      persistence_5m_mae: 0.4971
+      winner_15m_model: "OLS"
+      winner_15m_mae: 0.4875
+      winner_30m_model: "X"
+      winner_30m_mae: 0.4837
+      winner_60m_model: "T0"
+      winner_60m_mae: 0.4855
+    verdict: "AquaPatch wins 5 min MAE (0.4371 mg/L), OLS wins 15 min, X wins 30 min, and T0 wins 60 min; smoothing models substantially outperform Persistence under high analog sensor noise."
+    reproduction_command: ".venv/bin/python -m src.forecast.run_benchmark --config configs/iot_5min.yaml --data data/iot_5min.parquet --out results/iot_5min_predictions.parquet --split test --only-evaluable-origins"
+    artifacts:
+      - configs/iot_5min.yaml
+      - data/iot_5min.parquet
+      - data/highfreq_manifest.csv
+      - results/iot_5min_metrics.csv
+      - results/iot_5min_predictions.parquet
+      - reports/highfreq_audit.md
+      - reports/highfreq_benchmark.md
+      - reports/figures/iot_5min_forecast.png
+      - web/public/data/iot_5min/forecast_series.json
+
+  - id: EXP-006
+    title: "BoostCompTrack cross camera fish detector benchmark (OpenCV vs YOLOv8n plus ByteTrack)"
+    track: track2
+    status: verified
+    model_versions:
+      classical_baseline: "OpenCV plus Kalman tracker (calibrated on CS_train)"
+      finetuned_detector: "YOLOv8n (ultralytics>=8.4.268) plus two stage ByteTrack"
+    dataset:
+      name: "BoostCompTrack annotated underwater frames"
+      source: "10.5281/zenodo.16880877 (cc-by-4.0)"
+      split: "Strict recording session split: trained and tuned solely on CS_train (31 frames), evaluated untouched on TS_train (8 frames)"
+      caveats:
+        - "Standalone camera benchmark never paired with GIFAS or Preore water logs."
+        - "IDF1 is honestly omitted (null) because LabelMe group_id resets per frame."
+        - "Legacy pixtral-large-24-11 retired May 31, 2026; GA alternatives recorded as not_run_missing_api_key."
+    seed: 42
+    key_metrics:
+      ts_train_frames: 8
+      opencv_f1_50: 0.1326
+      opencv_precision_50: 0.2422
+      opencv_recall_50: 0.0913
+      opencv_count_mae: 55.12
+      opencv_latency_ms_per_frame: 64.2
+      yolo_bytetrack_f1_50: 0.5085
+      yolo_bytetrack_precision_50: 0.6448
+      yolo_bytetrack_recall_50: 0.4197
+      yolo_bytetrack_count_mae: 29.62
+      yolo_bytetrack_latency_ms_per_frame: 72.0
+      f1_improvement_multiplier: 3.83
+      count_mae_reduction_pct: 46.3
+      idf1: null
+    verdict: "Fine tuned YOLOv8n plus ByteTrack delivers a 3.83x F1 jump (0.1326 to 0.5085) and cuts count MAE by 46.3 percent on untouched cross camera TS_train frames."
+    reproduction_command: ".venv/bin/python -m src.vision.benchmark_vision"
+    artifacts:
+      - data/vision_manifest.csv
+      - results/vision_summary.json
+      - results/vision_activity.csv
+      - reports/vision.md
+      - reports/figures/vision_comparison.png
+      - reports/figures/vision_sample_annotated.png
+      - web/public/data/vision.json
+
+  - id: EXP-007
+    title: "UFFIA feeding appetite classification (5 fps baseline vs clean dedup 25 fps Timestral Ops)"
+    track: track2
+    status: verified
+    model_versions:
+      baseline_5fps: "OpenCV motion features plus RandomForestClassifier"
+      timestral_ops: "timestral-ops v0.2.1 (ea3727b1d693e161ba740e7473d1f3f25bc2f7ae) TimestralClassifier"
+      backbone_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+    dataset:
+      name: "UFFIA labeled overhead tank feeding demo clips (None, Weak, Medium, Strong)"
+      source: "FishMaster93/UFFIA_demopage commit ad46770b995b7fa8cb151f5af7dbb8856180b810"
+      split: "Per clip chronological split after 3 s intro gating (12 excluded_intro windows) with 5.0 s dropped embargo (61 train, 20 embargo, 24 test)"
+      caveats:
+        - "All four demo clips share the same fixed overhead indoor tank within 7 minutes on June 24, 2022; results are a same tank temporal upper bound."
+        - "Medium class yields only 1 test window after intro gating and embargo."
+        - "Raw 15 fps sampling suffers exact period 6 telecine duplication (frozen period 3 phase shortcut giving 1.0000 artifact); only deduplicated 25 fps metrics are valid."
+        - "Standalone behavioral benchmark never paired with sensor logs."
+    seed: 42
+    key_metrics:
+      baseline_5fps_rf_accuracy: 0.7917
+      baseline_5fps_rf_macro_f1: 0.7417
+      baseline_5fps_rf_cessation_auroc: 0.9375
+      baseline_5fps_rf_strong_auroc: 1.0
+      baseline_5fps_realtime_factor: 6.72
+      dedup_25fps_pure_accuracy: 0.9167
+      dedup_25fps_pure_macro_f1: 0.8662
+      dedup_25fps_pure_cessation_auroc: 0.9922
+      dedup_25fps_pure_strong_auroc: 1.0
+      dedup_25fps_rf_seq_stats_accuracy: 0.875
+      dedup_25fps_rf_seq_stats_macro_f1: 0.9059
+      dedup_25fps_diff_mean_accuracy: 0.9167
+      dedup_25fps_diff_mean_macro_f1: 0.9365
+      raw_15fps_telecine_shortcut_artifact_acc: 1.0
+    verdict: "Clean deduplicated 25 fps TimestralOps_5M_pure beats 5 fps RandomForest on accuracy (0.9167 vs 0.7917), macro F1 (0.8662 vs 0.7417), and cessation AUROC (0.9922 vs 0.9375). Telecine period 6 audit caught and isolated the 1.0000 raw 15 fps shortcut artifact. Adopted with mandatory cross tank pilot gate (ADR 0002)."
+    reproduction_command: ".venv/bin/python -m src.vision.feeding_benchmark && .venv/bin/python -m src.vision.feeding_timestral"
+    artifacts:
+      - data/feeding_manifest.csv
+      - results/feeding_windows.csv
+      - results/feeding_summary.json
+      - results/feeding_timestral_summary.json
+      - reports/feeding_appetite.md
+      - reports/feeding_timestral.md
+      - reports/figures/feeding_activity_timeline.png
+      - reports/figures/feeding_confusion.png
+      - reports/figures/feeding_timestral_comparison.png
+      - web/public/data/timestral_ops.json
+      - web/public/data/track2_camera.json
+
+  - id: EXP-008
+    title: "BoostCompTrack 40 s continuous school tracking and anomaly safety net stress test"
+    track: track2
+    status: offline_fault_injection
+    model_versions:
+      detector_tracker: "YOLOv8n plus two stage ByteTrack (200 frames at 5.0 fps)"
+      anomaly_models: "MAD drift detector plus IsolationForest (fit on seconds 0 to 19)"
+    dataset:
+      name: "BoostCompTrack continuous 40 s underwater AVI"
+      source: "10.5281/zenodo.16880877 (cc-by-4.0)"
+      split: "Seconds 0 to 19 baseline fit, seconds 20 to 39 normal false alarm evaluation, onset at second 26 for offline fault injections"
+      caveats:
+        - "Standalone camera clip never paired with sensor logs."
+        - "Fault injections are strictly offline synthetic perturbations (is_offline_fault_injection: true), not real field hypoxia."
+        - "Baseline drift confounds onset second across scenarios."
+    seed: 42
+    key_metrics:
+      unique_confirmed_tracks: 824
+      mean_track_duration_s: 2.36
+      max_track_duration_s: 24.6
+      stage1_matches: 6389
+      stage2_recoveries: 2514
+      stage2_recovery_share: 0.2824
+      normal_mad_only_false_alarms_of_20: 11
+      normal_isoforest_only_false_alarms_of_20: 0
+      inlet_piling_shift_injected_peak_z: 10.6607
+      panic_burst_shock_injected_peak_z: 8.1961
+      surface_crowding_ramp_injected_peak_z: 15.4867
+      sudden_freeze_lethargy_injected_peak_z: 2.7069
+      sudden_freeze_lethargy_injected_detected: false
+      effective_cpu_fps: 3.6
+    verdict: "Tracking sustains 824 confirmed tracks (max 24.60 s) with 28.24 percent Stage 2 occlusion recovery. IsolationForest avoids false alarms on normal drift (0 of 20 vs 11 of 20 MAD), and three of four fault injections break cleanly above drift while sudden_freeze_lethargy remains undetected on the injected channel."
+    reproduction_command: ".venv/bin/python -m src.vision.continuous_anomaly"
+    artifacts:
+      - data/continuous_video_manifest.csv
+      - results/continuous_tracks.csv
+      - results/anomaly_summary.json
+      - reports/continuous_anomaly.md
+      - reports/figures/continuous_school_timeline.png
+      - reports/figures/anomaly_sensitivity.png
+      - web/public/data/track2_camera.json
+
+  - id: EXP-009
+    title: "Preore 20 min causal pre onset low oxygen event classification"
+    track: track1
+    status: verified
+    model_versions:
+      timestral_ops: "timestral-ops v0.2.1 (ea3727b1d693e161ba740e7473d1f3f25bc2f7ae) TimestralClassifier"
+      backbone_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+      reference_regression: "T1_28M (mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47)"
+      baseline: "SummaryStats_LogReg"
+    dataset:
+      name: "Preore 20 min Campaign 3 raceway (causal dual_causal multivariate windows)"
+      source: "10.5281/zenodo.5907365 (cc-by-4.0)"
+      split: "Chronological 60/20/20 (2,938 dev eligible, 988 val eligible, 988 test eligible origins; 9,880 test rows across shifts)"
+      caveats:
+        - "Acute < 7.0 mg/L threshold skipped due to extreme event scarcity."
+        - "Per window z normalization (global_norm=False and RawMultiScaleConvExtractor) discards absolute DO(t) minus threshold distance in mg/L."
+        - "Verified strictly causal: 0.0 future mutation diff across 496 mutated future rows."
+    seed: 42
+    key_metrics:
+      mutation_invariance_passed: true
+      mutation_max_abs_diff: 0.0
+      p10_threshold_mg_l: 9.63
+      p10_t1_28m_reg_auroc: 0.8596
+      p10_t1_28m_reg_pr_auc: 0.5169
+      p10_summary_stats_logreg_auroc: 0.7951
+      p10_timestral_ops_pure_auroc: 0.6785
+      p10_timestral_ops_pure_pr_auc: 0.2151
+      p10_timestral_ops_hybrid_auroc: 0.6438
+      op_8_5_threshold_mg_l: 8.5
+      op_8_5_t1_28m_reg_auroc: 0.836
+      op_8_5_summary_stats_logreg_auroc: 0.7954
+      op_8_5_timestral_ops_pure_auroc: 0.6965
+      op_8_5_timestral_ops_hybrid_auroc: 0.7007
+    verdict: "Honest loss for TimestralClassifier against T1_28M regression (0.6785 vs 0.8596 AUROC at 9.63 mg/L; 0.6965 vs 0.8360 at 8.50 mg/L). Rejected for threshold crossing alerts in favor of probabilistic regression (ADR 0002)."
+    reproduction_command: ".venv/bin/python -m src.forecast.event_classifier"
+    artifacts:
+      - data/preore_20min.parquet
+      - results/event_classifier_summary.json
+      - results/event_classifier_predictions.parquet
+      - reports/event_classification.md
+      - reports/figures/event_classifier_roc.png
+      - web/public/data/timestral_ops.json
+
+  - id: EXP-010
+    title: "Bidirectional retrospective probe gap imputation benchmark"
+    track: cross_cutting
+    status: offline_retrospective
+    model_versions:
+      timestral_ops: "timestral-ops v0.2.1 (ea3727b1d693e161ba740e7473d1f3f25bc2f7ae) TimestralImputer"
+      backbone_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+      backbone_28m: "mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47"
+      baselines: "linear_interpolation, timestral_5m_forward"
+    dataset:
+      name: "PREORE_20M (mg/L) and GIFAS (pct_sat) masked outage blocks (16, 32, 64 steps)"
+      source: "10.5281/zenodo.5907365 and 10.5281/zenodo.5870744 (cc-by-4.0)"
+      split: "8 masked blocks per dataset and gap length slice (48 total block checks per method across 6 slices)"
+      caveats:
+        - "Strictly retrospective offline only (strictly_retrospective_offline_only: true): reads observations after each gap."
+        - "Must never be run upstream of causal forecasting, early warning, or live control loops."
+    seed: 42
+    key_metrics:
+      strictly_retrospective_offline_only: true
+      all_assertions_passed: true
+      slice_wins_over_linear_and_forward: "6/6"
+      preore_20m_gap16_5m_bidir_mae: 0.4425
+      preore_20m_gap16_linear_mae: 0.4487
+      preore_20m_gap32_5m_bidir_mae: 0.4695
+      preore_20m_gap32_linear_mae: 0.5006
+      preore_20m_gap64_5m_bidir_mae: 0.6169
+      preore_20m_gap64_linear_mae: 0.753
+      preore_20m_gap64_5m_bidir_reduction_vs_linear_pct: 18.07
+      gifas_gap16_5m_bidir_mae: 1.8896
+      gifas_gap16_linear_mae: 2.5947
+      gifas_gap16_5m_bidir_reduction_vs_linear_pct: 27.17
+      gifas_gap32_5m_bidir_mae: 1.9578
+      gifas_gap32_linear_mae: 2.4366
+      gifas_gap64_28m_bidir_mae: 2.3651
+      gifas_gap64_linear_mae: 2.8009
+      recommended_cpu_default: "timestral_ops_5m_bidir (~0.09 to 0.12 s/block)"
+    verdict: "Bidirectional TimestralImputer wins 6 of 6 slices over both linear interpolation and forward only 5M across PREORE_20M and GIFAS. Adopted strictly offline for historical gap recovery and compliance logs (ADR 0002)."
+    reproduction_command: ".venv/bin/python -m src.eval.imputation_benchmark"
+    artifacts:
+      - data/preore_20min.parquet
+      - data/paired.parquet
+      - results/imputation_summary.json
+      - results/imputation_metrics.csv
+      - reports/imputation_benchmark.md
+      - reports/figures/imputation_comparison.png
+      - web/public/data/timestral_ops.json

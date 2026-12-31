@@ -160,3 +160,12 @@ Studio features:
 * [reports/benchmark.md](reports/benchmark.md)
 * [reports/trout_benchmark.md](reports/trout_benchmark.md)
 * [reports/vision.md](reports/vision.md)
+
+## Repository workflow and governance
+
+* [CONTRIBUTING.md](CONTRIBUTING.md) (branch naming, Conventional Commits, pull request workflow, local hooks, and causality rules)
+* [CHANGELOG.md](CHANGELOG.md) (release history and scientific findings for `v0.1.0`)
+* [experiments/README.md](experiments/README.md) (index of all 10 verified experiments backed by [experiments/registry.yaml](experiments/registry.yaml))
+* [docs/decisions/README.md](docs/decisions/README.md) (Architecture Decision Records covering the Dual Track pivot and selective `timestral-ops` adoption)
+* [.github/workflows/ci.yml](.github/workflows/ci.yml) and [.github/workflows/release.yml](.github/workflows/release.yml) (automated Python, web, and release checks)
+* [scripts/setup_github_repo.sh](scripts/setup_github_repo.sh) (opt in bootstrap helper for creating the remote repository and applying [.github/ruleset-main.json](.github/ruleset-main.json))
