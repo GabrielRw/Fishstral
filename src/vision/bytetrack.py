@@ -47,19 +47,17 @@ class ByteTrackConfig:
 def _compute_iou_matrix(boxes_a: np.ndarray, boxes_b: np.ndarray) -> np.ndarray:
     if len(boxes_a) == 0 or len(boxes_b) == 0:
         return np.zeros((len(boxes_a), len(boxes_b)), dtype=np.float32)
-    xa1 = np.maximum(boxes_a[:, None, 0], boxes_b[None, :, 0])
-    ya1 = np.maximum(boxes_a[:, None, 1], boxes_b[None, :, 1])
-    xa2 = np.minimum(boxes_a[:, None, 2], boxes_b[None, :, 2])
-    ya2 = np.minimum(boxes_a[:, None, 3], boxes_b[None, :, 3])
+    a: Any = boxes_a
+    b: Any = boxes_b
+    xa1 = np.maximum(a[:, None, 0], b[None, :, 0])
+    ya1 = np.maximum(a[:, None, 1], b[None, :, 1])
+    xa2 = np.minimum(a[:, None, 2], b[None, :, 2])
+    ya2 = np.minimum(a[:, None, 3], b[None, :, 3])
     inter = np.maximum(0.0, xa2 - xa1) * np.maximum(0.0, ya2 - ya1)
-    area_a = np.maximum(0.0, boxes_a[:, 2] - boxes_a[:, 0]) * np.maximum(
-        0.0, boxes_a[:, 3] - boxes_a[:, 1]
-    )
-    area_b = np.maximum(0.0, boxes_b[:, 2] - boxes_b[:, 0]) * np.maximum(
-        0.0, boxes_b[:, 3] - boxes_b[:, 1]
-    )
+    area_a = np.maximum(0.0, a[:, 2] - a[:, 0]) * np.maximum(0.0, a[:, 3] - a[:, 1])
+    area_b = np.maximum(0.0, b[:, 2] - b[:, 0]) * np.maximum(0.0, b[:, 3] - b[:, 1])
     union = area_a[:, None] + area_b[None, :] - inter
-    return np.where(union > 0.0, inter / union, 0.0).astype(np.float32)
+    return np.asarray(np.where(union > 0.0, inter / union, 0.0), dtype=np.float32)
 
 
 def _xyxy_to_cxcywh(box: np.ndarray) -> np.ndarray:
