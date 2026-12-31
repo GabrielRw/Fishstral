@@ -2,6 +2,10 @@ data/raw/
 .venv/
 __pycache__/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+*.egg-info/
 web/node_modules/
 web/dist/
 .DS_Store

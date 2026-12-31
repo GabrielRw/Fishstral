@@ -21,7 +21,7 @@ import csv
 import json
 import math
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,8 +29,8 @@ import cv2
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
@@ -235,7 +235,9 @@ def extract_clip_windows(
 
         total_flow_energy = float(mag_sum_spatial.sum())
         top_third_energy = float(mag_sum_spatial[:top_cut, :].sum())
-        top_third_share = float(top_third_energy / total_flow_energy) if total_flow_energy > 1e-12 else 0.0
+        top_third_share = (
+            float(top_third_energy / total_flow_energy) if total_flow_energy > 1e-12 else 0.0
+        )
         grid_entropy = compute_grid_entropy(mag_sum_spatial, grid_h=3, grid_w=3)
 
         lap_arr = np.asarray(lap_energies, dtype=np.float64)
@@ -275,11 +277,13 @@ def extract_clip_windows(
     # using both luminance (>= 60.0) and sharpness (>= 50% of steady state
     # Laplacian energy among bright frames). Zero labels touched.
     window_luma_ok = [bool(r["frame_luma_min"] >= INTRO_LUMA_THRESHOLD) for r in rows]
-    bright_laps = [r["lap_energy_min"] for r, ok in zip(rows, window_luma_ok) if ok]
+    bright_laps = [r["lap_energy_min"] for r, ok in zip(rows, window_luma_ok, strict=True) if ok]
     sharpness_thresh = 0.5 * float(np.median(bright_laps)) if bright_laps else 0.0
     first_valid_sec = None
     for r in rows:
-        is_clean = bool(r["frame_luma_min"] >= INTRO_LUMA_THRESHOLD and r["lap_energy_min"] >= sharpness_thresh)
+        is_clean = bool(
+            r["frame_luma_min"] >= INTRO_LUMA_THRESHOLD and r["lap_energy_min"] >= sharpness_thresh
+        )
         r["is_valid_footage"] = is_clean
         if first_valid_sec is None and is_clean:
             first_valid_sec = int(r["second_idx"])
@@ -343,7 +347,9 @@ def assign_chronological_splits(
             )
 
         train_mask = valid_mask & (df["second_idx"] < embargo_start)
-        embargo_mask = valid_mask & (df["second_idx"] >= embargo_start) & (df["second_idx"] < embargo_end)
+        embargo_mask = (
+            valid_mask & (df["second_idx"] >= embargo_start) & (df["second_idx"] < embargo_end)
+        )
         test_mask = valid_mask & (df["second_idx"] >= embargo_end)
 
         df.loc[train_mask, "split"] = "train"
@@ -367,7 +373,9 @@ def assign_chronological_splits(
         min_test_start = float(test_df["window_start_s"].min())
         gap_end_to_start = min_test_start - max_train_end
         gap_start_to_start = min_test_start - max_train_start
-        assert len(embargo_df) == embargo_seconds, f"Expected {embargo_seconds}s embargo in {clip_id}"
+        assert len(embargo_df) == embargo_seconds, (
+            f"Expected {embargo_seconds}s embargo in {clip_id}"
+        )
         assert gap_end_to_start >= 5.0, f"Gap < 5.0s in {clip_id}: {gap_end_to_start}"
 
         per_clip[clip_id] = {
@@ -380,7 +388,10 @@ def assign_chronological_splits(
             "test_windows": int(len(test_df)),
             "intro_range_s": [0.0, float(first_sec)] if first_sec > 0 else [],
             "train_range_s": [float(train_df["window_start_s"].min()), max_train_end],
-            "embargo_range_s": [float(embargo_df["window_start_s"].min()), float(embargo_df["window_end_s"].max())],
+            "embargo_range_s": [
+                float(embargo_df["window_start_s"].min()),
+                float(embargo_df["window_end_s"].max()),
+            ],
             "test_range_s": [min_test_start, float(test_df["window_end_s"].max())],
             "max_train_end_s": max_train_end,
             "min_test_start_s": min_test_start,
@@ -453,7 +464,9 @@ def predict_four_class_from_thresholds(values: np.ndarray, info: dict[str, Any])
 
 def evaluate_multiclass(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
     acc = float(accuracy_score(y_true, y_pred))
-    macro_f1 = float(f1_score(y_true, y_pred, labels=[0, 1, 2, 3], average="macro", zero_division=0))
+    macro_f1 = float(
+        f1_score(y_true, y_pred, labels=[0, 1, 2, 3], average="macro", zero_division=0)
+    )
     prec, rec, f1, sup = precision_recall_fscore_support(
         y_true, y_pred, labels=[0, 1, 2, 3], average=None, zero_division=0
     )
@@ -505,7 +518,9 @@ def plot_confusion_and_binary(
             "axes.labelsize": 10,
         }
     )
-    fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.9), gridspec_kw={"width_ratios": [1.0, 1.0, 1.25]})
+    fig, axes = plt.subplots(
+        1, 3, figsize=(15.5, 4.9), gridspec_kw={"width_ratios": [1.0, 1.0, 1.25]}
+    )
     fig.patch.set_facecolor("white")
 
     model_panels = [
@@ -514,11 +529,11 @@ def plot_confusion_and_binary(
     ]
     cmap = plt.cm.Blues
 
-    for ax, (key, title) in zip(axes[:2], model_panels):
+    for ax, (key, title) in zip(axes[:2], model_panels, strict=True):
         cm = np.asarray(eval_results[key]["confusion_matrix"], dtype=int)
         row_sums = np.maximum(cm.sum(axis=1, keepdims=True), 1)
         cm_norm = cm / row_sums
-        im = ax.imshow(cm_norm, cmap=cmap, vmin=0.0, vmax=1.0)
+        ax.imshow(cm_norm, cmap=cmap, vmin=0.0, vmax=1.0)
         ax.set_xticks(range(4))
         ax.set_yticks(range(4))
         ax.set_xticklabels(CLASSES)
@@ -533,7 +548,16 @@ def plot_confusion_and_binary(
                 val = cm[r, c]
                 frac = cm_norm[r, c]
                 color = "white" if frac >= 0.55 else "#1a202c"
-                ax.text(c, r, f"{val}\n({frac:.0%})", ha="center", va="center", color=color, fontsize=9.2, fontweight="bold" if val > 0 else "normal")
+                ax.text(
+                    c,
+                    r,
+                    f"{val}\n({frac:.0%})",
+                    ha="center",
+                    va="center",
+                    color=color,
+                    fontsize=9.2,
+                    fontweight="bold" if val > 0 else "normal",
+                )
 
     # Right panel: Binary AUROC and F1 comparison bar chart.
     ax_bar = axes[2]
@@ -542,15 +566,27 @@ def plot_confusion_and_binary(
     x = np.arange(len(model_keys))
     w = 0.20
 
-    cess_auroc = [binary_results["feeding_vs_cessation"][m]["feeding_positive"]["auroc"] for m in model_keys]
-    cess_f1 = [binary_results["feeding_vs_cessation"][m]["cessation_positive"]["f1"] for m in model_keys]
+    cess_auroc = [
+        binary_results["feeding_vs_cessation"][m]["feeding_positive"]["auroc"] for m in model_keys
+    ]
+    cess_f1 = [
+        binary_results["feeding_vs_cessation"][m]["cessation_positive"]["f1"] for m in model_keys
+    ]
     str_auroc = [binary_results["strong_vs_reduced"][m]["auroc"] for m in model_keys]
     str_f1 = [binary_results["strong_vs_reduced"][m]["f1"] for m in model_keys]
 
     b1 = ax_bar.bar(x - 1.5 * w, cess_auroc, width=w, label="Feed vs Cess AUROC", color="#1d4e89")
     b2 = ax_bar.bar(x - 0.5 * w, cess_f1, width=w, label="Cessation (None) F1", color="#4d9de0")
     b3 = ax_bar.bar(x + 0.5 * w, str_auroc, width=w, label="Strong vs Red AUROC", color="#2a9d8f")
-    b4 = ax_bar.bar(x + 1.5 * w, str_f1, width=w, label="Strong Frenzy F1", color="#e9c46a", edgecolor="#6b5c22", linewidth=0.5)
+    b4 = ax_bar.bar(
+        x + 1.5 * w,
+        str_f1,
+        width=w,
+        label="Strong Frenzy F1",
+        color="#e9c46a",
+        edgecolor="#6b5c22",
+        linewidth=0.5,
+    )
 
     for bars in (b1, b2, b3, b4):
         for bar in bars:
@@ -624,7 +660,7 @@ def plot_activity_timeline(
     flow_ymax = float(flow_valid.max()) * 1.28
     splash_ymax = float(splash_valid.max()) * 1.28
 
-    for ax, (clip_id, label, _) in zip(axes.ravel(), CLIP_SPECS):
+    for ax, (clip_id, label, _) in zip(axes.ravel(), CLIP_SPECS, strict=False):
         sub_all = df[df["clip_id"] == clip_id].sort_values("second_idx")
         sub = sub_all[sub_all["split"] != "excluded_intro"]
         t = sub["window_start_s"].to_numpy() + 0.5
@@ -638,12 +674,39 @@ def plot_activity_timeline(
         te_start, te_end = info["test_range_s"]
 
         if intro_range:
-            ax.axvspan(intro_range[0], intro_range[1], facecolor="#e2e8f0", alpha=0.85, hatch="xxx", edgecolor="#64748b", linewidth=0.4, zorder=0)
+            ax.axvspan(
+                intro_range[0],
+                intro_range[1],
+                facecolor="#e2e8f0",
+                alpha=0.85,
+                hatch="xxx",
+                edgecolor="#64748b",
+                linewidth=0.4,
+                zorder=0,
+            )
         ax.axvspan(tr_start, tr_end, facecolor="#dbeafe", alpha=0.55, zorder=0)
-        ax.axvspan(em_start, em_end, facecolor="#fed7aa", alpha=0.65, hatch="///", edgecolor="#c2410c", linewidth=0.4, zorder=0)
+        ax.axvspan(
+            em_start,
+            em_end,
+            facecolor="#fed7aa",
+            alpha=0.65,
+            hatch="///",
+            edgecolor="#c2410c",
+            linewidth=0.4,
+            zorder=0,
+        )
         ax.axvspan(te_start, te_end, facecolor="#dcfce7", alpha=0.55, zorder=0)
 
-        ax.plot(t, flow, color=colors[label], linewidth=2.0, marker="o", markersize=3.5, label="Flow mean (px/step)", zorder=3)
+        ax.plot(
+            t,
+            flow,
+            color=colors[label],
+            linewidth=2.0,
+            marker="o",
+            markersize=3.5,
+            label="Flow mean (px/step)",
+            zorder=3,
+        )
         ax.set_ylim(0.0, flow_ymax)
         ax.set_xlim(0.0, te_end)
         ax.set_ylabel("Flow mean (px/step)", color=colors[label])
@@ -652,7 +715,18 @@ def plot_activity_timeline(
         ax.grid(axis="y", linestyle=":", alpha=0.45)
 
         ax2 = ax.twinx()
-        ax2.plot(t, splash, color="#0d9488", linewidth=1.6, linestyle="-.", marker="s", markersize=2.8, alpha=0.9, label="Splash energy (Lap delta)", zorder=2)
+        ax2.plot(
+            t,
+            splash,
+            color="#0d9488",
+            linewidth=1.6,
+            linestyle="-.",
+            marker="s",
+            markersize=2.8,
+            alpha=0.9,
+            label="Splash energy (Lap delta)",
+            zorder=2,
+        )
         ax2.set_ylim(0.0, splash_ymax)
         ax2.set_ylabel("Splash energy", color="#0f766e")
         ax2.tick_params(axis="y", labelcolor="#0f766e")
@@ -666,28 +740,99 @@ def plot_activity_timeline(
         ax2.spines["top"].set_visible(False)
 
         if intro_range:
-            ax.text((intro_range[0] + intro_range[1]) / 2, flow_ymax * 0.96, "Intro", ha="center", va="top", fontsize=6.6, color="#334155", fontweight="bold")
-        ax.text((tr_start + tr_end) / 2, flow_ymax * 0.96, "Train", ha="center", va="top", fontsize=8.0, color="#1e3a8a", fontweight="bold")
-        ax.text((em_start + em_end) / 2, flow_ymax * 0.96, "5 s\nEmb.", ha="center", va="top", fontsize=7.0, color="#9a3412", fontweight="bold")
+            ax.text(
+                (intro_range[0] + intro_range[1]) / 2,
+                flow_ymax * 0.96,
+                "Intro",
+                ha="center",
+                va="top",
+                fontsize=6.6,
+                color="#334155",
+                fontweight="bold",
+            )
+        ax.text(
+            (tr_start + tr_end) / 2,
+            flow_ymax * 0.96,
+            "Train",
+            ha="center",
+            va="top",
+            fontsize=8.0,
+            color="#1e3a8a",
+            fontweight="bold",
+        )
+        ax.text(
+            (em_start + em_end) / 2,
+            flow_ymax * 0.96,
+            "5 s\nEmb.",
+            ha="center",
+            va="top",
+            fontsize=7.0,
+            color="#9a3412",
+            fontweight="bold",
+        )
         te_label = "Test" if (te_end - te_start) >= 4 else "T"
-        ax.text((te_start + te_end) / 2, flow_ymax * 0.96, te_label, ha="center", va="top", fontsize=7.6, color="#14532d", fontweight="bold")
+        ax.text(
+            (te_start + te_end) / 2,
+            flow_ymax * 0.96,
+            te_label,
+            ha="center",
+            va="top",
+            fontsize=7.6,
+            color="#14532d",
+            fontweight="bold",
+        )
 
     legend_handles = [
-        mpatches.Patch(facecolor="#e2e8f0", edgecolor="#64748b", hatch="xxx", alpha=0.85, label="Excluded intro card / fade"),
-        mpatches.Patch(facecolor="#dbeafe", edgecolor="#93c5fd", alpha=0.75, label="Train (first 60% valid)"),
-        mpatches.Patch(facecolor="#fed7aa", edgecolor="#c2410c", hatch="///", alpha=0.75, label="Embargo (5 s dropped)"),
-        mpatches.Patch(facecolor="#dcfce7", edgecolor="#86efac", alpha=0.75, label="Test (chronological tail)"),
-        plt.Line2D([0], [0], color="#1f2937", lw=2.0, marker="o", ms=4, label="Flow mean (left axis)"),
-        plt.Line2D([0], [0], color="#0d9488", lw=1.6, ls="-.", marker="s", ms=3.5, label="Splash energy (right axis)"),
+        mpatches.Patch(
+            facecolor="#e2e8f0",
+            edgecolor="#64748b",
+            hatch="xxx",
+            alpha=0.85,
+            label="Excluded intro card / fade",
+        ),
+        mpatches.Patch(
+            facecolor="#dbeafe", edgecolor="#93c5fd", alpha=0.75, label="Train (first 60% valid)"
+        ),
+        mpatches.Patch(
+            facecolor="#fed7aa",
+            edgecolor="#c2410c",
+            hatch="///",
+            alpha=0.75,
+            label="Embargo (5 s dropped)",
+        ),
+        mpatches.Patch(
+            facecolor="#dcfce7", edgecolor="#86efac", alpha=0.75, label="Test (chronological tail)"
+        ),
+        plt.Line2D(
+            [0], [0], color="#1f2937", lw=2.0, marker="o", ms=4, label="Flow mean (left axis)"
+        ),
+        plt.Line2D(
+            [0],
+            [0],
+            color="#0d9488",
+            lw=1.6,
+            ls="-.",
+            marker="s",
+            ms=3.5,
+            label="Splash energy (right axis)",
+        ),
     ]
-    fig.legend(handles=legend_handles, loc="lower center", ncol=3, fontsize=8.8, frameon=True, facecolor="white", bbox_to_anchor=(0.5, -0.02))
+    fig.legend(
+        handles=legend_handles,
+        loc="lower center",
+        ncol=3,
+        fontsize=8.8,
+        frameon=True,
+        facecolor="white",
+        bbox_to_anchor=(0.5, -0.02),
+    )
     fig.suptitle(
         f"UFFIA 1 s School Level Optical Flow and Splash Energy Timelines (Train p90 Pixel Burst = {burst_threshold:.2f} px)",
         fontsize=12.8,
         fontweight="bold",
         y=1.00,
     )
-    plt.tight_layout(rect=[0.0, 0.06, 1.0, 0.98])
+    plt.tight_layout(rect=(0.0, 0.06, 1.0, 0.98))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=200, bbox_inches="tight", facecolor="white")
     plt.close(fig)
@@ -719,7 +864,9 @@ def run_benchmark(
         )
 
     df = pd.DataFrame(all_rows)
-    df, split_info = assign_chronological_splits(df, train_frac=TRAIN_FRAC, embargo_seconds=EMBARGO_SECONDS)
+    df, split_info = assign_chronological_splits(
+        df, train_frac=TRAIN_FRAC, embargo_seconds=EMBARGO_SECONDS
+    )
 
     # Derive optical flow burst threshold strictly from train split pixels.
     train_indices = df.index[df["split"] == "train"].tolist()
@@ -833,14 +980,26 @@ def run_benchmark(
             "fit_ms": round(lr_fit_ms, 3),
             "test_predict_ms_total": round(lr_pred_ms, 3),
             "test_predict_ms_per_window": round(lr_pred_ms / len(X_test), 4),
-            "hyperparameters": {"scaler": "StandardScaler", "class_weight": "balanced", "C": 1.0, "max_iter": 2000, "random_state": RANDOM_SEED},
+            "hyperparameters": {
+                "scaler": "StandardScaler",
+                "class_weight": "balanced",
+                "C": 1.0,
+                "max_iter": 2000,
+                "random_state": RANDOM_SEED,
+            },
         },
         "random_forest": {
             **evaluate_multiclass(y_test, rf_pred),
             "fit_ms": round(rf_fit_ms, 3),
             "test_predict_ms_total": round(rf_pred_ms, 3),
             "test_predict_ms_per_window": round(rf_pred_ms / len(X_test), 4),
-            "hyperparameters": {"n_estimators": 200, "max_depth": 6, "min_samples_leaf": 2, "class_weight": "balanced", "random_state": RANDOM_SEED},
+            "hyperparameters": {
+                "n_estimators": 200,
+                "max_depth": 6,
+                "min_samples_leaf": 2,
+                "class_weight": "balanced",
+                "random_state": RANDOM_SEED,
+            },
         },
     }
 
@@ -928,12 +1087,16 @@ def run_benchmark(
         "flow_mean_baseline": evaluate_binary(
             y_strong_true,
             flow_test_vals[sub_mask],
-            (flow_test_vals[sub_mask] >= flow_thresh_info["strong_vs_reduced_threshold"]).astype(int),
+            (flow_test_vals[sub_mask] >= flow_thresh_info["strong_vs_reduced_threshold"]).astype(
+                int
+            ),
         ),
         "diff_mean_baseline": evaluate_binary(
             y_strong_true,
             diff_test_vals[sub_mask],
-            (diff_test_vals[sub_mask] >= diff_thresh_info["strong_vs_reduced_threshold"]).astype(int),
+            (diff_test_vals[sub_mask] >= diff_thresh_info["strong_vs_reduced_threshold"]).astype(
+                int
+            ),
         ),
         "logistic_regression": evaluate_binary(y_strong_true, lr_strong_score, lr_strong_pred),
         "random_forest": evaluate_binary(y_strong_true, rf_strong_score, rf_strong_pred),
@@ -973,10 +1136,10 @@ def run_benchmark(
             }
         )
     feature_importance_ranked_rf = sorted(
-        feature_importance_rows, key=lambda r: r["rf_gini_importance"], reverse=True
+        feature_importance_rows, key=lambda r: float(str(r["rf_gini_importance"])), reverse=True
     )
     feature_importance_ranked_lr = sorted(
-        feature_importance_rows, key=lambda r: r["lr_mean_abs_std_coef"], reverse=True
+        feature_importance_rows, key=lambda r: float(str(r["lr_mean_abs_std_coef"])), reverse=True
     )
 
     # Feature summary statistics by label (descriptive across full clips, plus train only).
@@ -986,7 +1149,10 @@ def run_benchmark(
         for cls_name in CLASSES:
             sub = subset[subset["label"] == cls_name]
             stats_map[cls_name] = {
-                feat: {"mean": round(float(sub[feat].mean()), 5), "std": round(float(sub[feat].std(ddof=0)), 5)}
+                feat: {
+                    "mean": round(float(sub[feat].mean()), 5),
+                    "std": round(float(sub[feat].std(ddof=0)), 5),
+                }
                 for feat in FEATURE_COLUMNS
             }
         per_class_feature_means[split_name] = stats_map
@@ -1021,7 +1187,7 @@ def run_benchmark(
 
     commit_sha = next(iter(manifest_meta.values()), {}).get("version", "unknown")
     summary = {
-        "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source_repo": "FishMaster93/UFFIA_demopage",
         "source_commit_sha": commit_sha,
         "paper_citation": "Cui et al., Multimodal Fish Feeding Intensity Assessment in Aquaculture (arXiv:2309.05058, Zenodo 11059975)",
@@ -1060,7 +1226,9 @@ def run_benchmark(
 
     print("\nSummary written to", summary_json)
     print(f"Burst threshold (train p90): {burst_threshold:.4f} px/step")
-    print(f"Splits: train={split_info['train_windows']}, embargo={split_info['embargo_windows']}, test={split_info['test_windows']}")
+    print(
+        f"Splits: train={split_info['train_windows']}, embargo={split_info['embargo_windows']}, test={split_info['test_windows']}"
+    )
     for m in ("flow_mean_baseline", "diff_mean_baseline", "logistic_regression", "random_forest"):
         c = classifiers_eval[m]
         fc = feed_cess_results[m]["feeding_positive"]
@@ -1078,7 +1246,9 @@ def run_benchmark(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run UFFIA school level feeding intensity benchmark.")
+    parser = argparse.ArgumentParser(
+        description="Run UFFIA school level feeding intensity benchmark."
+    )
     parser.add_argument("--raw-dir", type=Path, default=RAW_VIDEO_DIR)
     parser.add_argument("--windows-csv", type=Path, default=WINDOWS_CSV)
     parser.add_argument("--summary-json", type=Path, default=SUMMARY_JSON)

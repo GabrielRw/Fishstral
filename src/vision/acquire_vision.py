@@ -13,9 +13,9 @@ import csv
 import hashlib
 import os
 import zipfile
-from datetime import datetime, timezone
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterable
 
 import httpx
 
@@ -105,9 +105,7 @@ def download_file(url: str, dest: Path, expected_size: int | None = None) -> Non
                     out.write(chunk)
                     written += len(chunk)
     if expected_size is not None and written != expected_size:
-        raise ValueError(
-            f"Size mismatch for {dest.name}: expected {expected_size}, got {written}"
-        )
+        raise ValueError(f"Size mismatch for {dest.name}: expected {expected_size}, got {written}")
     os.replace(tmp_path, dest)
 
 
@@ -136,7 +134,7 @@ def acquire_archives(
     version = str(meta.get("metadata", {}).get("version", "1.0"))
     license_id = str(meta.get("metadata", {}).get("license", {}).get("id", "unknown"))
     files_by_key = {f["key"]: f for f in meta.get("files", [])}
-    retrieved_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    retrieved_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     raw_dir.mkdir(parents=True, exist_ok=True)
     extracted_root = raw_dir / "extracted"
@@ -177,9 +175,7 @@ def acquire_archives(
 
         md5_hex, sha256_hex = compute_hashes(zip_path)
         if expected_md5 and md5_hex != expected_md5:
-            raise ValueError(
-                f"MD5 mismatch for {key}: expected {expected_md5}, got {md5_hex}"
-            )
+            raise ValueError(f"MD5 mismatch for {key}: expected {expected_md5}, got {md5_hex}")
         print(f"[verified] {key}: md5={md5_hex} sha256={sha256_hex[:16]}...")
 
         rel_zip = os.path.relpath(zip_path, repo_root)

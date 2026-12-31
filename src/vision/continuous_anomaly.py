@@ -21,7 +21,7 @@ import json
 import math
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -44,12 +44,8 @@ VIDEO_FILENAME = (
     "B2Ave_cAIge.avi-0000_00h02m40s_00h00m40s_win.avi"
 )
 VIDEO_PATH = REPO_ROOT / "data" / "raw" / "vision" / "continuous" / VIDEO_FILENAME
-VIDEO_URL_WEB = (
-    f"https://zenodo.org/records/16880877/files/{VIDEO_FILENAME}?download=1"
-)
-VIDEO_URL_API = (
-    f"https://zenodo.org/api/records/16880877/files/{VIDEO_FILENAME}/content"
-)
+VIDEO_URL_WEB = f"https://zenodo.org/records/16880877/files/{VIDEO_FILENAME}?download=1"
+VIDEO_URL_API = f"https://zenodo.org/api/records/16880877/files/{VIDEO_FILENAME}/content"
 EXPECTED_MD5 = "65768e42ecd754662f1e3451dfdf44da"
 DATASET_DOI = "10.5281/zenodo.16880877"
 DATASET_LICENSE = "cc-by-4.0"
@@ -150,7 +146,7 @@ def write_video_manifest(
         "notes",
     ]
     rel_path = str(video_path.relative_to(REPO_ROOT))
-    retrieved_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    retrieved_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     notes = (
         f"BoostCompTrack continuous 40s underwater salmon cage clip; "
         f"MD5 verified against {EXPECTED_MD5}; "
@@ -257,9 +253,7 @@ def run_continuous_tracking(video_path: Path) -> tuple[list[dict[str, Any]], dic
             second_idx = int(math.floor(t_s + 1e-9))
 
             t0 = time.perf_counter()
-            boxes, scores, _ = detector.detect(
-                curr_frame, conf_override=bt_cfg.track_low_thresh
-            )
+            boxes, scores, _ = detector.detect(curr_frame, conf_override=bt_cfg.track_low_thresh)
             t1 = time.perf_counter()
 
             tracks, mean_motion_px = tracker.update(boxes, scores)
@@ -344,9 +338,7 @@ def run_continuous_tracking(video_path: Path) -> tuple[list[dict[str, Any]], dic
 
     bt_stats = tracker.get_stats()
     actual_duration_s = (
-        (frame_rows[-1]["native_frame_idx"] + 1) / native_fps
-        if frame_rows
-        else reported_duration_s
+        (frame_rows[-1]["native_frame_idx"] + 1) / native_fps if frame_rows else reported_duration_s
     )
     active_counts = [r["active_tracks"] for r in frame_rows]
     visible_counts = [r["visible_count"] for r in frame_rows]
@@ -383,7 +375,9 @@ def run_continuous_tracking(video_path: Path) -> tuple[list[dict[str, Any]], dic
         },
         "bytetrack_config": bt_cfg.to_dict(),
         "tracking_metrics": {
-            "visible_count_mean": round(float(np.mean(visible_counts)), 2) if visible_counts else 0.0,
+            "visible_count_mean": round(float(np.mean(visible_counts)), 2)
+            if visible_counts
+            else 0.0,
             "visible_count_max": int(max(visible_counts)) if visible_counts else 0,
             "active_tracks_mean": round(float(np.mean(active_counts)), 2) if active_counts else 0.0,
             "active_tracks_max": int(max(active_counts)) if active_counts else 0,
@@ -436,12 +430,8 @@ def aggregate_per_second(frame_rows: list[dict[str, Any]]) -> list[dict[str, Any
             "second_idx": sec,
             "time_s": float(sec),
             "n_frames": len(bucket),
-            "visible_count_mean": round(
-                float(np.mean([r["visible_count"] for r in bucket])), 4
-            ),
-            "active_tracks_mean": round(
-                float(np.mean([r["active_tracks"] for r in bucket])), 4
-            ),
+            "visible_count_mean": round(float(np.mean([r["visible_count"] for r in bucket])), 4),
+            "active_tracks_mean": round(float(np.mean([r["active_tracks"] for r in bucket])), 4),
         }
         for k in agg_keys:
             vals = [float(r[k]) for r in bucket if r[k] is not None]
@@ -521,7 +511,10 @@ class CausalSchoolAnomalyDetector:
             }
         return {
             "feature_cols": self.feature_cols,
-            "baseline_seconds": [int(baseline_rows[0]["second_idx"]), int(baseline_rows[-1]["second_idx"])],
+            "baseline_seconds": [
+                int(baseline_rows[0]["second_idx"]),
+                int(baseline_rows[-1]["second_idx"]),
+            ],
             "n_baseline_seconds": len(baseline_rows),
             "mad_z_threshold": self.mad_z_threshold,
             "isoforest_seed": 42,
@@ -635,7 +628,9 @@ def plot_timeline(sec_rows: list[dict[str, Any]], out_path: Path) -> None:
     # Panel 1: counts
     _decorate(axes[0])
     axes[0].plot(t, vis, color="#0f766e", linewidth=2.0, label="Visible count (conf >= 0.35)")
-    axes[0].plot(t, act, color="#2563eb", linewidth=1.8, linestyle="--", label="Active ByteTrack tracks")
+    axes[0].plot(
+        t, act, color="#2563eb", linewidth=1.8, linestyle="--", label="Active ByteTrack tracks"
+    )
     axes[0].set_ylabel("Fish count")
     axes[0].set_ylim(0, max(float(np.max(act)), float(np.max(vis))) * 1.15)
     axes[0].legend(
@@ -687,7 +682,14 @@ def plot_timeline(sec_rows: list[dict[str, Any]], out_path: Path) -> None:
     # Panel 2: optical flow
     _decorate(axes[1])
     axes[1].plot(t, fl_m, color="#d97706", linewidth=2.0, label="Flow mean (px per 0.2 s step)")
-    axes[1].plot(t, fl_p, color="#b91c1c", linewidth=1.6, linestyle="--", label="Flow p95 (px per 0.2 s step)")
+    axes[1].plot(
+        t,
+        fl_p,
+        color="#b91c1c",
+        linewidth=1.6,
+        linestyle="--",
+        label="Flow p95 (px per 0.2 s step)",
+    )
     axes[1].set_ylabel("Optical flow (px)")
     axes[1].set_ylim(0, float(np.max(fl_p)) * 1.12)
     axes[1].legend(
@@ -701,7 +703,14 @@ def plot_timeline(sec_rows: list[dict[str, Any]], out_path: Path) -> None:
     # Panel 3: surface share and entropy
     _decorate(axes[2])
     axes[2].plot(t, surf, color="#0284c7", linewidth=2.0, label="Surface zone share (upper third)")
-    axes[2].plot(t, entr, color="#7c3aed", linewidth=1.7, linestyle="--", label="Spatial entropy (3x3 normalized)")
+    axes[2].plot(
+        t,
+        entr,
+        color="#7c3aed",
+        linewidth=1.7,
+        linestyle="--",
+        label="Spatial entropy (3x3 normalized)",
+    )
     axes[2].set_ylabel("Share / entropy")
     axes[2].set_ylim(0.25, 1.05)
     axes[2].legend(
@@ -714,13 +723,17 @@ def plot_timeline(sec_rows: list[dict[str, Any]], out_path: Path) -> None:
 
     # Panel 4: inlet crowding and dispersion
     _decorate(axes[3])
-    axes[3].plot(t, inlet, color="#be185d", linewidth=2.0, label="Inlet crowding index (left vs right)")
+    axes[3].plot(
+        t, inlet, color="#be185d", linewidth=2.0, label="Inlet crowding index (left vs right)"
+    )
     axes[3].axhline(0.0, color="#94a3b8", linewidth=0.9)
     axes[3].set_ylabel("Crowding index")
     axes[3].set_ylim(float(np.min(inlet)) - 0.12, float(np.max(inlet)) + 0.15)
     ax3b = axes[3].twinx()
     ax3b.spines["top"].set_visible(False)
-    ax3b.plot(t, disp, color="#15803d", linewidth=1.6, linestyle=":", label="Dispersion norm (right axis)")
+    ax3b.plot(
+        t, disp, color="#15803d", linewidth=1.6, linestyle=":", label="Dispersion norm (right axis)"
+    )
     ax3b.set_ylabel("Dispersion norm", color="#15803d")
     ax3b.tick_params(axis="y", labelcolor="#15803d")
     lines1, labels1 = axes[3].get_legend_handles_labels()
@@ -738,10 +751,14 @@ def plot_timeline(sec_rows: list[dict[str, Any]], out_path: Path) -> None:
     # Panel 5: anomaly score
     _decorate(axes[4])
     axes[4].plot(t, anom, color="#1e293b", linewidth=2.0, label="Composite anomaly score")
-    axes[4].axhline(1.0, color="#dc2626", linestyle="--", linewidth=1.4, label="Alert threshold (1.0)")
+    axes[4].axhline(
+        1.0, color="#dc2626", linestyle="--", linewidth=1.4, label="Alert threshold (1.0)"
+    )
     alert_idx = np.where(alerts == 1)[0]
     if len(alert_idx) > 0:
-        axes[4].scatter(t[alert_idx], anom[alert_idx], color="#dc2626", s=38, zorder=4, label="Flagged second")
+        axes[4].scatter(
+            t[alert_idx], anom[alert_idx], color="#dc2626", s=38, zorder=4, label="Flagged second"
+        )
     axes[4].set_ylabel("Anomaly score")
     axes[4].set_xlabel("Video elapsed time (seconds)")
     axes[4].set_xlim(-0.5, t[-1] + 0.5)
@@ -786,10 +803,24 @@ def plot_sensitivity(
     fig, ax = plt.subplots(figsize=(11.4, 6.2))
 
     ax.axvspan(t[0] - 0.5, INJECTION_ONSET_SEC - 0.5, color="#f1f5f9", alpha=0.85, zorder=0)
-    ax.axvline(INJECTION_ONSET_SEC - 0.5, color="#334155", linestyle="--", linewidth=1.4, label="Offline fault onset (26 s)")
+    ax.axvline(
+        INJECTION_ONSET_SEC - 0.5,
+        color="#334155",
+        linestyle="--",
+        linewidth=1.4,
+        label="Offline fault onset (26 s)",
+    )
     ax.axhline(1.0, color="#dc2626", linestyle=":", linewidth=1.7, label="Alert threshold (1.0)")
 
-    ax.plot(t, clean_y, color="#0f172a", linewidth=2.3, marker="o", markersize=3.6, label="Untouched normal baseline (20 to 39 s)")
+    ax.plot(
+        t,
+        clean_y,
+        color="#0f172a",
+        linewidth=2.3,
+        marker="o",
+        markersize=3.6,
+        label="Untouched normal baseline (20 to 39 s)",
+    )
 
     palette = {
         "sudden_freeze_lethargy": ("#2563eb", "Sudden freeze lethargy (65% flow drop)"),
@@ -984,10 +1015,16 @@ def main() -> None:
         },
         "test_mad_max_z_mean": round(float(np.mean([s["mad_max_z"] for s in test_scores])), 4),
         "test_mad_max_z_max": round(float(np.max([s["mad_max_z"] for s in test_scores])), 4),
-        "test_isoforest_mean": round(float(np.mean([s["isoforest_score"] for s in test_scores])), 4),
+        "test_isoforest_mean": round(
+            float(np.mean([s["isoforest_score"] for s in test_scores])), 4
+        ),
         "test_isoforest_max": round(float(np.max([s["isoforest_score"] for s in test_scores])), 4),
-        "test_anomaly_score_mean": round(float(np.mean([s["anomaly_score"] for s in test_scores])), 4),
-        "test_anomaly_score_max": round(float(np.max([s["anomaly_score"] for s in test_scores])), 4),
+        "test_anomaly_score_mean": round(
+            float(np.mean([s["anomaly_score"] for s in test_scores])), 4
+        ),
+        "test_anomaly_score_max": round(
+            float(np.max([s["anomaly_score"] for s in test_scores])), 4
+        ),
         "flagged_seconds": [s["second_idx"] for s in test_scores if s["alert"] == 1],
     }
 
@@ -1032,8 +1069,7 @@ def main() -> None:
         post_recall = float(len(post_hits)) / float(max(1, len(post)))
 
         deltas = [
-            float(s["anomaly_score"] - clean_by_sec[s["second_idx"]]["anomaly_score"])
-            for s in post
+            float(s["anomaly_score"] - clean_by_sec[s["second_idx"]]["anomaly_score"]) for s in post
         ]
 
         # Channel specific trigger attribution: first second >= onset where injected feature
@@ -1070,7 +1106,9 @@ def main() -> None:
             "peak_mad_z": round(float(np.max([s["mad_max_z"] for s in post])), 4),
             "peak_isoforest_score": round(float(np.max([s["isoforest_score"] for s in post])), 4),
             "peak_anomaly_score": round(float(np.max([s["anomaly_score"] for s in post])), 4),
-            "first_trigger_dominant_feature": post_hits[0]["dominant_feature"] if detected else None,
+            "first_trigger_dominant_feature": post_hits[0]["dominant_feature"]
+            if detected
+            else None,
         }
 
     # Save CSV
@@ -1100,7 +1138,7 @@ def main() -> None:
 
     # Save JSON summary
     summary = {
-        "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "dataset": {
             "name": "BoostCompTrack",
             "doi": DATASET_DOI,
@@ -1133,15 +1171,20 @@ def main() -> None:
     plot_sensitivity(test_scores, fault_curves, fault_results, SENSITIVITY_FIG)
 
     print("DONE.")
-    print(json.dumps({
-        "frames_processed": tracking_summary["video"]["total_frames_processed"],
-        "active_tracks_mean": tracking_summary["tracking_metrics"]["active_tracks_mean"],
-        "unique_confirmed": tracking_summary["tracking_metrics"]["unique_confirmed_tracks"],
-        "baseline_fa_count": baseline_eval["false_alarm_count"],
-        "baseline_fa_rate": baseline_eval["false_alarm_rate"],
-        "baseline_fa_per_min": baseline_eval["false_alerts_per_minute"],
-        "fault_delays": {k: v["detection_delay_s"] for k, v in fault_results.items()},
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "frames_processed": tracking_summary["video"]["total_frames_processed"],
+                "active_tracks_mean": tracking_summary["tracking_metrics"]["active_tracks_mean"],
+                "unique_confirmed": tracking_summary["tracking_metrics"]["unique_confirmed_tracks"],
+                "baseline_fa_count": baseline_eval["false_alarm_count"],
+                "baseline_fa_rate": baseline_eval["false_alarm_rate"],
+                "baseline_fa_per_min": baseline_eval["false_alerts_per_minute"],
+                "fault_delays": {k: v["detection_delay_s"] for k, v in fault_results.items()},
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

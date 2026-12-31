@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -96,7 +97,7 @@ def compute_point_metrics(
 
     errors = pred - obs
     mae = float(np.mean(np.abs(errors)))
-    rmse = float(np.sqrt(np.mean(errors ** 2)))
+    rmse = float(np.sqrt(np.mean(errors**2)))
     bias = float(np.mean(errors))
 
     cov_80: float | None = None
@@ -105,9 +106,7 @@ def compute_point_metrics(
         hi80 = np.asarray(q90, dtype=float)[valid]
         ok80 = np.isfinite(lo80) & np.isfinite(hi80)
         if ok80.any():
-            cov_80 = float(
-                np.mean((obs[ok80] >= lo80[ok80]) & (obs[ok80] <= hi80[ok80]))
-            )
+            cov_80 = float(np.mean((obs[ok80] >= lo80[ok80]) & (obs[ok80] <= hi80[ok80])))
 
     cov_90: float | None = None
     if q05 is not None and q95 is not None:
@@ -115,9 +114,7 @@ def compute_point_metrics(
         hi90 = np.asarray(q95, dtype=float)[valid]
         ok90 = np.isfinite(lo90) & np.isfinite(hi90)
         if ok90.any():
-            cov_90 = float(
-                np.mean((obs[ok90] >= lo90[ok90]) & (obs[ok90] <= hi90[ok90]))
-            )
+            cov_90 = float(np.mean((obs[ok90] >= lo90[ok90]) & (obs[ok90] <= hi90[ok90])))
 
     return {
         "n_origins": n,
@@ -442,13 +439,9 @@ def evaluate_predictions(
                 continue
 
             if models is not None:
-                selected_models = [
-                    m for m in models if m in set(h_df["model_id"].unique())
-                ]
+                selected_models = [m for m in models if m in set(h_df["model_id"].unique())]
             else:
-                selected_models = _select_models_for_subset(
-                    h_df["model_id"].unique(), subset_name
-                )
+                selected_models = _select_models_for_subset(h_df["model_id"].unique(), subset_name)
             if not selected_models:
                 continue
 
@@ -467,9 +460,7 @@ def evaluate_predictions(
 
             active_models = [m for m in selected_models if valid_keys_by_model[m]]
             if active_models:
-                common_keys = set.intersection(
-                    *(valid_keys_by_model[m] for m in active_models)
-                )
+                common_keys = set.intersection(*(valid_keys_by_model[m] for m in active_models))
             else:
                 common_keys = set()
 
@@ -502,18 +493,10 @@ def evaluate_predictions(
                 metrics = compute_point_metrics(
                     observed=m_eval["observed_oxygen"].to_numpy(dtype=float),
                     predicted=m_eval["point_estimate"].to_numpy(dtype=float),
-                    q05=m_eval["q05"].to_numpy(dtype=float)
-                    if "q05" in m_eval.columns
-                    else None,
-                    q10=m_eval["q10"].to_numpy(dtype=float)
-                    if "q10" in m_eval.columns
-                    else None,
-                    q90=m_eval["q90"].to_numpy(dtype=float)
-                    if "q90" in m_eval.columns
-                    else None,
-                    q95=m_eval["q95"].to_numpy(dtype=float)
-                    if "q95" in m_eval.columns
-                    else None,
+                    q05=m_eval["q05"].to_numpy(dtype=float) if "q05" in m_eval.columns else None,
+                    q10=m_eval["q10"].to_numpy(dtype=float) if "q10" in m_eval.columns else None,
+                    q90=m_eval["q90"].to_numpy(dtype=float) if "q90" in m_eval.columns else None,
+                    q95=m_eval["q95"].to_numpy(dtype=float) if "q95" in m_eval.columns else None,
                 )
                 rows.append(
                     {
@@ -573,7 +556,9 @@ def compute_paired_delta_mae(
         return {
             **base,
             **moving_block_bootstrap_ci(
-                [], n_resamples=n_resamples, seed=seed,
+                [],
+                n_resamples=n_resamples,
+                seed=seed,
                 min_independent_blocks=min_independent_blocks,
             ),
         }
@@ -596,7 +581,9 @@ def compute_paired_delta_mae(
         return {
             **base,
             **moving_block_bootstrap_ci(
-                [], n_resamples=n_resamples, seed=seed,
+                [],
+                n_resamples=n_resamples,
+                seed=seed,
                 min_independent_blocks=min_independent_blocks,
             ),
         }
@@ -621,7 +608,9 @@ def compute_paired_delta_mae(
         return {
             **base,
             **moving_block_bootstrap_ci(
-                [], n_resamples=n_resamples, seed=seed,
+                [],
+                n_resamples=n_resamples,
+                seed=seed,
                 min_independent_blocks=min_independent_blocks,
             ),
         }
@@ -741,9 +730,7 @@ def compute_all_comparisons(
                 )
             )
         if "T2" in present_models:
-            best_baseline = _find_strongest_baseline(
-                metrics_df, subset_name, h, BASELINE_MODELS
-            )
+            best_baseline = _find_strongest_baseline(metrics_df, subset_name, h, BASELINE_MODELS)
             if best_baseline is not None:
                 results.append(
                     compute_paired_delta_mae(
@@ -759,9 +746,7 @@ def compute_all_comparisons(
                         label="strongest_baseline_minus_T2",
                     )
                 )
-            best_sensor = _find_strongest_baseline(
-                metrics_df, subset_name, h, ("P", "S", "X")
-            )
+            best_sensor = _find_strongest_baseline(metrics_df, subset_name, h, ("P", "S", "X"))
             if best_sensor is not None and best_sensor != best_baseline:
                 results.append(
                     compute_paired_delta_mae(
@@ -816,9 +801,7 @@ def compute_weekly_metrics(
 
     # ISO week start (Monday 00:00 UTC) derived strictly from origin_utc.
     origin_naive = work["origin_utc"].dt.tz_convert("UTC").dt.tz_localize(None)
-    week_start = (
-        origin_naive - pd.to_timedelta(origin_naive.dt.weekday, unit="D")
-    ).dt.normalize()
+    week_start = (origin_naive - pd.to_timedelta(origin_naive.dt.weekday, unit="D")).dt.normalize()
     work["week_start_utc"] = week_start.dt.strftime("%Y-%m-%dT00:00:00Z")
 
     rows: list[dict[str, Any]] = []
@@ -950,9 +933,7 @@ def compute_missing_sonar_diagnostic(
 
     mwu_res: dict[str, Any] | None = None
     if len(o2_present) > 0 and len(o2_missing) > 0:
-        u_stat, p_val = stats.mannwhitneyu(
-            o2_missing, o2_present, alternative="two-sided"
-        )
+        u_stat, p_val = stats.mannwhitneyu(o2_missing, o2_present, alternative="two-sided")
         mwu_res = {
             "u_statistic": _safe_float(u_stat),
             "p_value": _safe_float(p_val),
@@ -1004,10 +985,14 @@ def compute_missing_sonar_diagnostic(
         "fisher_exact_day_night": fisher_day_night,
         "oxygen_mean_present": _safe_float(np.mean(o2_present)) if len(o2_present) else None,
         "oxygen_median_present": _safe_float(np.median(o2_present)) if len(o2_present) else None,
-        "oxygen_std_present": _safe_float(np.std(o2_present, ddof=1)) if len(o2_present) > 1 else None,
+        "oxygen_std_present": _safe_float(np.std(o2_present, ddof=1))
+        if len(o2_present) > 1
+        else None,
         "oxygen_mean_missing": _safe_float(np.mean(o2_missing)) if len(o2_missing) else None,
         "oxygen_median_missing": _safe_float(np.median(o2_missing)) if len(o2_missing) else None,
-        "oxygen_std_missing": _safe_float(np.std(o2_missing, ddof=1)) if len(o2_missing) > 1 else None,
+        "oxygen_std_missing": _safe_float(np.std(o2_missing, ddof=1))
+        if len(o2_missing) > 1
+        else None,
         "mann_whitney_u_oxygen": mwu_res,
         "low_oxygen_threshold": _safe_float(low_oxygen_threshold),
         "fisher_exact_low_oxygen": fisher_low_o2,
@@ -1096,7 +1081,7 @@ def detect_low_oxygen_episodes(
             }
         )
 
-    for ts_val, oxy_val in zip(work["_ts"], work["_val"]):
+    for ts_val, oxy_val in zip(work["_ts"], work["_val"], strict=True):
         ts = pd.Timestamp(ts_val)
         val = float(oxy_val)
         if val <= threshold:
@@ -1142,9 +1127,7 @@ def _score_alert_series(
     alerts = df_model.loc[df_model["point_estimate"] <= alert_threshold].copy()
     n_alerts = int(len(alerts))
 
-    ep_intervals = [
-        (pd.Timestamp(ep["start_utc"]), pd.Timestamp(ep["end_utc"])) for ep in episodes
-    ]
+    ep_intervals = [(pd.Timestamp(ep["start_utc"]), pd.Timestamp(ep["end_utc"])) for ep in episodes]
 
     # Mark each alert row as true if its target_utc falls inside any episode.
     if not ep_intervals or alerts.empty:
@@ -1176,9 +1159,7 @@ def _score_alert_series(
     detected_pre_onset = 0
     lead_times: list[float] = []
     for ep_start, ep_end in ep_intervals:
-        matching = alerts.loc[
-            (alerts["target_utc"] >= ep_start) & (alerts["target_utc"] <= ep_end)
-        ]
+        matching = alerts.loc[(alerts["target_utc"] >= ep_start) & (alerts["target_utc"] <= ep_end)]
         if not matching.empty:
             detected += 1
             pre_onset = matching.loc[matching["origin_utc"] < ep_start]
@@ -1210,9 +1191,7 @@ def _match_threshold_to_budget(
     budget_per_day: float,
 ) -> dict[str, Any]:
     """Select the highest alert threshold keeping false alerts per day <= budget."""
-    preds = np.sort(
-        df_model["point_estimate"].dropna().to_numpy(dtype=float)
-    )
+    preds = np.sort(df_model["point_estimate"].dropna().to_numpy(dtype=float))
     if len(preds) == 0:
         return _score_alert_series(df_model, episodes, float("-inf"), total_days)
 
@@ -1297,16 +1276,13 @@ def evaluate_early_warning(
         cadence_hours=cadence_hours,
     )
     span_hours = (
-        (truth["time_utc"].max() - truth["time_utc"].min()).total_seconds() / 3600.0
-        + float(cadence_hours)
-    )
+        truth["time_utc"].max() - truth["time_utc"].min()
+    ).total_seconds() / 3600.0 + float(cadence_hours)
     total_days = max(1.0 / 24.0, float(span_hours / 24.0))
 
     avail_models = sorted(work["model_id"].unique().tolist(), key=_model_sort_key)
     selected_models = (
-        [m for m in model_ids if m in set(avail_models)]
-        if model_ids is not None
-        else avail_models
+        [m for m in model_ids if m in set(avail_models)] if model_ids is not None else avail_models
     )
 
     model_results: dict[str, Any] = {}

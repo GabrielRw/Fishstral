@@ -101,7 +101,7 @@ def _read_yaml_safe(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
     try:
-        import yaml  # type: ignore[import-untyped]
+        import yaml
 
         with path.open("r", encoding="utf-8") as handle:
             data = yaml.safe_load(handle)
@@ -238,7 +238,8 @@ def _build_live_provenance() -> dict[str, Any]:
             "device": model_cfg.get("device"),
             "context_window": model_cfg.get("context_window"),
             "horizons": (config.get("benchmark") or {}).get("horizons_h") or config.get("horizons"),
-            "splits": (config.get("benchmark") or {}).get("split_fractions") or config.get("splits"),
+            "splits": (config.get("benchmark") or {}).get("split_fractions")
+            or config.get("splits"),
             "seeds": (config.get("benchmark") or {}).get("seed") or config.get("seeds"),
         },
         "package_versions": _collect_package_versions(),
@@ -277,8 +278,7 @@ def get_health() -> dict[str, Any]:
         "metrics": (WEB_DATA_DIR / "metrics.json").is_file()
         or (RESULTS_DIR / "metrics.csv").is_file(),
         "forecast": (WEB_DATA_DIR / "forecast_series.json").is_file(),
-        "audit": (WEB_DATA_DIR / "audit.json").is_file()
-        or (REPORTS_DIR / "audit.md").is_file(),
+        "audit": (WEB_DATA_DIR / "audit.json").is_file() or (REPORTS_DIR / "audit.md").is_file(),
         "vision": (WEB_DATA_DIR / "vision.json").is_file()
         or (RESULTS_DIR / "vision_summary.json").is_file(),
         "provenance": (WEB_DATA_DIR / "provenance.json").is_file()

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -18,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.data.schema import coerce_paired_dtypes, validate_paired_dataframe
+from src.data.schema import coerce_paired_dtypes, validate_paired_dataframe  # noqa: E402
 
 RAW_EXTRACTED = REPO_ROOT / "data" / "raw" / "gifas" / "extracted" / "PrecisionAquaculture.jl-main"
 SENSOR_DIR = RAW_EXTRACTED / "DataDrivenAquaculture" / "data" / "cage_sensors"
@@ -69,9 +70,7 @@ def load_raw_sensors() -> dict[str, pd.DataFrame]:
     # Localize to Europe/Oslo (handles CET/CEST DST accurately), convert to UTC,
     # and shift +1h so time_utc marks the END of the completed observation hour.
     local_naive = pd.to_datetime(abm["Timestamp"])
-    local_aware = local_naive.dt.tz_localize(
-        "Europe/Oslo", ambiguous="NaT", nonexistent="NaT"
-    )
+    local_aware = local_naive.dt.tz_localize("Europe/Oslo", ambiguous="NaT", nonexistent="NaT")
     abm["hour_start_utc"] = local_aware.dt.tz_convert("UTC")
     abm["time_utc"] = abm["hour_start_utc"] + pd.Timedelta(hours=1)
 
@@ -103,7 +102,9 @@ def derive_sonar_metrics(abm: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any
     upper_share = np.full(len(valid_ts), np.nan, dtype=np.float64)
     sonar_coverage = np.where(has_sonar, n_valid_bins / float(len(DEPTH_BIN_COLS)), 0.0)
 
-    upper_vals = np.where(finite_mask[:, : len(UPPER_BIN_COLS)], bins_arr[:, : len(UPPER_BIN_COLS)], 0.0)
+    upper_vals = np.where(
+        finite_mask[:, : len(UPPER_BIN_COLS)], bins_arr[:, : len(UPPER_BIN_COLS)], 0.0
+    )
     upper_counts = upper_vals.sum(axis=1)
 
     for idx in np.flatnonzero(has_sonar):
@@ -132,7 +133,9 @@ def derive_sonar_metrics(abm: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any
     out["time_utc"] = pd.to_datetime(out["time_utc"], utc=True)
 
     full_mask = (n_valid_bins == len(DEPTH_BIN_COLS)) & (total_counts > 0.0)
-    rep_diff = np.abs(school_depth[full_mask] - valid_ts["AverageDepth"].to_numpy(dtype=np.float64)[full_mask])
+    rep_diff = np.abs(
+        school_depth[full_mask] - valid_ts["AverageDepth"].to_numpy(dtype=np.float64)[full_mask]
+    )
     diagnostics = {
         "raw_abm_rows": int(len(abm)),
         "dropped_dst_nat_rows": int(abm["time_utc"].isna().sum()),
@@ -143,7 +146,10 @@ def derive_sonar_metrics(abm: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any
         "p95_abs_diff_vs_reported_depth_m": float(np.nanpercentile(rep_diff, 95)),
         "max_abs_diff_vs_reported_depth_m": float(np.nanmax(rep_diff)),
         "signed_mean_diff_vs_reported_depth_m": float(
-            np.nanmean(school_depth[full_mask] - valid_ts["AverageDepth"].to_numpy(dtype=np.float64)[full_mask])
+            np.nanmean(
+                school_depth[full_mask]
+                - valid_ts["AverageDepth"].to_numpy(dtype=np.float64)[full_mask]
+            )
         ),
     }
     return out, diagnostics
@@ -187,11 +193,7 @@ def aggregate_hourly_sensors(raw: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame
         .astype(int)
     )
     sensors["n_tmp_gt_17"] = (
-        (tmp_idx > 17.0)
-        .astype(int)
-        .resample("1h", label="right", closed="right")
-        .sum()
-        .astype(int)
+        (tmp_idx > 17.0).astype(int).resample("1h", label="right", closed="right").sum().astype(int)
     )
     sensors.index.name = "time_utc"
     sensors = sensors.reset_index()
@@ -207,7 +209,8 @@ def aggregate_hourly_sensors(raw: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame
         "raw_minute_off_10m_rows": int((oxy["ts_utc"].dt.minute % 10 != 0).sum()),
         "raw_oxy_duplicates": int(oxy["ts_utc"].duplicated().sum()),
         "hourly_n_oxy_sample_dist": {
-            int(k): int(v) for k, v in sensors["n_oxygen_samples"].value_counts().sort_index().items()
+            int(k): int(v)
+            for k, v in sensors["n_oxygen_samples"].value_counts().sort_index().items()
         },
         "oxygen_equals_salinity_timestamps": bool(
             (oxy["observed_timestamp"].to_numpy() == sal["observed_timestamp"].to_numpy()).all()
@@ -244,9 +247,7 @@ def build_quality_flags(df: pd.DataFrame) -> pd.Series:
     return pd.Series(flags_list, index=df.index, dtype="string")
 
 
-def build_paired_dataframe(
-    sensors: pd.DataFrame, sonar: pd.DataFrame
-) -> pd.DataFrame:
+def build_paired_dataframe(sensors: pd.DataFrame, sonar: pd.DataFrame) -> pd.DataFrame:
     """Merge hourly oxygen/sensor records with completed hour sonar features."""
     start_utc = sensors["time_utc"].min()
     end_utc = sensors["time_utc"].max()
@@ -289,14 +290,18 @@ def build_paired_dataframe(
     merged["quality_flags"] = build_quality_flags(merged)
 
     # Drop temporary counting helpers before final save
-    merged = merged.drop(columns=["n_salinity_masked_low", "n_oxy_gt_120", "n_tmp_gt_17", "raw_salinity_min_psu"])
+    merged = merged.drop(
+        columns=["n_salinity_masked_low", "n_oxy_gt_120", "n_tmp_gt_17", "raw_salinity_min_psu"]
+    )
 
     out = coerce_paired_dtypes(merged)
     validate_paired_dataframe(out, allow_synthetic=False, require_monotonic_time=True)
     return out
 
 
-def compute_gap_summary(series: pd.Series, time_utc: pd.Series, min_hours: int = 2) -> list[dict[str, Any]]:
+def compute_gap_summary(
+    series: pd.Series, time_utc: pd.Series, min_hours: int = 2
+) -> list[dict[str, Any]]:
     """Return contiguous missing spans sorted longest first."""
     miss = ~series.astype(bool)
     if not miss.any():
@@ -341,20 +346,32 @@ def plot_coverage(raw: dict[str, pd.DataFrame], paired: pd.DataFrame) -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
 
     oxy_h = (
-        raw["oxygen"].set_index("ts_utc")["value"]
-        .resample("1h", label="right", closed="right").count() > 0
+        raw["oxygen"]
+        .set_index("ts_utc")["value"]
+        .resample("1h", label="right", closed="right")
+        .count()
+        > 0
     )
     tmp_h = (
-        raw["temperature"].set_index("ts_utc")["value"]
-        .resample("1h", label="right", closed="right").count() > 0
+        raw["temperature"]
+        .set_index("ts_utc")["value"]
+        .resample("1h", label="right", closed="right")
+        .count()
+        > 0
     )
     sal_h = (
-        raw["salinity"].set_index("ts_utc")["value"]
-        .resample("1h", label="right", closed="right").count() > 0
+        raw["salinity"]
+        .set_index("ts_utc")["value"]
+        .resample("1h", label="right", closed="right")
+        .count()
+        > 0
     )
     spd_h = (
-        raw["speed"].set_index("ts_utc")["RCM-currentspeed_m/s"]
-        .resample("1h", label="right", closed="right").count() > 0
+        raw["speed"]
+        .set_index("ts_utc")["RCM-currentspeed_m/s"]
+        .resample("1h", label="right", closed="right")
+        .count()
+        > 0
     )
     abm_h = raw["abm"][raw["abm"]["time_utc"].notna()].set_index("time_utc")["AverageDepth"].notna()
 
@@ -388,15 +405,27 @@ def plot_coverage(raw: dict[str, pd.DataFrame], paired: pd.DataFrame) -> None:
         cmap=cmap,
         vmin=0.0,
         vmax=1.0,
-        extent=[mdates.date2num(daily_grid[0]), mdates.date2num(daily_grid[-1]) + 1.0, len(rows) - 0.5, -0.5],
+        extent=[
+            mdates.date2num(daily_grid[0]),
+            mdates.date2num(daily_grid[-1]) + 1.0,
+            len(rows) - 0.5,
+            -0.5,
+        ],
     )
     ax1.set_yticks(range(len(rows)))
     ax1.set_yticklabels([r[0] for r in rows], fontsize=10)
-    ax1.set_title("GIFAS cage sensor and sonar daily availability (2019)", fontsize=13, fontweight="bold", pad=12)
+    ax1.set_title(
+        "GIFAS cage sensor and sonar daily availability (2019)",
+        fontsize=13,
+        fontweight="bold",
+        pad=12,
+    )
 
     p_start = mdates.date2num(paired["time_utc"].min())
     p_end = mdates.date2num(paired["time_utc"].max())
-    ax1.axvline(p_start, color="#0F766E", linestyle="--", linewidth=1.6, label="Paired table window")
+    ax1.axvline(
+        p_start, color="#0F766E", linestyle="--", linewidth=1.6, label="Paired table window"
+    )
     ax1.axvline(p_end, color="#0F766E", linestyle="--", linewidth=1.6)
     ax1.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.9, fontsize=9)
 
@@ -404,7 +433,9 @@ def plot_coverage(raw: dict[str, pd.DataFrame], paired: pd.DataFrame) -> None:
     cbar.set_label("Daily fraction observed", fontsize=9)
 
     paired_daily = (
-        paired.assign(both=(paired["oxygen_observed"] & (paired["n_sonar_samples"] > 0)).astype(float))
+        paired.assign(
+            both=(paired["oxygen_observed"] & (paired["n_sonar_samples"] > 0)).astype(float)
+        )
         .set_index("time_utc")["both"]
         .resample("1D")
         .mean()
@@ -416,7 +447,9 @@ def plot_coverage(raw: dict[str, pd.DataFrame], paired: pd.DataFrame) -> None:
     ax2.set_ylim(0.0, 1.05)
     ax2.set_ylabel("Paired fraction", fontsize=10)
     ax2.set_xlabel("Date (UTC)", fontsize=10)
-    ax2.set_title("Daily share of hours with both measured oxygen (12 m) and valid sonar", fontsize=11, pad=8)
+    ax2.set_title(
+        "Daily share of hours with both measured oxygen (12 m) and valid sonar", fontsize=11, pad=8
+    )
     ax2.grid(axis="y", color="#E2E8F0", linewidth=0.7)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
@@ -439,7 +472,9 @@ def plot_one_week(paired: pd.DataFrame) -> None:
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 6.2), sharex=True)
 
     oxy_vals = sub["oxygen_value"].where(sub["oxygen_observed"], np.nan)
-    ax1.plot(sub["time_utc"], oxy_vals, color="#E85D04", linewidth=1.9, label="Dissolved oxygen at 12 m")
+    ax1.plot(
+        sub["time_utc"], oxy_vals, color="#E85D04", linewidth=1.9, label="Dissolved oxygen at 12 m"
+    )
     ax1.axhline(
         LOW_OXYGEN_THRESHOLD_PCT,
         color="#991B1B",
@@ -456,7 +491,12 @@ def plot_one_week(paired: pd.DataFrame) -> None:
         alpha=0.35,
     )
     ax1.set_ylabel("Oxygen (pct saturation)", fontsize=10)
-    ax1.set_title("One paired week: dissolved oxygen and fish school depth (Jul 8 to Jul 15, 2019)", fontsize=13, fontweight="bold", pad=12)
+    ax1.set_title(
+        "One paired week: dissolved oxygen and fish school depth (Jul 8 to Jul 15, 2019)",
+        fontsize=13,
+        fontweight="bold",
+        pad=12,
+    )
     ax1.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.9, fontsize=9)
     ax1.grid(color="#E2E8F0", linewidth=0.7)
     ax1.spines["top"].set_visible(False)
@@ -464,7 +504,9 @@ def plot_one_week(paired: pd.DataFrame) -> None:
 
     depth = sub["school_depth_m"]
     spread = sub["depth_spread_m"]
-    ax2.plot(sub["time_utc"], depth, color="#0F766E", linewidth=1.8, label="Mean school depth (weighted)")
+    ax2.plot(
+        sub["time_utc"], depth, color="#0F766E", linewidth=1.8, label="Mean school depth (weighted)"
+    )
     ax2.fill_between(
         sub["time_utc"],
         np.clip(depth - spread, 0.0, 20.0),
@@ -473,7 +515,13 @@ def plot_one_week(paired: pd.DataFrame) -> None:
         alpha=0.18,
         label="Plus or minus one spread (SD)",
     )
-    ax2.axhline(PROBE_DEPTH_M, color="#475569", linestyle=":", linewidth=1.2, label="Oxygen probe depth (12 m)")
+    ax2.axhline(
+        PROBE_DEPTH_M,
+        color="#475569",
+        linestyle=":",
+        linewidth=1.2,
+        label="Oxygen probe depth (12 m)",
+    )
     ax2.invert_yaxis()
     ax2.set_ylim(16.0, 0.0)
     ax2.set_ylabel("Depth below surface (m)", fontsize=10)
@@ -505,13 +553,34 @@ def generate_synthetic_fixture() -> pd.DataFrame:
     noise = rng.normal(0.0, 1.3, size=n_hours)
     oxy = np.clip(92.0 + diurnal + slow_wave + dip1 + dip2 + noise, 35.0, 118.0)
 
-    temp = 10.5 + 1.2 * np.sin(2.0 * np.pi * hours / (24.0 * 14.0)) + rng.normal(0.0, 0.15, size=n_hours)
-    sal = 32.2 + 0.4 * np.cos(2.0 * np.pi * hours / (24.0 * 11.0)) + rng.normal(0.0, 0.08, size=n_hours)
+    temp = (
+        10.5
+        + 1.2 * np.sin(2.0 * np.pi * hours / (24.0 * 14.0))
+        + rng.normal(0.0, 0.15, size=n_hours)
+    )
+    sal = (
+        32.2
+        + 0.4 * np.cos(2.0 * np.pi * hours / (24.0 * 11.0))
+        + rng.normal(0.0, 0.08, size=n_hours)
+    )
 
     # Behavioral signal correlated with oxygen with realistic noise
-    school_depth = np.clip(6.8 - 0.06 * (oxy - 90.0) + 1.1 * np.sin(2.0 * np.pi * hours / 24.0) + rng.normal(0.0, 0.5, size=n_hours), 1.5, 13.5)
-    depth_spread = np.clip(3.2 + 0.4 * np.cos(2.0 * np.pi * hours / 24.0) + rng.normal(0.0, 0.2, size=n_hours), 0.8, 6.0)
-    upper_share = np.clip(0.50 - 0.05 * (school_depth - 6.8) + rng.normal(0.0, 0.04, size=n_hours), 0.05, 0.95)
+    school_depth = np.clip(
+        6.8
+        - 0.06 * (oxy - 90.0)
+        + 1.1 * np.sin(2.0 * np.pi * hours / 24.0)
+        + rng.normal(0.0, 0.5, size=n_hours),
+        1.5,
+        13.5,
+    )
+    depth_spread = np.clip(
+        3.2 + 0.4 * np.cos(2.0 * np.pi * hours / 24.0) + rng.normal(0.0, 0.2, size=n_hours),
+        0.8,
+        6.0,
+    )
+    upper_share = np.clip(
+        0.50 - 0.05 * (school_depth - 6.8) + rng.normal(0.0, 0.04, size=n_hours), 0.05, 0.95
+    )
 
     miss_oxy = rng.random(n_hours) < 0.02
     miss_sonar = rng.random(n_hours) < 0.06
@@ -525,7 +594,7 @@ def generate_synthetic_fixture() -> pd.DataFrame:
     sonar_cov = np.where(miss_sonar, 0.0, 1.0)
 
     flags = []
-    for mo, ms in zip(miss_oxy, miss_sonar):
+    for mo, ms in zip(miss_oxy, miss_sonar, strict=True):
         f = ["synthetic_fixture"]
         if mo:
             f.append("missing_oxygen")
@@ -600,7 +669,9 @@ def write_audit_report(
     neither_hours = int(((~paired["oxygen_observed"]) & (paired["n_sonar_samples"] == 0)).sum())
 
     oxy_gaps = compute_gap_summary(paired["oxygen_observed"], paired["time_utc"], min_hours=2)
-    sonar_gaps = compute_gap_summary(paired["n_sonar_samples"] > 0, paired["time_utc"], min_hours=12)
+    sonar_gaps = compute_gap_summary(
+        paired["n_sonar_samples"] > 0, paired["time_utc"], min_hours=12
+    )
     episodes = compute_low_oxygen_episodes(paired, LOW_OXYGEN_THRESHOLD_PCT)
     miss_diag = compute_missing_sonar_check(paired)
 
@@ -622,9 +693,7 @@ def write_audit_report(
     dev_oxy_h = int(dev_sub["oxygen_observed"].sum())
     dev_paired_h = int((dev_sub["oxygen_observed"] & (dev_sub["n_sonar_samples"] > 0)).sum())
 
-    flag_counts = (
-        paired["quality_flags"].str.split(";").explode().value_counts().to_dict()
-    )
+    flag_counts = paired["quality_flags"].str.split(";").explode().value_counts().to_dict()
 
     oxy_gap_lines = "\n".join(
         f"| {g['hours']} | {g['start_utc']} | {g['end_utc']} |" for g in oxy_gaps[:6]
@@ -642,7 +711,7 @@ def write_audit_report(
 
 ## Provenance and Archive Verification
 
-Real environmental sensor measurements and real hydroacoustic fish distribution observations were retrieved from Zenodo record `{meta['id']}` (`{meta['doi']}`), titled "Dataset produced on the GIFAS pilot site as part of the GAIN project". The archive `PrecisionAquaculture.jl-main.zip` (7,384,095 bytes) matches the published MD5 checksum `4bdbebe343ee9c7adda6db874e654a5f` and has SHA256 `1fb99e88b9ff8a5ce06cec5838b5f063db000c00ae530a47b1ddd99978a1ce23`. License is `{meta['metadata']['license']['id']}` (open access, attribution required). All 53 extracted files and the archive itself are inventoried in `data/manifest.csv`.
+Real environmental sensor measurements and real hydroacoustic fish distribution observations were retrieved from Zenodo record `{meta["id"]}` (`{meta["doi"]}`), titled "Dataset produced on the GIFAS pilot site as part of the GAIN project". The archive `PrecisionAquaculture.jl-main.zip` (7,384,095 bytes) matches the published MD5 checksum `4bdbebe343ee9c7adda6db874e654a5f` and has SHA256 `1fb99e88b9ff8a5ce06cec5838b5f063db000c00ae530a47b1ddd99978a1ce23`. License is `{meta["metadata"]["license"]["id"]}` (open access, attribution required). All 53 extracted files and the archive itself are inventoried in `data/manifest.csv`.
 
 The repository also contains numerical model products under `norkyst_model/` and gridded atmospheric reanalysis under `weather_data/WeatherData.csv`. Those modeled files are **excluded** from `oxygen_value`, `temperature_c`, and `salinity` in `data/paired.parquet` so that all sensor rows strictly reflect physical in cage probe measurements.
 
@@ -652,12 +721,12 @@ Yes: real in cage dissolved oxygen measurements and real hydroacoustic fish dist
 
 | File | Modality | Raw Rows | Depth | Time Span (UTC) | Cadence |
 | --- | --- | ---: | --- | --- | --- |
-| `cage_sensors/Oxygen_12m.csv` | Measured dissolved oxygen | {sensor_diag['raw_oxygen_rows']} | 12 m | 2019 May 21 09:00 to 2019 Oct 02 11:50 | ~10 min |
-| `cage_sensors/Salinity_6m.csv` | Measured salinity | {len(raw['salinity'])} | 6 m | 2019 May 21 09:00 to 2019 Oct 02 11:50 | ~10 min |
-| `cage_sensors/Temperature_3m.csv` | Measured temperature | {len(raw['temperature'])} | 3 m | 2019 May 21 09:00 to 2019 Oct 02 11:50 | ~10 min |
-| `cage_sensors/Speed_5m.csv` | Measured current speed | {len(raw['speed'])} | 5 m | 2019 May 02 13:06 to 2019 Jul 17 13:06 | 10 min |
-| `cage_sensors/SpeedDirection_5m.csv` | Measured current direction | {len(raw['direction'])} | 5 m | 2019 May 02 13:06 to 2019 Jul 17 13:06 | 10 min |
-| `cage_sensors/all-abmdata.csv` | Hydroacoustic fish bins | {sonar_diag['raw_abm_rows']} | 0 to 20 m | 2019 Feb 20 19:00 to 2019 Oct 31 22:00 | 1 h |
+| `cage_sensors/Oxygen_12m.csv` | Measured dissolved oxygen | {sensor_diag["raw_oxygen_rows"]} | 12 m | 2019 May 21 09:00 to 2019 Oct 02 11:50 | ~10 min |
+| `cage_sensors/Salinity_6m.csv` | Measured salinity | {len(raw["salinity"])} | 6 m | 2019 May 21 09:00 to 2019 Oct 02 11:50 | ~10 min |
+| `cage_sensors/Temperature_3m.csv` | Measured temperature | {len(raw["temperature"])} | 3 m | 2019 May 21 09:00 to 2019 Oct 02 11:50 | ~10 min |
+| `cage_sensors/Speed_5m.csv` | Measured current speed | {len(raw["speed"])} | 5 m | 2019 May 02 13:06 to 2019 Jul 17 13:06 | 10 min |
+| `cage_sensors/SpeedDirection_5m.csv` | Measured current direction | {len(raw["direction"])} | 5 m | 2019 May 02 13:06 to 2019 Jul 17 13:06 | 10 min |
+| `cage_sensors/all-abmdata.csv` | Hydroacoustic fish bins | {sonar_diag["raw_abm_rows"]} | 0 to 20 m | 2019 Feb 20 19:00 to 2019 Oct 31 22:00 | 1 h |
 
 Target selection is frozen before any model evaluation: `site_id = GIFAS`, `cage_id = cage_abm`, `probe_id = oxygen_12m`, `probe_depth_m = 12.0`. Only one dissolved oxygen probe exists in the archive, so selection is unique and unambiguous. The archive does not publish an internal numeric cage identifier.
 
@@ -665,19 +734,19 @@ Target selection is frozen before any model evaluation: `site_id = GIFAS`, `cage
 
 ## Oxygen Unit Confirmation
 
-The raw `Oxygen_12m.csv` header provides only `value` without a unit string. Measured hourly values span {oxy_obs['oxygen_value'].min():.2f} to {oxy_obs['oxygen_value'].max():.2f} (median {oxy_obs['oxygen_value'].median():.2f}, mean {oxy_obs['oxygen_value'].mean():.2f}, 1st percentile {oxy_obs['oxygen_value'].quantile(0.01):.2f}, 99th percentile {oxy_obs['oxygen_value'].quantile(0.99):.2f}). In cold northern Norwegian seawater (7 to 14 C, salinity 31 to 33.5 PSU), 100 percent air saturation corresponds to roughly 8.4 to 9.7 mg/L, whereas spring and summer readings oscillate tightly between 95 and 112. Therefore the unit is unambiguously **percent saturation** (`pct_sat`). All rows in `data/paired.parquet` use `oxygen_unit = pct_sat`.
+The raw `Oxygen_12m.csv` header provides only `value` without a unit string. Measured hourly values span {oxy_obs["oxygen_value"].min():.2f} to {oxy_obs["oxygen_value"].max():.2f} (median {oxy_obs["oxygen_value"].median():.2f}, mean {oxy_obs["oxygen_value"].mean():.2f}, 1st percentile {oxy_obs["oxygen_value"].quantile(0.01):.2f}, 99th percentile {oxy_obs["oxygen_value"].quantile(0.99):.2f}). In cold northern Norwegian seawater (7 to 14 C, salinity 31 to 33.5 PSU), 100 percent air saturation corresponds to roughly 8.4 to 9.7 mg/L, whereas spring and summer readings oscillate tightly between 95 and 112. Therefore the unit is unambiguously **percent saturation** (`pct_sat`). All rows in `data/paired.parquet` use `oxygen_unit = pct_sat`.
 
 ## Timestamp Alignment, Timezone, and DST Handling
 
-1. Cage environmental CSV files (`Oxygen_12m.csv`, `Salinity_6m.csv`, `Temperature_3m.csv`) carry explicit `+00:00` UTC offsets with exact timestamp equality across all three files (`oxygen == salinity`: {sensor_diag['oxygen_equals_salinity_timestamps']}, `oxygen == temperature`: {sensor_diag['oxygen_equals_temp_timestamps']}). Zero duplicate timestamps exist.
-2. Minor logging jitter exists in the 10 min cage files: {sensor_diag['raw_seconds_nonzero_rows']} rows have non zero seconds (e.g., `:19:59` or `:49:59`) and {sensor_diag['raw_minute_off_10m_rows']} rows drift by plus or minus 1 minute relative to exact 10 min marks. Resampling completed hours with `(time_utc - 1h, time_utc]` (`label="right"`, `closed="right"`) cleanly collects 6 readings per hour for 2,659 of 2,673 observed oxygen hours.
-3. `all-abmdata.csv` contains naive local timestamps in `Europe/Oslo` time, verified by `DataDrivenAquaculture/docs/UtilityFunctions_ABM.R` (`tz = "Europe/Oslo"`), `julia_2021.ipynb` (subtracting 2 hours for summer CEST), and the March 31, 2019 spring forward skip (`01:00` jumps directly to `03:00`). Over the May to October paired window, `Europe/Oslo` is strictly CEST (UTC+2). Localizing to `Europe/Oslo` drops {sonar_diag['dropped_dst_nat_rows']} nonexistent or ambiguous DST row outside the oxygen window (October 27, 2019 at `02:00` local).
+1. Cage environmental CSV files (`Oxygen_12m.csv`, `Salinity_6m.csv`, `Temperature_3m.csv`) carry explicit `+00:00` UTC offsets with exact timestamp equality across all three files (`oxygen == salinity`: {sensor_diag["oxygen_equals_salinity_timestamps"]}, `oxygen == temperature`: {sensor_diag["oxygen_equals_temp_timestamps"]}). Zero duplicate timestamps exist.
+2. Minor logging jitter exists in the 10 min cage files: {sensor_diag["raw_seconds_nonzero_rows"]} rows have non zero seconds (e.g., `:19:59` or `:49:59`) and {sensor_diag["raw_minute_off_10m_rows"]} rows drift by plus or minus 1 minute relative to exact 10 min marks. Resampling completed hours with `(time_utc - 1h, time_utc]` (`label="right"`, `closed="right"`) cleanly collects 6 readings per hour for 2,659 of 2,673 observed oxygen hours.
+3. `all-abmdata.csv` contains naive local timestamps in `Europe/Oslo` time, verified by `DataDrivenAquaculture/docs/UtilityFunctions_ABM.R` (`tz = "Europe/Oslo"`), `julia_2021.ipynb` (subtracting 2 hours for summer CEST), and the March 31, 2019 spring forward skip (`01:00` jumps directly to `03:00`). Over the May to October paired window, `Europe/Oslo` is strictly CEST (UTC+2). Localizing to `Europe/Oslo` drops {sonar_diag["dropped_dst_nat_rows"]} nonexistent or ambiguous DST row outside the oxygen window (October 27, 2019 at `02:00` local).
 4. Crucially, `UtilityFunctions_ABM.R` groups pings from hour `HH:00` through `HH:59:59` under the label `YYYYMMDD_HH` (left labeled). To prevent a 1 hour lookahead leak, we shift the UTC converted ABM hour label forward by 1 hour so `time_utc` represents the **end** of the completed observation hour for both sonar and oxygen. Cross correlation between `oxygen_value` and `school_depth_m` peaks precisely after this `+1h` completed hour alignment (`r = -0.1634` vs `-0.1494` unshifted).
 5. `available_at_utc`, `oxygen_available_at_utc`, and `sonar_available_at_utc` are set to `time_utc` (never earlier than the completed hour) and `NaT` for missing modalities. Note that no real network ingestion or logger transmission delay is recorded in the archive; availability delay sensitivity is tested separately by forecasting models (`X+_lag1`, `T2_lag1`).
 
 ## Derived Sonar Features and Depth Bin Verification
 
-`all-abmdata.csv` stores echo counts in 20 one meter depth bins labeled `"01"` through `"20"`. Checking against `UtilityFunctions_ABM.R` (`breaks = seq(0, 20), right = FALSE`) confirms bins represent `[0, 1), [1, 2), ..., [19, 20)` m with midpoints `0.5, 1.5, ..., 19.5` m. On all {sonar_diag['all_valid_rows']} complete rows in the raw file, the recomputed weighted mean matches the archived `AverageDepth` column with median absolute difference {sonar_diag['median_abs_diff_vs_reported_depth_m']:.4f} m, 95th percentile {sonar_diag['p95_abs_diff_vs_reported_depth_m']:.4f} m, maximum {sonar_diag['max_abs_diff_vs_reported_depth_m']:.4f} m, and signed mean difference {sonar_diag['signed_mean_diff_vs_reported_depth_m']:.4f} m.
+`all-abmdata.csv` stores echo counts in 20 one meter depth bins labeled `"01"` through `"20"`. Checking against `UtilityFunctions_ABM.R` (`breaks = seq(0, 20), right = FALSE`) confirms bins represent `[0, 1), [1, 2), ..., [19, 20)` m with midpoints `0.5, 1.5, ..., 19.5` m. On all {sonar_diag["all_valid_rows"]} complete rows in the raw file, the recomputed weighted mean matches the archived `AverageDepth` column with median absolute difference {sonar_diag["median_abs_diff_vs_reported_depth_m"]:.4f} m, 95th percentile {sonar_diag["p95_abs_diff_vs_reported_depth_m"]:.4f} m, maximum {sonar_diag["max_abs_diff_vs_reported_depth_m"]:.4f} m, and signed mean difference {sonar_diag["signed_mean_diff_vs_reported_depth_m"]:.4f} m.
 
 Formulas applied strictly on finite non negative bin counts `c_k` (no imputation, no backward filling, no zero filling of missing sonar returns):
 
@@ -690,13 +759,13 @@ Formulas applied strictly on finite non negative bin counts `c_k` (no imputation
 | `upper_share` | Share of valid acoustic count in upper 6 m (bins `01` through `06`, `[0, 6)` m); `NaN` when sonar is absent |
 | `n_sonar_samples` | `1` when an hourly ABM row contains valid positive acoustic counts, `0` otherwise (raw ping counts are not included in the archive) |
 
-Upstream R heuristics in `UtilityFunctions_ABM.R` had already set individual bin cells exceeding 15,000 counts to `NA` and masked entire hours with `AverageDepth > 11` m to `NA`. Within the paired table window, {sonar_diag['partial_bin_rows']} total raw rows across the archive have partial bins (some bins masked above 15,000 while remaining bins remain valid).
+Upstream R heuristics in `UtilityFunctions_ABM.R` had already set individual bin cells exceeding 15,000 counts to `NA` and masked entire hours with `AverageDepth > 11` m to `NA`. Within the paired table window, {sonar_diag["partial_bin_rows"]} total raw rows across the archive have partial bins (some bins masked above 15,000 while remaining bins remain valid).
 
 ## Paired Table Summary and Chronological Split Preview
 
 | Metric | Value |
 | --- | ---: |
-| Paired table span (`time_utc`) | {t0.strftime('%Y %b %d %H:%M UTC')} to {t_end.strftime('%Y %b %d %H:%M UTC')} |
+| Paired table span (`time_utc`) | {t0.strftime("%Y %b %d %H:%M UTC")} to {t_end.strftime("%Y %b %d %H:%M UTC")} |
 | Total hourly rows | {total_hours} |
 | Observed oxygen hours (`oxygen_observed = True`) | {obs_oxy_hours} ({100.0 * obs_oxy_hours / total_hours:.1f} pct) |
 | Paired oxygen and sonar hours | {paired_hours} ({100.0 * paired_hours / total_hours:.1f} pct of all hours, {100.0 * paired_hours / obs_oxy_hours:.1f} pct of oxygen hours) |
@@ -704,16 +773,16 @@ Upstream R heuristics in `UtilityFunctions_ABM.R` had already set individual bin
 | Neither oxygen nor sonar | {neither_hours} |
 | Reconstructed oxygen rows (`oxygen_reconstructed = True`) | 0 |
 | Synthetic rows (`is_synthetic = True`) | 0 |
-| Oxygen range (hourly mean, `pct_sat`) | {oxy_obs['oxygen_value'].min():.2f} to {oxy_obs['oxygen_value'].max():.2f} |
-| Oxygen quartiles (25 / 50 / 75 pct, `pct_sat`) | {oxy_obs['oxygen_value'].quantile(0.25):.2f} / {oxy_obs['oxygen_value'].median():.2f} / {oxy_obs['oxygen_value'].quantile(0.75):.2f} |
+| Oxygen range (hourly mean, `pct_sat`) | {oxy_obs["oxygen_value"].min():.2f} to {oxy_obs["oxygen_value"].max():.2f} |
+| Oxygen quartiles (25 / 50 / 75 pct, `pct_sat`) | {oxy_obs["oxygen_value"].quantile(0.25):.2f} / {oxy_obs["oxygen_value"].median():.2f} / {oxy_obs["oxygen_value"].quantile(0.75):.2f} |
 
 Chronological 60 / 20 / 20 split boundaries preview:
 
 | Split | Start (UTC) | Total Hours | Observed Oxygen Hours | Paired Sonar Hours |
 | --- | --- | ---: | ---: | ---: |
-| `dev` (60 pct) | {t0.strftime('%Y %b %d %H:%M')} | {len(dev_sub)} | {dev_oxy_h} | {dev_paired_h} |
-| `val` (20 pct) | {val_start.strftime('%Y %b %d %H:%M')} | {len(val_sub)} | {val_oxy_h} | {val_paired_h} |
-| `test` (20 pct) | {test_start.strftime('%Y %b %d %H:%M')} | {len(test_sub)} | {test_oxy_h} | {test_paired_h} |
+| `dev` (60 pct) | {t0.strftime("%Y %b %d %H:%M")} | {len(dev_sub)} | {dev_oxy_h} | {dev_paired_h} |
+| `val` (20 pct) | {val_start.strftime("%Y %b %d %H:%M")} | {len(val_sub)} | {val_oxy_h} | {val_paired_h} |
+| `test` (20 pct) | {test_start.strftime("%Y %b %d %H:%M")} | {len(test_sub)} | {test_oxy_h} | {test_paired_h} |
 
 Important split caveat: the longest oxygen outage (434 hours, September 12 to September 30, 2019) falls inside the final 20 percent `test` split, leaving {test_oxy_h} observed oxygen hours ({test_paired_h} paired with sonar) for final test scoring.
 
@@ -734,16 +803,16 @@ Longest sonar gaps inside the paired window (12 hours or longer):
 {sonar_gap_lines}
 
 Preliminary missing sonar diagnostic over observed oxygen hours:
-* Daylight proxy (06:00 to 18:00 UTC) missing sonar rate: {100.0 * miss_diag['day_missing_rate']:.1f} percent.
-* Night proxy (19:00 to 05:00 UTC) missing sonar rate: {100.0 * miss_diag['night_missing_rate']:.1f} percent.
-* Mean (median) oxygen when sonar is present: {miss_diag['oxy_mean_sonar_present']:.2f} ({miss_diag['oxy_median_sonar_present']:.2f}) `pct_sat`.
-* Mean (median) oxygen when sonar is missing: {miss_diag['oxy_mean_sonar_missing']:.2f} ({miss_diag['oxy_median_sonar_missing']:.2f}) `pct_sat`.
+* Daylight proxy (06:00 to 18:00 UTC) missing sonar rate: {100.0 * miss_diag["day_missing_rate"]:.1f} percent.
+* Night proxy (19:00 to 05:00 UTC) missing sonar rate: {100.0 * miss_diag["night_missing_rate"]:.1f} percent.
+* Mean (median) oxygen when sonar is present: {miss_diag["oxy_mean_sonar_present"]:.2f} ({miss_diag["oxy_median_sonar_present"]:.2f}) `pct_sat`.
+* Mean (median) oxygen when sonar is missing: {miss_diag["oxy_mean_sonar_missing"]:.2f} ({miss_diag["oxy_median_sonar_missing"]:.2f}) `pct_sat`.
 
 Note that at 67 degrees north in May through July, UTC hour is only a crude proxy for light because polar daylight extends across nearly all 24 hours. The sonar sensor has no usable data before June 7, 2019 and experiences multi day block outages rather than isolated single hour dropouts.
 
 ## Low Oxygen Episodes (Threshold Below 70 pct Saturation)
 
-Using a declared pilot warning threshold of **70.0 percent saturation** (a common Atlantic salmon welfare caution boundary; `dev` and `val` quantile thresholds may also be configured independently by the evaluator), there are **{len(episodes)}** contiguous hourly episodes spanning **{sum(e['hours'] for e in episodes)}** observed hours:
+Using a declared pilot warning threshold of **70.0 percent saturation** (a common Atlantic salmon welfare caution boundary; `dev` and `val` quantile thresholds may also be configured independently by the evaluator), there are **{len(episodes)}** contiguous hourly episodes spanning **{sum(e["hours"] for e in episodes)}** observed hours:
 
 | Start (UTC) | End (UTC) | Hours | Min Oxygen (pct sat) | Paired Sonar Hours |
 | --- | --- | ---: | ---: | ---: |
@@ -753,7 +822,7 @@ Notice that the most severe low oxygen episodes occur in mid July 2019 (minimum 
 
 ## Sensor Anomalies, Quality Flags, and Caveats
 
-1. **August 25 to August 27, 2019 maintenance or air exposure event:** At `2019-08-25 08:30 UTC`, raw `Salinity_6m` plunged abruptly from 31.68 PSU to 0.25 PSU (reaching 0.008 PSU). Simultaneously `Temperature_3m` rose to 19.1 C (air temperature) and `Oxygen_12m` drifted to roughly 99.6 percent. Immediately upon resubmersion at `2019-08-27 08:20 UTC`, `Oxygen_12m` spiked to 166.15 percent before decaying back toward 103 percent over two hours. Raw `salinity` values below 25 PSU ({sensor_diag['raw_salinity_lt_25_rows']} ten minute rows, matching the original authors' notebook) are masked to `NaN` in `data/paired.parquet`, while observed oxygen rows remain retained and flagged with `salinity_lt_25_masked`, `oxygen_spike_gt_120_pct`, `temp_spike_gt_17_c`, and `sensor_air_exposure_suspect` so downstream sensitivity checks can inspect or exclude them transparently.
+1. **August 25 to August 27, 2019 maintenance or air exposure event:** At `2019-08-25 08:30 UTC`, raw `Salinity_6m` plunged abruptly from 31.68 PSU to 0.25 PSU (reaching 0.008 PSU). Simultaneously `Temperature_3m` rose to 19.1 C (air temperature) and `Oxygen_12m` drifted to roughly 99.6 percent. Immediately upon resubmersion at `2019-08-27 08:20 UTC`, `Oxygen_12m` spiked to 166.15 percent before decaying back toward 103 percent over two hours. Raw `salinity` values below 25 PSU ({sensor_diag["raw_salinity_lt_25_rows"]} ten minute rows, matching the original authors' notebook) are masked to `NaN` in `data/paired.parquet`, while observed oxygen rows remain retained and flagged with `salinity_lt_25_masked`, `oxygen_spike_gt_120_pct`, `temp_spike_gt_17_c`, and `sensor_air_exposure_suspect` so downstream sensitivity checks can inspect or exclude them transparently.
 2. **July 23 and July 25, 2019 brief salinity drops:** One reading on July 23 (`0.047 PSU`, temperature `24.39 C`) and eleven readings on July 25 (`0.031 to 0.047 PSU`) are similarly masked to `NaN` and flagged.
 3. **Current speed unit label quirk:** `Speed_5m.csv` labels its column `RCM-currentspeed_m/s`, yet values have median 6.05 and maximum 56.13, consistent with cm/s rather than m/s. It is excluded from the core paired table because coverage stops on July 17, 2019.
 4. **No explicit sensor change log:** The Zenodo archive contains no maintenance or recalibration log. The 18 day September gap ends with a single `121.65` percent oxygen reading at `2019-09-30 10:49:59 UTC`, consistent with possible sensor servicing or replacement during the outage.
@@ -812,8 +881,12 @@ def main() -> int:
     print(f"  oxygen_observed_hours={int(reloaded['oxygen_observed'].sum())}")
     print(f"  sonar_present_hours={int((reloaded['n_sonar_samples'] > 0).sum())}")
     print(f"  paired_oxygen_and_sonar_hours={paired_sonar_h}")
-    print(f"  ABM vs AverageDepth median |diff|={sonar_diag['median_abs_diff_vs_reported_depth_m']:.4f} m")
-    print(f"Saved {SYNTHETIC_OUT.relative_to(REPO_ROOT)}: {len(reloaded_synth)} rows (is_synthetic=True)")
+    print(
+        f"  ABM vs AverageDepth median |diff|={sonar_diag['median_abs_diff_vs_reported_depth_m']:.4f} m"
+    )
+    print(
+        f"Saved {SYNTHETIC_OUT.relative_to(REPO_ROOT)}: {len(reloaded_synth)} rows (is_synthetic=True)"
+    )
     print(f"Saved {FIG_COVERAGE.relative_to(REPO_ROOT)}")
     print(f"Saved {FIG_ONE_WEEK.relative_to(REPO_ROOT)}")
     print(f"Saved {AUDIT_MD_OUT.relative_to(REPO_ROOT)}")

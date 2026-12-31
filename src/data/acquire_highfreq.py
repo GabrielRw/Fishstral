@@ -21,11 +21,12 @@ import hashlib
 import json
 import sys
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -36,7 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.data.schema import coerce_paired_dtypes, validate_paired_dataframe
+from src.data.schema import coerce_paired_dtypes, validate_paired_dataframe  # noqa: E402
 
 PREORE_RAW_DIR = REPO_ROOT / "data" / "raw" / "preore" / "extracted"
 IOT_RAW_DIR = REPO_ROOT / "data" / "raw" / "iot_tilapia"
@@ -111,9 +112,7 @@ def _hashes(path: Path) -> tuple[int, str, str]:
 
 def ensure_iot_downloads_and_manifest(refresh: bool = False) -> tuple[str, list[dict[str, Any]]]:
     retrieved_utc = (
-        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        if refresh
-        else IOT_RETRIEVED_UTC_DEFAULT
+        datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if refresh else IOT_RETRIEVED_UTC_DEFAULT
     )
     rows: list[dict[str, Any]] = []
     for rel_path, kind, notes in IOT_FILES:
@@ -122,7 +121,7 @@ def ensure_iot_downloads_and_manifest(refresh: bool = False) -> tuple[str, list[
         if refresh or not local_path.exists():
             local_path.parent.mkdir(parents=True, exist_ok=True)
             urllib.request.urlretrieve(url, local_path)
-            retrieved_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            retrieved_utc = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         size_bytes, md5_hex, sha256_hex = _hashes(local_path)
         rows.append(
             {
@@ -242,7 +241,9 @@ def _robust_noise_stats(values: pd.Series, step_minutes: int) -> dict[str, float
         "diff_max": float(d.max()),
         "ac1": float(y.autocorr(1)),
         "ac_1h": float(y.autocorr(steps_per_hour)),
-        "ac_6h": float(y.autocorr(steps_per_hour * 6)) if len(y) > steps_per_hour * 6 else float("nan"),
+        "ac_6h": float(y.autocorr(steps_per_hour * 6))
+        if len(y) > steps_per_hour * 6
+        else float("nan"),
     }
 
 
@@ -262,7 +263,9 @@ def build_preore_20min() -> tuple[pd.DataFrame, dict[str, Any]]:
     # Inspect raw NO3 solely to document drift exclusion.
     no3_raw = pd.read_csv(PREORE_RAW_DIR / "PREORE_FEM_EXIT-NO3.csv")
     no3_ts = pd.to_datetime(no3_raw["observed_timestamp"], utc=True)
-    no3_c3 = pd.to_numeric(no3_raw.loc[no3_ts >= "2020-07-01T00:00:00Z"].iloc[:, 1], errors="coerce")
+    no3_c3 = pd.to_numeric(
+        no3_raw.loc[no3_ts >= "2020-07-01T00:00:00Z"].iloc[:, 1], errors="coerce"
+    )
 
     # Build strict regular 20 minute UTC grid covering Campaign 3 exit window.
     grid = pd.date_range(
@@ -310,7 +313,9 @@ def build_preore_20min() -> tuple[pd.DataFrame, dict[str, Any]]:
             "n_oxygen_samples": n_samples,
             "n_sonar_samples": 0,
             "oxygen_available_at_utc": df["time_utc"].where(obs_mask, pd.NaT),
-            "sonar_available_at_utc": pd.Series(pd.NaT, index=df.index, dtype="datetime64[ns, UTC]"),
+            "sonar_available_at_utc": pd.Series(
+                pd.NaT, index=df.index, dtype="datetime64[ns, UTC]"
+            ),
             "oxygen_reconstructed": False,
             "is_synthetic": False,
             "inlet_oxygen_value": df["inlet_oxygen_value"],
@@ -354,8 +359,16 @@ def build_preore_20min() -> tuple[pd.DataFrame, dict[str, Any]]:
         pre_drop_1 = round(float(y.iloc[i - 1] - y.iloc[i - 2]), 2) if i >= 2 else None
         pre_drop_2 = round(float(y.iloc[i - 1] - y.iloc[i - 3]), 2) if i >= 3 else None
         pre_drop_3 = round(float(y.iloc[i - 1] - y.iloc[i - 4]), 2) if i >= 4 else None
-        inlet_v = None if pd.isna(out["inlet_oxygen_value"].iloc[i]) else round(float(out["inlet_oxygen_value"].iloc[i]), 2)
-        inlet_prev = None if (i == 0 or pd.isna(out["inlet_oxygen_value"].iloc[i - 1])) else round(float(out["inlet_oxygen_value"].iloc[i - 1]), 2)
+        inlet_v = (
+            None
+            if pd.isna(out["inlet_oxygen_value"].iloc[i])
+            else round(float(out["inlet_oxygen_value"].iloc[i]), 2)
+        )
+        inlet_prev = (
+            None
+            if (i == 0 or pd.isna(out["inlet_oxygen_value"].iloc[i - 1]))
+            else round(float(out["inlet_oxygen_value"].iloc[i - 1]), 2)
+        )
         shock_events.append(
             {
                 "time_utc": out["time_utc"].iloc[i].isoformat(),
@@ -373,7 +386,12 @@ def build_preore_20min() -> tuple[pd.DataFrame, dict[str, Any]]:
     shock_events.sort(key=lambda r: r["drop_20m"])
 
     # Compare 20 min vs hourly aggregated extremes over the exact same window
-    hourly = out.set_index("time_utc")["oxygen_value"].resample("1h", closed="right", label="right").mean().dropna()
+    hourly = (
+        out.set_index("time_utc")["oxygen_value"]
+        .resample("1h", closed="right", label="right")
+        .mean()
+        .dropna()
+    )
     hourly_diff = hourly.diff().dropna()
 
     # Check raw timestamp offsets
@@ -406,7 +424,9 @@ def build_preore_20min() -> tuple[pd.DataFrame, dict[str, Any]]:
         "depth_observed_rows": int(out["sensor_depth_m"].notna().sum()),
         "raw_exit_start_utc": raw_ex_c3.iloc[0].isoformat(),
         "raw_exit_end_utc": raw_ex_c3.iloc[-1].isoformat(),
-        "raw_exit_median_diff_min": float(raw_ex_c3.diff().dropna().median().total_seconds() / 60.0),
+        "raw_exit_median_diff_min": float(
+            raw_ex_c3.diff().dropna().median().total_seconds() / 60.0
+        ),
         "raw_entrance_start_utc": raw_en_c3.iloc[0].isoformat(),
         "raw_entrance_end_utc": raw_en_c3.iloc[-1].isoformat(),
         "raw_entrance_n": int(len(raw_en_c3)),
@@ -415,12 +435,19 @@ def build_preore_20min() -> tuple[pd.DataFrame, dict[str, Any]]:
         "grid_end_utc": out["time_utc"].iloc[-1].isoformat(),
         "cadence_h": 1.0 / 3.0,
         "noise": _robust_noise_stats(y, 20),
-        "inlet_oxygen_range": [float(out["inlet_oxygen_value"].min()), float(out["inlet_oxygen_value"].max())],
+        "inlet_oxygen_range": [
+            float(out["inlet_oxygen_value"].min()),
+            float(out["inlet_oxygen_value"].max()),
+        ],
         "temp_range_c": [float(out["temperature_c"].min()), float(out["temperature_c"].max())],
         "salinity_range_psu": [float(out["salinity"].min()), float(out["salinity"].max())],
         "ph_range": [float(out["ph"].min()), float(out["ph"].max())],
         "nh4_range_mg_l": [float(out["nh4_mg_l"].min()), float(out["nh4_mg_l"].max())],
-        "excluded_exit_no3_range_mg_l": [float(no3_c3.min()), float(no3_c3.median()), float(no3_c3.max())],
+        "excluded_exit_no3_range_mg_l": [
+            float(no3_c3.min()),
+            float(no3_c3.median()),
+            float(no3_c3.max()),
+        ],
         "splits": splits,
         "rapid_drops_20m": {
             "gt_0_5": int((d < -0.5).sum()),
@@ -538,7 +565,9 @@ def build_iot_5min() -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame]:
             "n_oxygen_samples": df["reading_count"].fillna(0).astype(np.int64),
             "n_sonar_samples": 0,
             "oxygen_available_at_utc": df["time_utc"].where(obs_mask, pd.NaT),
-            "sonar_available_at_utc": pd.Series(pd.NaT, index=df.index, dtype="datetime64[ns, UTC]"),
+            "sonar_available_at_utc": pd.Series(
+                pd.NaT, index=df.index, dtype="datetime64[ns, UTC]"
+            ),
             "oxygen_reconstructed": False,
             "is_synthetic": False,
             "ph": df["ph_mean"],
@@ -600,8 +629,16 @@ def build_iot_5min() -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame]:
     d = y.diff()
     dev_end = pd.Timestamp(splits["dev"]["end_utc"])
     val_end = pd.Timestamp(splits["val"]["end_utc"])
-    p10_dev = float(out.loc[(out["time_utc"] <= dev_end) & out["oxygen_observed"], "oxygen_value"].quantile(0.10))
-    p10_devval = float(out.loc[(out["time_utc"] <= val_end) & out["oxygen_observed"], "oxygen_value"].quantile(0.10))
+    p10_dev = float(
+        out.loc[(out["time_utc"] <= dev_end) & out["oxygen_observed"], "oxygen_value"].quantile(
+            0.10
+        )
+    )
+    p10_devval = float(
+        out.loc[(out["time_utc"] <= val_end) & out["oxygen_observed"], "oxygen_value"].quantile(
+            0.10
+        )
+    )
 
     stats: dict[str, Any] = {
         "commit_sha": IOT_COMMIT_SHA,
@@ -682,7 +719,14 @@ def plot_preore_20min(df: pd.DataFrame, stats: dict[str, Any]) -> None:
     ax0.axvspan(t_start, dev_end, color="#2b6cb0", alpha=0.07, label="Dev 60 percent")
     ax0.axvspan(dev_end, val_end, color="#d69e2e", alpha=0.10, label="Val 20 percent")
     ax0.axvspan(val_end, t_end, color="#c53030", alpha=0.08, label="Test 20 percent")
-    ax0.plot(df["time_utc"], df["inlet_oxygen_value"], color="#718096", lw=0.75, alpha=0.7, label="Inlet DO (mg/L)")
+    ax0.plot(
+        df["time_utc"],
+        df["inlet_oxygen_value"],
+        color="#718096",
+        lw=0.75,
+        alpha=0.7,
+        label="Inlet DO (mg/L)",
+    )
     ax0.plot(df["time_utc"], df["oxygen_value"], color="#1a365d", lw=0.95, label="Exit DO (mg/L)")
 
     d = df["oxygen_value"].diff()
@@ -697,7 +741,11 @@ def plot_preore_20min(df: pd.DataFrame, stats: dict[str, Any]) -> None:
     )
     ax0.axhline(7.0, color="#c53030", ls="--", lw=0.9, alpha=0.75, label="Welfare line 7.0 mg/L")
     ax0.axhline(8.5, color="#dd6b20", ls=":", lw=0.9, alpha=0.8, label="Watch line 8.5 mg/L")
-    ax0.set_title("Preore Campaign 3 raceway dissolved oxygen at 20 minute cadence (4,954 consecutive ticks)", fontweight="bold", pad=10)
+    ax0.set_title(
+        "Preore Campaign 3 raceway dissolved oxygen at 20 minute cadence (4,954 consecutive ticks)",
+        fontweight="bold",
+        pad=10,
+    )
     ax0.set_ylabel("Dissolved oxygen (mg/L)")
     ax0.set_ylim(5.2, 16.0)
     ax0.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
@@ -710,9 +758,30 @@ def plot_preore_20min(df: pd.DataFrame, stats: dict[str, Any]) -> None:
     w0 = shock_time - pd.Timedelta(hours=10)
     w1 = shock_time + pd.Timedelta(hours=10)
     sub = df[(df["time_utc"] >= w0) & (df["time_utc"] <= w1)].copy()
-    sub_h = sub.set_index("time_utc")["oxygen_value"].resample("1h", closed="right", label="right").mean()
-    ax1.plot(sub["time_utc"], sub["oxygen_value"], color="#1a365d", lw=1.6, marker="o", ms=3.2, label="20 min exit DO")
-    ax1.plot(sub_h.index, sub_h.values, color="#dd6b20", lw=1.8, ls="--", marker="s", ms=4.0, label="1 h mean DO")
+    sub_h = (
+        sub.set_index("time_utc")["oxygen_value"]
+        .resample("1h", closed="right", label="right")
+        .mean()
+    )
+    ax1.plot(
+        sub["time_utc"],
+        sub["oxygen_value"],
+        color="#1a365d",
+        lw=1.6,
+        marker="o",
+        ms=3.2,
+        label="20 min exit DO",
+    )
+    ax1.plot(
+        sub_h.index,
+        sub_h.values,
+        color="#dd6b20",
+        lw=1.8,
+        ls="--",
+        marker="s",
+        ms=4.0,
+        label="1 h mean DO",
+    )
     ax1.axvline(shock_time, color="#c53030", ls=":", lw=1.2, alpha=0.85)
     ax1.annotate(
         f"Drop {stats['shock_events_gt_1_5'][0]['drop_20m']:.2f} mg/L\nin 20 min",
@@ -721,7 +790,12 @@ def plot_preore_20min(df: pd.DataFrame, stats: dict[str, Any]) -> None:
         arrowprops={"arrowstyle": "->", "color": "#c53030", "lw": 1.1},
         fontsize=8.5,
         color="#c53030",
-        bbox={"boxstyle": "round,pad=0.25", "facecolor": "white", "edgecolor": "#c53030", "alpha": 0.92},
+        bbox={
+            "boxstyle": "round,pad=0.25",
+            "facecolor": "white",
+            "edgecolor": "#c53030",
+            "alpha": 0.92,
+        },
     )
     ax1.set_title("Steepest shock zoom (Jul 30, 2020 UTC)", fontweight="bold", pad=8)
     ax1.set_ylabel("Dissolved oxygen (mg/L)")
@@ -733,13 +807,15 @@ def plot_preore_20min(df: pd.DataFrame, stats: dict[str, Any]) -> None:
     # Panel C: Distribution of 20 minute DO step changes
     ax2 = fig.add_subplot(gs[1, 1])
     d_valid = d.dropna().to_numpy()
-    bins = np.linspace(-3.5, 3.5, 71)
+    bins = np.linspace(-3.5, 3.5, 71).tolist()
     ax2.hist(d_valid, bins=bins, color="#2b6cb0", alpha=0.82, edgecolor="white", lw=0.3)
     ax2.set_yscale("log")
     ax2.axvline(-1.0, color="#dd6b20", ls="--", lw=1.0, label="1.0 mg/L drop (n=41)")
     ax2.axvline(-1.5, color="#c53030", ls="--", lw=1.0, label="1.5 mg/L drop (n=10)")
     ax2.axvline(-2.0, color="#742a2a", ls=":", lw=1.2, label="2.0 mg/L drop (n=6)")
-    ax2.set_title("Distribution of 20 minute exit DO step changes (log count)", fontweight="bold", pad=8)
+    ax2.set_title(
+        "Distribution of 20 minute exit DO step changes (log count)", fontweight="bold", pad=8
+    )
     ax2.set_xlabel("Delta DO over 20 minutes (mg/L)")
     ax2.set_ylabel("Tick count (log scale)")
     ax2.legend(loc="upper right", frameon=False, fontsize=8.5)
@@ -782,9 +858,15 @@ def plot_iot_5min(df: pd.DataFrame, stats: dict[str, Any], seg_df: pd.DataFrame)
         alpha=0.22,
         label="Mean plus or minus 1 window std",
     )
-    ax0.plot(df["time_utc"], df["oxygen_value"], color="#1a365d", lw=1.05, label="5 min mean DO (mg/L)")
+    ax0.plot(
+        df["time_utc"], df["oxygen_value"], color="#1a365d", lw=1.05, label="5 min mean DO (mg/L)"
+    )
     ax0.axhline(7.0, color="#c53030", ls="--", lw=0.9, alpha=0.75, label="Reference line 7.0 mg/L")
-    ax0.set_title("Oman low cost IoT Nile tilapia DO at 5 minute cadence (Segment 3: 515 consecutive windows, 42.9 h)", fontweight="bold", pad=10)
+    ax0.set_title(
+        "Oman low cost IoT Nile tilapia DO at 5 minute cadence (Segment 3: 515 consecutive windows, 42.9 h)",
+        fontweight="bold",
+        pad=10,
+    )
     ax0.set_ylabel("Dissolved oxygen (mg/L)")
     ax0.set_ylim(5.0, 12.2)
     ax0.xaxis.set_major_formatter(mdates.DateFormatter("%b %d %H:%M"))
@@ -793,7 +875,9 @@ def plot_iot_5min(df: pd.DataFrame, stats: dict[str, Any], seg_df: pd.DataFrame)
 
     # Panel B: Temperature and pH covariates across Segment 3
     ax1 = fig.add_subplot(gs[1, 0])
-    l1 = ax1.plot(df["time_utc"], df["temperature_c"], color="#c53030", lw=1.2, label="Temperature (C)")
+    l1 = ax1.plot(
+        df["time_utc"], df["temperature_c"], color="#c53030", lw=1.2, label="Temperature (C)"
+    )
     ax1.set_ylabel("Temperature (C)", color="#c53030")
     ax1.tick_params(axis="y", labelcolor="#c53030")
     ax1.set_xlabel("UTC time")
@@ -805,7 +889,7 @@ def plot_iot_5min(df: pd.DataFrame, stats: dict[str, Any], seg_df: pd.DataFrame)
     ax1_r.set_ylabel("pH", color="#2f855a")
     ax1_r.tick_params(axis="y", labelcolor="#2f855a")
     lines = l1 + l2
-    labels = [ln.get_label() for ln in lines]
+    labels = [str(ln.get_label()) for ln in lines]
     ax1.legend(lines, labels, loc="upper right", frameon=False, fontsize=8.5)
     ax1.set_title("Aligned temperature and pH covariates (Segment 3)", fontweight="bold", pad=8)
     ax1.grid(axis="y", alpha=0.2)
@@ -813,13 +897,27 @@ def plot_iot_5min(df: pd.DataFrame, stats: dict[str, Any], seg_df: pd.DataFrame)
     # Panel C: All contiguous segments in aggregated_data.csv
     ax2 = fig.add_subplot(gs[1, 1])
     s_plot = seg_df.sort_values("seg_id").copy()
-    colors = ["#1a365d" if sid == stats["selected_seg_id"] else "#a0aec0" for sid in s_plot["seg_id"]]
-    x_labels = [f"S{sid}\n{str(dt)[5:10]}" for sid, dt in zip(s_plot["seg_id"], s_plot["start_local"])]
+    colors = [
+        "#1a365d" if sid == stats["selected_seg_id"] else "#a0aec0" for sid in s_plot["seg_id"]
+    ]
+    x_labels = [
+        f"S{sid}\n{str(dt)[5:10]}"
+        for sid, dt in zip(s_plot["seg_id"], s_plot["start_local"], strict=True)
+    ]
     bars = ax2.bar(x_labels, s_plot["n_rows"], color=colors, edgecolor="white", lw=0.5)
     ax2.axhline(150, color="#c53030", ls="--", lw=0.9, label="Minimum 150 row gate")
-    for b, n_val in zip(bars, s_plot["n_rows"]):
-        ax2.text(b.get_x() + b.get_width() / 2.0, n_val + 10, str(int(n_val)), ha="center", va="bottom", fontsize=8)
-    ax2.set_title("All contiguous 5 minute segments in aggregated_data.csv", fontweight="bold", pad=8)
+    for b, n_val in zip(bars, s_plot["n_rows"], strict=True):
+        ax2.text(
+            b.get_x() + b.get_width() / 2.0,
+            n_val + 10,
+            str(int(n_val)),
+            ha="center",
+            va="bottom",
+            fontsize=8,
+        )
+    ax2.set_title(
+        "All contiguous 5 minute segments in aggregated_data.csv", fontweight="bold", pad=8
+    )
     ax2.set_ylabel("Contiguous 5 minute windows")
     ax2.set_xlabel("Segment ID and start date (MM/DD)")
     ax2.set_ylim(0, 585)
@@ -831,8 +929,12 @@ def plot_iot_5min(df: pd.DataFrame, stats: dict[str, Any], seg_df: pd.DataFrame)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Acquire and build Track 1 high frequency DO datasets.")
-    parser.add_argument("--refresh", action="store_true", help="Re download Oman IoT files from GitHub.")
+    parser = argparse.ArgumentParser(
+        description="Acquire and build Track 1 high frequency DO datasets."
+    )
+    parser.add_argument(
+        "--refresh", action="store_true", help="Re download Oman IoT files from GitHub."
+    )
     parser.add_argument("--print-json", action="store_true", help="Print JSON summary to stdout.")
     args = parser.parse_args()
 
@@ -853,8 +955,12 @@ def main() -> None:
         print(json.dumps(summary, indent=2))
     else:
         print(f"Manifest written: {MANIFEST_PATH} ({len(manifest_rows)} rows)")
-        print(f"Preore 20m: {PREORE_OUT_PATH} ({preore_stats['rows']} rows, {preore_stats['observed_rows']} observed)")
-        print(f"IoT 5m: {IOT_OUT_PATH} ({iot_stats['rows']} rows, {iot_stats['observed_rows']} observed)")
+        print(
+            f"Preore 20m: {PREORE_OUT_PATH} ({preore_stats['rows']} rows, {preore_stats['observed_rows']} observed)"
+        )
+        print(
+            f"IoT 5m: {IOT_OUT_PATH} ({iot_stats['rows']} rows, {iot_stats['observed_rows']} observed)"
+        )
         print(f"Figures saved under {FIG_DIR}")
 
 

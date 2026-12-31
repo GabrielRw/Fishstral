@@ -418,7 +418,12 @@ def _xyxy_to_cxcywh(box: np.ndarray) -> np.ndarray:
 
 
 def _cxcywh_to_xyxy(state: np.ndarray) -> np.ndarray:
-    cx, cy, w, h = float(state[0]), float(state[1]), max(1.0, float(state[2])), max(1.0, float(state[3]))
+    cx, cy, w, h = (
+        float(state[0]),
+        float(state[1]),
+        max(1.0, float(state[2])),
+        max(1.0, float(state[3])),
+    )
     return np.array([cx - w * 0.5, cy - h * 0.5, cx + w * 0.5, cy + h * 0.5], dtype=np.float32)
 
 
@@ -494,7 +499,7 @@ class KalmanIoUTracker:
             cost_mat = 1.0 - iou_mat
             row_ind, col_ind = linear_sum_assignment(cost_mat)
             matched_det_set: set[int] = set()
-            for r, c in zip(row_ind, col_ind):
+            for r, c in zip(row_ind, col_ind, strict=True):
                 if iou_mat[r, c] >= cfg.iou_threshold:
                     matched_pairs.append((int(r), int(c)))
                     matched_det_set.add(int(c))

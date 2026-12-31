@@ -44,7 +44,6 @@ from src.forecast.interface import (
     hours_to_timedelta,
     infer_cadence_hours,
     mask_unobserved_oxygen,
-    resolve_future_timestamps,
 )
 
 
@@ -71,7 +70,7 @@ class AquaPatchConfig:
     device: str = "cpu"
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any] | None) -> "AquaPatchConfig":
+    def from_dict(cls, data: dict[str, Any] | None) -> AquaPatchConfig:
         """Build configuration from a YAML dictionary."""
         if not data:
             return cls()
@@ -363,7 +362,6 @@ class AquaPatchModel(ForecastModel):
         n_channels = len(self._channel_cols)
         n_horizons = len(horizons)
         steps = [horizon_hours_to_steps(float(h), self._cadence_h) for h in horizons]
-        max_step = max(steps)
 
         x_list: list[np.ndarray] = []
         phase_list: list[np.ndarray] = []
@@ -414,7 +412,10 @@ class AquaPatchModel(ForecastModel):
                     if t_idx >= n_rows:
                         continue
                     target_ts = pd.Timestamp(times[t_idx])
-                    if max_target_exclusive_utc is not None and target_ts >= max_target_exclusive_utc:
+                    if (
+                        max_target_exclusive_utc is not None
+                        and target_ts >= max_target_exclusive_utc
+                    ):
                         continue
                     t_val = o2_raw[t_idx]
                     if np.isfinite(t_val):
@@ -505,7 +506,9 @@ class AquaPatchModel(ForecastModel):
             means.append(float(np.mean(finite)) if len(finite) > 0 else 0.0)
         self._channel_means = np.asarray(means, dtype=np.float64)
 
-        dev_o2 = pd.to_numeric(dev_masked["oxygen_value"], errors="coerce").to_numpy(dtype=np.float64)
+        dev_o2 = pd.to_numeric(dev_masked["oxygen_value"], errors="coerce").to_numpy(
+            dtype=np.float64
+        )
         dev_o2_finite = dev_o2[np.isfinite(dev_o2)]
         self._dev_o2_std = float(np.std(dev_o2_finite)) if len(dev_o2_finite) > 1 else 1.0
         if not np.isfinite(self._dev_o2_std) or self._dev_o2_std <= 1e-3:
@@ -522,7 +525,9 @@ class AquaPatchModel(ForecastModel):
             test_start = boundaries.test_start_utc
         else:
             dev_times = ensure_utc_series(df_dev["time_utc"])
-            val_times = ensure_utc_series(df_val["time_utc"]) if len(df_val) > 0 else pd.DatetimeIndex([])
+            val_times = (
+                ensure_utc_series(df_val["time_utc"]) if len(df_val) > 0 else pd.DatetimeIndex([])
+            )
             val_start = pd.Timestamp(val_times.min()) if len(val_times) > 0 else None
             test_start = (
                 pd.Timestamp(val_times.max()) + self._cadence
@@ -546,7 +551,9 @@ class AquaPatchModel(ForecastModel):
                 max_target_exclusive_utc=test_start,
             )
         else:
-            x_val = np.empty((0, len(self._channel_cols), self.config.context_len), dtype=np.float32)
+            x_val = np.empty(
+                (0, len(self._channel_cols), self.config.context_len), dtype=np.float32
+            )
             p_val = np.empty((0, 2), dtype=np.float32)
             l_val = np.empty((0,), dtype=np.float32)
             y_val = np.empty((0, len(self._train_horizons)), dtype=np.float32)
@@ -587,7 +594,9 @@ class AquaPatchModel(ForecastModel):
         l_dev_t = torch.from_numpy(l_dev).to(self._device)
         y_dev_t = torch.from_numpy(y_dev).to(self._device)
         m_dev_t = torch.from_numpy(m_dev).to(self._device)
-        floor_t_dev = torch.full((len(x_dev),), self._o2_scale_floor, dtype=torch.float32, device=self._device)
+        floor_t_dev = torch.full(
+            (len(x_dev),), self._o2_scale_floor, dtype=torch.float32, device=self._device
+        )
 
         has_val = len(x_val) > 0
         if has_val:
@@ -596,7 +605,9 @@ class AquaPatchModel(ForecastModel):
             l_val_t = torch.from_numpy(l_val).to(self._device)
             y_val_t = torch.from_numpy(y_val).to(self._device)
             m_val_t = torch.from_numpy(m_val).to(self._device)
-            floor_t_val = torch.full((len(x_val),), self._o2_scale_floor, dtype=torch.float32, device=self._device)
+            floor_t_val = torch.full(
+                (len(x_val),), self._o2_scale_floor, dtype=torch.float32, device=self._device
+            )
 
         rng = np.random.default_rng(int(self.config.seed))
         batch_size = max(1, int(self.config.batch_size))
@@ -622,7 +633,9 @@ class AquaPatchModel(ForecastModel):
                     l_dev_t[idx_t],
                     o2_scale_floor=floor_t_dev[idx_t],
                 )
-                loss = self._masked_huber_loss(preds, y_dev_t[idx_t], m_dev_t[idx_t], self._dev_o2_std)
+                loss = self._masked_huber_loss(
+                    preds, y_dev_t[idx_t], m_dev_t[idx_t], self._dev_o2_std
+                )
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(net.parameters(), max_norm=2.0)
                 optimizer.step()
@@ -635,7 +648,9 @@ class AquaPatchModel(ForecastModel):
                 with torch.no_grad():
                     val_preds = net(x_val_t, p_val_t, l_val_t, o2_scale_floor=floor_t_val)
                     monitor_loss = float(
-                        self._masked_huber_loss(val_preds, y_val_t, m_val_t, self._dev_o2_std).item()
+                        self._masked_huber_loss(
+                            val_preds, y_val_t, m_val_t, self._dev_o2_std
+                        ).item()
                     )
             else:
                 monitor_loss = train_loss_sum / max(1, train_batches)
@@ -700,7 +715,9 @@ class AquaPatchModel(ForecastModel):
         future_timestamps: Sequence[Any] | None = None,
     ) -> pd.DataFrame:
         if not self._fitted:
-            raise RuntimeError(f"Model {self.model_id} must be fit before calling predict_at_origin")
+            raise RuntimeError(
+                f"Model {self.model_id} must be fit before calling predict_at_origin"
+            )
 
         origin_ts = ensure_utc_timestamp(origin_utc)
         if self._net is None:
@@ -821,5 +838,7 @@ class AquaPatchModel(ForecastModel):
                     }
                 )
         df_out = pd.DataFrame(rows, columns=["origin_utc", *SINGLE_ORIGIN_COLUMNS])
-        df_out = df_out.sort_values(["origin_utc", "horizon_h"], kind="mergesort").reset_index(drop=True)
+        df_out = df_out.sort_values(["origin_utc", "horizon_h"], kind="mergesort").reset_index(
+            drop=True
+        )
         return df_out

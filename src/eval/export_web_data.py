@@ -8,9 +8,10 @@ import json
 import math
 import platform
 import shutil
-from datetime import datetime, timezone
+from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -227,10 +228,9 @@ def _build_forecast_series_payload(
             .drop_duplicates(subset=["target_utc"], keep="last")
             .set_index("target_utc")["observed_oxygen"]
         )
-        sonar_flag_map = (
-            h_df.drop_duplicates(subset=["target_utc"], keep="last")
-            .set_index("target_utc")["has_paired_sonar"]
-        )
+        sonar_flag_map = h_df.drop_duplicates(subset=["target_utc"], keep="last").set_index(
+            "target_utc"
+        )["has_paired_sonar"]
 
         rows: list[dict[str, Any]] = []
         for ts in target_times:
@@ -341,9 +341,17 @@ def _build_audit_payload(
         missing_diag = compute_missing_sonar_diagnostic(work, low_oxygen_threshold=threshold)
 
     unit_vals = work["oxygen_unit"].dropna().astype(str).unique().tolist()
-    sites = work["site_id"].dropna().astype(str).unique().tolist() if "site_id" in work.columns else []
-    cages = work["cage_id"].dropna().astype(str).unique().tolist() if "cage_id" in work.columns else []
-    probes = work["probe_id"].dropna().astype(str).unique().tolist() if "probe_id" in work.columns else []
+    sites = (
+        work["site_id"].dropna().astype(str).unique().tolist() if "site_id" in work.columns else []
+    )
+    cages = (
+        work["cage_id"].dropna().astype(str).unique().tolist() if "cage_id" in work.columns else []
+    )
+    probes = (
+        work["probe_id"].dropna().astype(str).unique().tolist()
+        if "probe_id" in work.columns
+        else []
+    )
     depths = (
         sorted(pd.to_numeric(work["probe_depth_m"], errors="coerce").dropna().unique().tolist())
         if "probe_depth_m" in work.columns
@@ -356,7 +364,11 @@ def _build_audit_payload(
             flag_counts[val] = flag_counts.get(val, 0) + 1
 
     step_diffs = o2.diff().dropna()
-    mad_sigma = float(np.median(np.abs(step_diffs - np.median(step_diffs))) * 1.4826) if not step_diffs.empty else None
+    mad_sigma = (
+        float(np.median(np.abs(step_diffs - np.median(step_diffs))) * 1.4826)
+        if not step_diffs.empty
+        else None
+    )
 
     return {
         "sites": sites,
@@ -436,7 +448,9 @@ def _build_highfreq_bundle(
 
     metrics_df = pd.read_csv(metrics_csv_path) if metrics_csv_path.exists() else pd.DataFrame()
     if not metrics_df.empty:
-        metrics_df["horizon_h"] = pd.to_numeric(metrics_df["horizon_h"], errors="coerce").map(_norm_horizon_h)
+        metrics_df["horizon_h"] = pd.to_numeric(metrics_df["horizon_h"], errors="coerce").map(
+            _norm_horizon_h
+        )
         if "horizon_min" not in metrics_df.columns:
             metrics_df["horizon_min"] = metrics_df["horizon_h"].map(_horizon_to_min)
         metrics_records = metrics_df.to_dict(orient="records")
@@ -444,7 +458,9 @@ def _build_highfreq_bundle(
         metrics_records = []
 
     preds_norm = preds.copy()
-    preds_norm["horizon_h"] = pd.to_numeric(preds_norm["horizon_h"], errors="raise").map(_norm_horizon_h)
+    preds_norm["horizon_h"] = pd.to_numeric(preds_norm["horizon_h"], errors="raise").map(
+        _norm_horizon_h
+    )
     horizons = sorted(preds_norm["horizon_h"].unique().tolist())
     horizons_min = [_horizon_to_min(h) for h in horizons]
     primary_h = _norm_horizon_h(primary_horizon_min / 60.0)
@@ -452,15 +468,21 @@ def _build_highfreq_bundle(
         primary_h = horizons[0]
 
     split_series = assign_split(df, bounds, time_col="time_utc")
-    p10_info = derive_low_oxygen_threshold(df, split_series=split_series, quantile=0.10, source_splits=("dev", "val"))
-    p05_info = derive_low_oxygen_threshold(df, split_series=split_series, quantile=0.05, source_splits=("dev", "val"))
+    p10_info = derive_low_oxygen_threshold(
+        df, split_series=split_series, quantile=0.10, source_splits=("dev", "val")
+    )
+    p05_info = derive_low_oxygen_threshold(
+        df, split_series=split_series, quantile=0.05, source_splits=("dev", "val")
+    )
     cadence_h = cadence_min / 60.0
     max_gap_h = max(2.0 * cadence_h, 0.25)
 
     ew_all: dict[str, Any] = {}
     thr_specs: list[tuple[str, float, str]] = []
     if p10_info.get("threshold") is not None:
-        thr_specs.append(("dev_val_p10", float(p10_info["threshold"]), "dev plus val 10th percentile"))
+        thr_specs.append(
+            ("dev_val_p10", float(p10_info["threshold"]), "dev plus val 10th percentile")
+        )
     if ds_id == "preore_20min":
         thr_specs.append(("operational_8_5", 8.5, "Fixed operational watch level"))
     thr_specs.append(("welfare_7_0", 7.0, "Fixed trout welfare reference"))
@@ -485,7 +507,9 @@ def _build_highfreq_bundle(
         }
 
     primary_ew_key = "dev_val_p10" if "dev_val_p10" in ew_all else "welfare_7_0"
-    primary_ew_h = ((ew_all.get(primary_ew_key) or {}).get("horizons") or {}).get(f"m{primary_horizon_min}", {})
+    primary_ew_h = ((ew_all.get(primary_ew_key) or {}).get("horizons") or {}).get(
+        f"m{primary_horizon_min}", {}
+    )
 
     comparisons: list[dict[str, Any]] = []
     present_models = set(preds_norm["model_id"].astype(str).unique())
@@ -511,7 +535,11 @@ def _build_highfreq_bundle(
     best_by_h: dict[str, dict[str, Any]] = {}
     if not metrics_df.empty:
         for h in horizons:
-            sub = metrics_df.loc[metrics_df["horizon_h"] == h].dropna(subset=["mae"]).sort_values("mae")
+            sub = (
+                metrics_df.loc[metrics_df["horizon_h"] == h]
+                .dropna(subset=["mae"])
+                .sort_values("mae")
+            )
             if not sub.empty:
                 top = sub.iloc[0]
                 best_by_h[str(_horizon_to_min(h))] = {
@@ -522,7 +550,12 @@ def _build_highfreq_bundle(
     best_primary = (best_by_h.get(str(primary_horizon_min)) or {}).get("model_id")
     best_1h = (best_by_h.get("60") or {}).get("model_id") or best_primary
     primary_decision = next(
-        (c for c in comparisons if c.get("comparison") == "P_minus_T1_28M" and c.get("horizon_min") == primary_horizon_min),
+        (
+            c
+            for c in comparisons
+            if c.get("comparison") == "P_minus_T1_28M"
+            and c.get("horizon_min") == primary_horizon_min
+        ),
         {},
     )
 
@@ -662,7 +695,9 @@ def _build_timestral_ops_payload(results_dir: Path, exported_utc: str) -> dict[s
     imputation = _load_json(results_dir / "imputation_summary.json")
 
     if imputation and imputation.get("strictly_retrospective_offline_only") is not True:
-        raise ValueError("imputation_summary.json must declare strictly_retrospective_offline_only: true")
+        raise ValueError(
+            "imputation_summary.json must declare strictly_retrospective_offline_only: true"
+        )
 
     return {
         "exported_utc": exported_utc,
@@ -691,7 +726,9 @@ def _build_track2_camera_payload(results_dir: Path, exported_utc: str) -> dict[s
     feeding_split_counts: dict[str, int] = {}
     if feeding_windows_path.exists():
         fw_df = pd.read_csv(feeding_windows_path)
-        feeding_split_counts = {str(k): int(v) for k, v in fw_df["split"].value_counts().to_dict().items()}
+        feeding_split_counts = {
+            str(k): int(v) for k, v in fw_df["split"].value_counts().to_dict().items()
+        }
         keep_cols = [
             c
             for c in (
@@ -730,7 +767,9 @@ def _build_track2_camera_payload(results_dir: Path, exported_utc: str) -> dict[s
             "caveat": "All four UFFIA demo clips share the same fixed overhead indoor tank within 7 minutes on June 24, 2022. Results are a same tank temporal upper bound requiring cross tank validation.",
         },
         "pillar_b_continuous_anomaly": {
-            "is_offline_fault_injection": bool(anomaly_summary.get("is_offline_fault_injection", False)),
+            "is_offline_fault_injection": bool(
+                anomaly_summary.get("is_offline_fault_injection", False)
+            ),
             "summary": anomaly_summary,
             "timeline_rows": len(continuous_timeline),
             "timeline": continuous_timeline,
@@ -767,7 +806,7 @@ def _build_provenance_payload(
     model_28m_cfg = config.get("timestral_28m") or {}
     bench_cfg = config.get("benchmark") or {}
     return {
-        "exported_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "exported_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "manifest_groups": list(manifest_paths.keys()),
         "manifest_group_counts": counts,
         "data_manifest_count": counts.get("gifas", 0),
@@ -876,17 +915,72 @@ def _build_pilot_protocol_payload(exported_utc: str) -> dict[str, Any]:
             },
         ],
         "readiness_gates": [
-            {"id": "G1", "track": "governance", "requirement": "Passive read only tap verified with zero PLC write path", "artifact": "Electrical schematic and farm sign off"},
-            {"id": "G2", "track": "track_1", "requirement": "NTP UTC drift under 1 second across gateway and cameras", "artifact": "7 day edge clock audit log"},
-            {"id": "G3", "track": "track_1", "requirement": "Optical DO probe MAD sigma under 0.20 mg/L and inlet/outlet co aligned", "artifact": "Weekly calibration JSON and QC report"},
-            {"id": "G4", "track": "track_1", "requirement": "Feeder, flow (L/s), and aerator or LOX state logs verified", "artifact": "Event correlation audit against DO drops"},
-            {"id": "G5", "track": "track_2", "requirement": "Checkerboard homography RMS error under 0.03 m on all cameras", "artifact": "Per camera calibration report"},
-            {"id": "G6", "track": "track_2", "requirement": "Night IR missingness gap under 10 percentage points versus day", "artifact": "Day versus night Fisher exact test"},
-            {"id": "G7", "track": "track_2", "requirement": "Local YOLOv8n plus ByteTrack F1 at least 0.70 and IDF1 at least 0.65", "artifact": "Continuous 5 fps held out video report"},
-            {"id": "G8", "track": "track_2", "requirement": "Multi day baseline plus 3 s persistence keeps normal FA under 1 per hour", "artifact": "72 h untouched baseline report"},
-            {"id": "G9", "track": "track_2", "requirement": "Cross tank feeding cessation AUROC at least 0.85 across two raceways", "artifact": "Cross tank evaluation report"},
-            {"id": "G10", "track": "statistical", "requirement": "Split boundaries, T1 versus T2 test, and bootstrap frozen", "artifact": "Versioned YAML plus SHA256 manifest"},
-            {"id": "G11", "track": "duration", "requirement": "Minimum 90 summer days and 15 natural excursions below 7.5 mg/L", "artifact": "Final audit report and Dual Track memo"},
+            {
+                "id": "G1",
+                "track": "governance",
+                "requirement": "Passive read only tap verified with zero PLC write path",
+                "artifact": "Electrical schematic and farm sign off",
+            },
+            {
+                "id": "G2",
+                "track": "track_1",
+                "requirement": "NTP UTC drift under 1 second across gateway and cameras",
+                "artifact": "7 day edge clock audit log",
+            },
+            {
+                "id": "G3",
+                "track": "track_1",
+                "requirement": "Optical DO probe MAD sigma under 0.20 mg/L and inlet/outlet co aligned",
+                "artifact": "Weekly calibration JSON and QC report",
+            },
+            {
+                "id": "G4",
+                "track": "track_1",
+                "requirement": "Feeder, flow (L/s), and aerator or LOX state logs verified",
+                "artifact": "Event correlation audit against DO drops",
+            },
+            {
+                "id": "G5",
+                "track": "track_2",
+                "requirement": "Checkerboard homography RMS error under 0.03 m on all cameras",
+                "artifact": "Per camera calibration report",
+            },
+            {
+                "id": "G6",
+                "track": "track_2",
+                "requirement": "Night IR missingness gap under 10 percentage points versus day",
+                "artifact": "Day versus night Fisher exact test",
+            },
+            {
+                "id": "G7",
+                "track": "track_2",
+                "requirement": "Local YOLOv8n plus ByteTrack F1 at least 0.70 and IDF1 at least 0.65",
+                "artifact": "Continuous 5 fps held out video report",
+            },
+            {
+                "id": "G8",
+                "track": "track_2",
+                "requirement": "Multi day baseline plus 3 s persistence keeps normal FA under 1 per hour",
+                "artifact": "72 h untouched baseline report",
+            },
+            {
+                "id": "G9",
+                "track": "track_2",
+                "requirement": "Cross tank feeding cessation AUROC at least 0.85 across two raceways",
+                "artifact": "Cross tank evaluation report",
+            },
+            {
+                "id": "G10",
+                "track": "statistical",
+                "requirement": "Split boundaries, T1 versus T2 test, and bootstrap frozen",
+                "artifact": "Versioned YAML plus SHA256 manifest",
+            },
+            {
+                "id": "G11",
+                "track": "duration",
+                "requirement": "Minimum 90 summer days and 15 natural excursions below 7.5 mg/L",
+                "artifact": "Final audit report and Dual Track memo",
+            },
         ],
     }
 
@@ -930,8 +1024,12 @@ def export_web_data(
     metrics_csv = results_dir / "metrics.csv"
     weekly_csv = results_dir / "weekly_metrics.csv"
 
-    metrics_records = pd.read_csv(metrics_csv).to_dict(orient="records") if metrics_csv.exists() else []
-    weekly_records = pd.read_csv(weekly_csv).to_dict(orient="records") if weekly_csv.exists() else []
+    metrics_records = (
+        pd.read_csv(metrics_csv).to_dict(orient="records") if metrics_csv.exists() else []
+    )
+    weekly_records = (
+        pd.read_csv(weekly_csv).to_dict(orient="records") if weekly_csv.exists() else []
+    )
 
     manifest_paths: dict[str, Path] = {
         "gifas": manifest_path,
@@ -958,8 +1056,12 @@ def export_web_data(
         data_df=paired_df,
         preds_df=preds_df,
         primary_horizon_h=decision_summary.get("primary_horizon_h"),
-        split_boundaries=decision_summary.get("split_boundaries", split_boundaries_to_dict(gifas_boundaries)),
-        early_warning_threshold=(decision_summary.get("low_oxygen_threshold") or {}).get("threshold"),
+        split_boundaries=decision_summary.get(
+            "split_boundaries", split_boundaries_to_dict(gifas_boundaries)
+        ),
+        early_warning_threshold=(decision_summary.get("low_oxygen_threshold") or {}).get(
+            "threshold"
+        ),
         model_list=GIFAS_MODELS_EXPORT,
     )
     gifas_audit = _build_audit_payload(
@@ -986,11 +1088,16 @@ def export_web_data(
         "models_evaluated": decision_summary.get("models_evaluated") or list(GIFAS_MODELS_EXPORT),
         "primary_decision": decision_summary.get("primary_decision", {}),
         "best_model_primary_horizon": gifas_best_model,
-        "split_boundaries": decision_summary.get("split_boundaries") or gifas_audit["split_boundaries"],
+        "split_boundaries": decision_summary.get("split_boundaries")
+        or gifas_audit["split_boundaries"],
         "embargo_check": decision_summary.get("embargo_check", {}),
         "low_oxygen_threshold": decision_summary.get("low_oxygen_threshold"),
-        "early_warning_episode_count": (decision_summary.get("early_warning") or {}).get("episode_count"),
-        "early_warning_scarcity": (decision_summary.get("early_warning") or {}).get("episode_scarcity"),
+        "early_warning_episode_count": (decision_summary.get("early_warning") or {}).get(
+            "episode_count"
+        ),
+        "early_warning_scarcity": (decision_summary.get("early_warning") or {}).get(
+            "episode_scarcity"
+        ),
         "paired_oxygen_and_sonar_hours": gifas_audit["paired_oxygen_and_sonar_hours"],
         "observed_oxygen_hours": gifas_audit["observed_oxygen_hours"],
         "vision_status": (
@@ -1149,7 +1256,9 @@ def export_web_data(
         t_cfg = _load_yaml(c_path)
         t_bounds = build_boundaries_from_trout_config(t_df, t_cfg)
         p05_info = (ds_info.get("thresholds") or {}).get("p05_dev_val")
-        ew_p05_h1 = (((ds_info.get("early_warning") or {}).get("p05_dev_val") or {}).get("horizons") or {}).get("h1") or {}
+        ew_p05_h1 = (
+            ((ds_info.get("early_warning") or {}).get("p05_dev_val") or {}).get("horizons") or {}
+        ).get("h1") or {}
         best_1h = ((ds_info.get("best_model_by_horizon") or {}).get("1") or {}).get("model_id")
 
         t_summary = {
@@ -1164,7 +1273,11 @@ def export_web_data(
             "horizons": ds_info.get("horizons", [1, 3, 6, 12, 24]),
             "models_evaluated": ds_info.get("models_evaluated", list(TROUT_MODELS_EXPORT)),
             "primary_decision": next(
-                (c for c in ds_info.get("comparisons", []) if c.get("comparison") == "P_minus_T1_28M" and str(c.get("horizon_h")) == "1"),
+                (
+                    c
+                    for c in ds_info.get("comparisons", [])
+                    if c.get("comparison") == "P_minus_T1_28M" and str(c.get("horizon_h")) == "1"
+                ),
                 {},
             ),
             "best_model_primary_horizon": best_1h,
@@ -1296,7 +1409,9 @@ def export_web_data(
 
     datasets_payload = {
         "exported_utc": exported_utc,
-        "default_dataset_id": "preore_20min" if any(d["id"] == "preore_20min" for d in dataset_index) else "gifas",
+        "default_dataset_id": "preore_20min"
+        if any(d["id"] == "preore_20min" for d in dataset_index)
+        else "gifas",
         "overlap_audit": trout_comparison.get("overlap_audit", {}),
         "datasets": dataset_index,
     }
@@ -1339,9 +1454,13 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
     parser.add_argument("--trout-manifest", type=Path, default=Path("data/trout_manifest.csv"))
     parser.add_argument("--vision-manifest", type=Path, default=Path("data/vision_manifest.csv"))
-    parser.add_argument("--highfreq-manifest", type=Path, default=Path("data/highfreq_manifest.csv"))
+    parser.add_argument(
+        "--highfreq-manifest", type=Path, default=Path("data/highfreq_manifest.csv")
+    )
     parser.add_argument("--feeding-manifest", type=Path, default=Path("data/feeding_manifest.csv"))
-    parser.add_argument("--continuous-video-manifest", type=Path, default=Path("data/continuous_video_manifest.csv"))
+    parser.add_argument(
+        "--continuous-video-manifest", type=Path, default=Path("data/continuous_video_manifest.csv")
+    )
     parser.add_argument("--config", type=Path, default=Path("configs/benchmark.yaml"))
     parser.add_argument("--out-data", type=Path, default=Path("web/public/data"))
     parser.add_argument("--out-figures", type=Path, default=Path("web/public/figures"))

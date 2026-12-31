@@ -1,0 +1,46 @@
+name: Feature request
+description: Propose a new experiment, model adapter, dataset audit, or studio improvement.
+title: "[feat]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: Describe the aquaculture or engineering value of the proposed capability before implementation.
+  - type: dropdown
+    id: track
+    attributes:
+      label: Target track
+      options:
+        - Track 1 sensor control
+        - Track 2 camera intelligence
+        - Cross cutting evaluation and governance
+        - Web studio and API
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Motivation and problem
+      description: State what gap or question this change solves.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Outline the approach, affected files, and expected outputs.
+    validations:
+      required: true
+  - type: textarea
+    id: evaluation
+    attributes:
+      label: Evaluation plan and causality requirements
+      description: Specify chronological splits, embargo rules, baseline comparisons, and success criteria.
+    validations:
+      required: true
+  - type: textarea
+    id: caveats
+    attributes:
+      label: Known risks or alternatives
+      description: Note hardware constraints, licensing limits, or simpler alternatives considered.

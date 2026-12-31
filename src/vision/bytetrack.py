@@ -102,7 +102,7 @@ def _linear_assign_iou(
     matched: list[tuple[int, int]] = []
     matched_trk: set[int] = set()
     matched_det: set[int] = set()
-    for r, c in zip(row_ind, col_ind):
+    for r, c in zip(row_ind, col_ind, strict=True):
         if iou_mat[r, c] >= iou_thresh:
             matched.append((int(r), int(c)))
             matched_trk.add(int(r))
@@ -272,14 +272,10 @@ class ByteTracker:
 
         # Stage 2: match remaining confirmed tracks against low confidence detections
         r_tracked = [
-            track_pool[i]
-            for i in unmatched_pool_idx
-            if track_pool[i].state == "confirmed"
+            track_pool[i] for i in unmatched_pool_idx if track_pool[i].state == "confirmed"
         ]
         r_already_lost = [
-            track_pool[i]
-            for i in unmatched_pool_idx
-            if track_pool[i].state == "lost"
+            track_pool[i] for i in unmatched_pool_idx if track_pool[i].state == "lost"
         ]
 
         if r_tracked and len(low_boxes) > 0:

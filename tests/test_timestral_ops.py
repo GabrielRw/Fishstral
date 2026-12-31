@@ -156,10 +156,9 @@ def test_feeding_timestral_embargo_telecine_and_test_window_count() -> None:
     pure_25 = summary["models_dedup_25fps"]["TimestralOps_5M_pure"]
     assert pure_25["multiclass"]["accuracy"] == pytest.approx(0.9167, abs=1e-4)
     assert pure_25["multiclass"]["macro_f1"] == pytest.approx(0.8662, abs=1e-4)
-    assert (
-        pure_25["binary_tasks"]["feeding_vs_cessation"]["cessation_positive"]["auroc"]
-        == pytest.approx(0.9922, abs=1e-4)
-    )
+    assert pure_25["binary_tasks"]["feeding_vs_cessation"]["cessation_positive"][
+        "auroc"
+    ] == pytest.approx(0.9922, abs=1e-4)
 
 
 def test_fastapi_timestral_ops_health_and_all_22_figures() -> None:

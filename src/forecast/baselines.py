@@ -258,7 +258,9 @@ class DirectOLSModel(ForecastModel):
             tz="UTC",
         )
         out = pd.DataFrame(index=grid)
-        out["oxygen_value"] = pd.to_numeric(work["oxygen_value"], errors="coerce").reindex(grid).astype(float)
+        out["oxygen_value"] = (
+            pd.to_numeric(work["oxygen_value"], errors="coerce").reindex(grid).astype(float)
+        )
         return out
 
     def fit(
@@ -343,7 +345,9 @@ class DirectOLSModel(ForecastModel):
         future_timestamps: Sequence[Any] | None = None,
     ) -> pd.DataFrame:
         if not self._fitted:
-            raise RuntimeError(f"Model {self.model_id} must be fit before calling predict_at_origin")
+            raise RuntimeError(
+                f"Model {self.model_id} must be fit before calling predict_at_origin"
+            )
 
         origin_ts = ensure_utc_timestamp(origin_utc)
         hist = mask_unobserved_oxygen(causal_slice(df_history, origin_ts))
@@ -420,7 +424,7 @@ class XGBoostConfig:
     extra_params: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "XGBoostConfig":
+    def from_dict(cls, data: dict[str, Any]) -> XGBoostConfig:
         """Build configuration from a YAML dictionary."""
         if not data:
             return cls()
@@ -512,7 +516,9 @@ class XGBoostDirectModel(ForecastModel):
         work = work.sort_values("time_utc", kind="mergesort")
         work = work.drop_duplicates(subset=["time_utc"], keep="last")
         work = work.set_index("time_utc")
-        grid = pd.date_range(start=work.index.min(), end=work.index.max(), freq=self._cadence, tz="UTC")
+        grid = pd.date_range(
+            start=work.index.min(), end=work.index.max(), freq=self._cadence, tz="UTC"
+        )
         cols = ["oxygen_value", *self._active_sensor_covariates, *self._active_behavior_covariates]
         out = pd.DataFrame(index=grid)
         for col in cols:
@@ -559,11 +565,11 @@ class XGBoostDirectModel(ForecastModel):
                 y = y_future
                 mask = np.isfinite(y_future)
             if min_origin_utc is not None:
-                mask &= (origin_times >= min_origin_utc)
+                mask &= origin_times >= min_origin_utc
             if max_origin_exclusive_utc is not None:
-                mask &= (origin_times < max_origin_exclusive_utc)
+                mask &= origin_times < max_origin_exclusive_utc
             if max_target_exclusive_utc is not None:
-                mask &= (target_times < max_target_exclusive_utc)
+                mask &= target_times < max_target_exclusive_utc
 
             if mask.any():
                 x_parts.append(feats.loc[mask].reset_index(drop=True))
@@ -587,7 +593,9 @@ class XGBoostDirectModel(ForecastModel):
 
         # Filter out covariate columns that are entirely NaN on dev (for example salinity on trout).
         self._active_sensor_covariates = _filter_non_empty_columns(df_dev, self.sensor_covariates)
-        self._active_behavior_covariates = _filter_non_empty_columns(df_dev, self.behavior_covariates)
+        self._active_behavior_covariates = _filter_non_empty_columns(
+            df_dev, self.behavior_covariates
+        )
 
         # Combine dev and val histories only (never test) so early val rows can look
         # back causally into dev observations without reading across test boundary.
@@ -604,8 +612,12 @@ class XGBoostDirectModel(ForecastModel):
             val_start = boundaries.val_start_utc
             test_start = boundaries.test_start_utc
         else:
-            dev_times = ensure_utc_series(df_dev["time_utc"]) if len(df_dev) > 0 else pd.DatetimeIndex([])
-            val_times = ensure_utc_series(df_val["time_utc"]) if len(df_val) > 0 else pd.DatetimeIndex([])
+            dev_times = (
+                ensure_utc_series(df_dev["time_utc"]) if len(df_dev) > 0 else pd.DatetimeIndex([])
+            )
+            val_times = (
+                ensure_utc_series(df_val["time_utc"]) if len(df_val) > 0 else pd.DatetimeIndex([])
+            )
             val_start = pd.Timestamp(val_times.min()) if len(val_times) > 0 else None
             test_start = (
                 pd.Timestamp(val_times.max()) + self._cadence
@@ -689,13 +701,19 @@ class XGBoostDirectModel(ForecastModel):
         future_timestamps: Sequence[Any] | None = None,
     ) -> pd.DataFrame:
         if not self._fitted:
-            raise RuntimeError(f"Model {self.model_id} must be fit before calling predict_at_origin")
+            raise RuntimeError(
+                f"Model {self.model_id} must be fit before calling predict_at_origin"
+            )
 
         origin_ts = ensure_utc_timestamp(origin_utc)
         hist = mask_unobserved_oxygen(causal_slice(df_history, origin_ts))
         target_map = resolve_future_timestamps(origin_ts, horizons, future_timestamps)
 
-        value_cols = ["oxygen_value", *self._active_sensor_covariates, *self._active_behavior_covariates]
+        value_cols = [
+            "oxygen_value",
+            *self._active_sensor_covariates,
+            *self._active_behavior_covariates,
+        ]
         grid, aligned = build_regular_grid_context(
             df_hist=hist,
             origin_utc=origin_ts,
@@ -794,7 +812,12 @@ class XGBoostDirectModel(ForecastModel):
                 aligned_feats = feats.reindex(origin_index)[cols]
                 raw_preds = model.predict(aligned_feats).astype(np.float64)
                 if self.residual_target:
-                    y_origin = reg_df["oxygen_value"].ffill().reindex(origin_index).to_numpy(dtype=np.float64)
+                    y_origin = (
+                        reg_df["oxygen_value"]
+                        .ffill()
+                        .reindex(origin_index)
+                        .to_numpy(dtype=np.float64)
+                    )
                     raw_preds = y_origin + raw_preds
                 vals = np.where(np.isfinite(raw_preds), raw_preds, np.nan).astype(np.float64)
 
@@ -816,7 +839,9 @@ class XGBoostDirectModel(ForecastModel):
             out_frames.append(part)
 
         combined = pd.concat(out_frames, ignore_index=True)
-        combined = combined.sort_values(["origin_utc", "horizon_h"], kind="mergesort").reset_index(drop=True)
+        combined = combined.sort_values(["origin_utc", "horizon_h"], kind="mergesort").reset_index(
+            drop=True
+        )
         return combined
 
 
@@ -828,7 +853,11 @@ def build_baseline_model(
     ols_lags_hours: Sequence[float] | None = None,
 ) -> ForecastModel:
     """Factory creating baseline models by canonical identifier."""
-    cfg = xgb_config if isinstance(xgb_config, XGBoostConfig) else XGBoostConfig.from_dict(xgb_config or {})
+    cfg = (
+        xgb_config
+        if isinstance(xgb_config, XGBoostConfig)
+        else XGBoostConfig.from_dict(xgb_config or {})
+    )
     if model_id == "P":
         return PersistenceModel()
     if model_id == "S":

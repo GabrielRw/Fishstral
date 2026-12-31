@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -192,7 +192,9 @@ def compute_pair_features(
     )
 
 
-def mean_within_window_autocorr(sequences: np.ndarray, channel_idx: int, lags: tuple[int, ...] = (1, 2, 3, 4, 5)) -> dict[str, float]:
+def mean_within_window_autocorr(
+    sequences: np.ndarray, channel_idx: int, lags: tuple[int, ...] = (1, 2, 3, 4, 5)
+) -> dict[str, float]:
     """Compute mean within window lag autocorrelation for a given channel."""
     out: dict[str, float] = {}
     for lag in lags:
@@ -289,18 +291,24 @@ def extract_all_sequences(
         # Precompute Laplacian variance only for frames we actually touch.
         lap_cache: dict[int, float] = {}
 
-        def get_lap_var(fidx: int) -> float:
-            if fidx not in lap_cache:
-                lap = cv2.Laplacian(frames_gray[fidx], cv2.CV_32F, ksize=3)
-                lap_cache[fidx] = float(np.var(lap))
-            return lap_cache[fidx]
+        def get_lap_var(
+            fidx: int,
+            _frames_gray: list[np.ndarray] = frames_gray,
+            _lap_cache: dict[int, float] = lap_cache,
+        ) -> float:
+            if fidx not in _lap_cache:
+                lap = cv2.Laplacian(_frames_gray[fidx], cv2.CV_32F, ksize=3)
+                _lap_cache[fidx] = float(np.var(lap))
+            return _lap_cache[fidx]
 
         # 1. Deduplicated true 25 fps extraction strictly inside [sec, sec + 1.0) for valid windows.
         t_df0 = time.perf_counter()
         valid_kept_count = 0
         dedup_max_dup = 0.0
         dedup_min_real = float("inf")
-        pair_cache_dedup: dict[tuple[int, int], tuple[float, float, float, float, float, float]] = {}
+        pair_cache_dedup: dict[
+            tuple[int, int], tuple[float, float, float, float, float, float]
+        ] = {}
 
         for row in clip_rows.itertuples():
             if row.split == "excluded_intro":
@@ -336,7 +344,9 @@ def extract_all_sequences(
 
         # 2. Naive raw 15 fps extraction (stride 2 native 30 fps) across valid windows.
         t_nf0 = time.perf_counter()
-        pair_cache_naive: dict[tuple[int, int], tuple[float, float, float, float, float, float]] = {}
+        pair_cache_naive: dict[
+            tuple[int, int], tuple[float, float, float, float, float, float]
+        ] = {}
         for row in clip_rows.itertuples():
             if row.split == "excluded_intro":
                 continue
@@ -376,7 +386,9 @@ def extract_all_sequences(
             "naive_15fps_diff_mean_by_mod3": mod3_means,
             "naive_15fps_trough_mod3": trough_mod3,
             "naive_15fps_diff_autocorr": mean_within_window_autocorr(valid_naive_dm[:, None, :], 0),
-            "dedup_25fps_diff_autocorr": mean_within_window_autocorr(dedup_seqs[valid_idxs, diff_idx : diff_idx + 1, :], 0),
+            "dedup_25fps_diff_autocorr": mean_within_window_autocorr(
+                dedup_seqs[valid_idxs, diff_idx : diff_idx + 1, :], 0
+            ),
         }
 
         clip_stats_dedup.append(
@@ -462,7 +474,9 @@ def fit_single_feature_thresholds(values_train: np.ndarray, y_train: np.ndarray)
     """Fit median midpoint thresholds strictly on train split."""
     medians = {name: float(np.median(values_train[y_train == i])) for i, name in enumerate(CLASSES)}
     ordered = sorted(CLASSES, key=lambda name: medians[name])
-    cutpoints = [0.5 * (medians[ordered[i]] + medians[ordered[i + 1]]) for i in range(len(ordered) - 1)]
+    cutpoints = [
+        0.5 * (medians[ordered[i]] + medians[ordered[i + 1]]) for i in range(len(ordered) - 1)
+    ]
     none_vals = values_train[y_train == CLASS_TO_IDX["None"]]
     feed_vals = values_train[y_train != CLASS_TO_IDX["None"]]
     strong_vals = values_train[y_train == CLASS_TO_IDX["Strong"]]
@@ -471,20 +485,27 @@ def fit_single_feature_thresholds(values_train: np.ndarray, y_train: np.ndarray)
         "train_class_medians": medians,
         "median_order_ascending": ordered,
         "four_class_cutpoints": cutpoints,
-        "feeding_vs_cessation_threshold": 0.5 * (float(np.median(none_vals)) + float(np.median(feed_vals))),
-        "strong_vs_reduced_threshold": 0.5 * (float(np.median(reduced_vals)) + float(np.median(strong_vals))),
+        "feeding_vs_cessation_threshold": 0.5
+        * (float(np.median(none_vals)) + float(np.median(feed_vals))),
+        "strong_vs_reduced_threshold": 0.5
+        * (float(np.median(reduced_vals)) + float(np.median(strong_vals))),
     }
 
 
 def predict_from_thresholds(values: np.ndarray, info: dict[str, Any]) -> np.ndarray:
     ordered = info["median_order_ascending"]
     cuts = info["four_class_cutpoints"]
-    return np.array([CLASS_TO_IDX[ordered[int(np.searchsorted(cuts, v, side="right"))]] for v in values], dtype=int)
+    return np.array(
+        [CLASS_TO_IDX[ordered[int(np.searchsorted(cuts, v, side="right"))]] for v in values],
+        dtype=int,
+    )
 
 
 def evaluate_multiclass(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
     acc = float(accuracy_score(y_true, y_pred))
-    macro_f1 = float(f1_score(y_true, y_pred, labels=[0, 1, 2, 3], average="macro", zero_division=0))
+    macro_f1 = float(
+        f1_score(y_true, y_pred, labels=[0, 1, 2, 3], average="macro", zero_division=0)
+    )
     prec, rec, f1, sup = precision_recall_fscore_support(
         y_true, y_pred, labels=[0, 1, 2, 3], average=None, zero_division=0
     )
@@ -507,7 +528,9 @@ def evaluate_multiclass(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any
     }
 
 
-def evaluate_binary(y_true_pos: np.ndarray, scores_pos: np.ndarray, preds_pos: np.ndarray) -> dict[str, Any]:
+def evaluate_binary(
+    y_true_pos: np.ndarray, scores_pos: np.ndarray, preds_pos: np.ndarray
+) -> dict[str, Any]:
     return {
         "auroc": round(float(roc_auc_score(y_true_pos, scores_pos)), 4),
         "f1": round(float(f1_score(y_true_pos, preds_pos, zero_division=0)), 4),
@@ -518,7 +541,9 @@ def evaluate_binary(y_true_pos: np.ndarray, scores_pos: np.ndarray, preds_pos: n
     }
 
 
-def evaluate_binary_from_probs(y_test: np.ndarray, probs: np.ndarray, preds: np.ndarray) -> dict[str, Any]:
+def evaluate_binary_from_probs(
+    y_test: np.ndarray, probs: np.ndarray, preds: np.ndarray
+) -> dict[str, Any]:
     """Compute Feeding vs Cessation and Strong vs Reduced metrics matching feeding_benchmark.py."""
     y_feed_true = (y_test != CLASS_TO_IDX["None"]).astype(int)
     y_cess_true = (y_test == CLASS_TO_IDX["None"]).astype(int)
@@ -657,7 +682,9 @@ def run_timestral_variant(
             "fit_ms_per_train_window": round(fit_ms / float(len(X_train)), 2),
             "test_predict_ms_total": round(pred_ms_total, 2),
             "test_predict_ms_per_window": round(pred_ms_per_win, 2),
-            "extraction_plus_predict_ms_per_window": round(extract_ms_per_window + pred_ms_per_win, 2),
+            "extraction_plus_predict_ms_per_window": round(
+                extract_ms_per_window + pred_ms_per_win, 2
+            ),
         },
         "test_predictions": [int(p) for p in preds],
         "test_probabilities": [[round(float(x), 5) for x in row] for row in probs],
@@ -675,7 +702,10 @@ def run_suite(
     include_no_upsample: bool = True,
 ) -> dict[str, Any]:
     """Run diff_mean threshold, sequence summary RF, and TimestralClassifier variants."""
-    print(f"\n=== Suite: {suite_label} | shape X_train={X_train.shape}, X_test={X_test.shape} ===", flush=True)
+    print(
+        f"\n=== Suite: {suite_label} | shape X_train={X_train.shape}, X_test={X_test.shape} ===",
+        flush=True,
+    )
     results: dict[str, Any] = {}
 
     diff_idx = CHANNELS.index("diff_mean")
@@ -758,7 +788,9 @@ def run_suite(
             "fit_ms_total": round(rf_fit_ms, 2),
             "test_predict_ms_total": round(rf_pred_ms, 2),
             "test_predict_ms_per_window": round(rf_pred_ms / float(len(X_test)), 4),
-            "extraction_plus_predict_ms_per_window": round(ext_ms_per_win + rf_pred_ms / float(len(X_test)), 2),
+            "extraction_plus_predict_ms_per_window": round(
+                ext_ms_per_win + rf_pred_ms / float(len(X_test)), 2
+            ),
         },
         "test_predictions": [int(p) for p in rf_preds],
     }
@@ -873,7 +905,9 @@ def plot_comparison(
     labels = [e[0] for e in entries]
     accs = [e[1]["multiclass"]["accuracy"] for e in entries]
     mf1s = [e[1]["multiclass"]["macro_f1"] for e in entries]
-    c_aurocs = [e[1]["binary_tasks"]["feeding_vs_cessation"]["feeding_positive"]["auroc"] for e in entries]
+    c_aurocs = [
+        e[1]["binary_tasks"]["feeding_vs_cessation"]["feeding_positive"]["auroc"] for e in entries
+    ]
 
     x = np.arange(len(entries))
     w = 0.25
@@ -896,15 +930,43 @@ def plot_comparison(
 
     ax_bar.axvline(3.5, color="#64748b", linestyle=":", linewidth=1.1)
     ax_bar.axvline(7.5, color="#b91c1c", linestyle="--", linewidth=1.1)
-    ax_bar.text(1.5, 1.155, "Original 5 fps baselines", ha="center", va="center", fontsize=8.0, color="#334155")
-    ax_bar.text(5.5, 1.155, "Artifact free 25 fps dedup", ha="center", va="center", fontsize=8.0, color="#0f766e", fontweight="bold")
-    ax_bar.text(8.0, 1.155, "Telecine\nphase*", ha="center", va="center", fontsize=7.6, color="#b91c1c", fontweight="bold")
+    ax_bar.text(
+        1.5,
+        1.155,
+        "Original 5 fps baselines",
+        ha="center",
+        va="center",
+        fontsize=8.0,
+        color="#334155",
+    )
+    ax_bar.text(
+        5.5,
+        1.155,
+        "Artifact free 25 fps dedup",
+        ha="center",
+        va="center",
+        fontsize=8.0,
+        color="#0f766e",
+        fontweight="bold",
+    )
+    ax_bar.text(
+        8.0,
+        1.155,
+        "Telecine\nphase*",
+        ha="center",
+        va="center",
+        fontsize=7.6,
+        color="#b91c1c",
+        fontweight="bold",
+    )
 
     ax_bar.set_ylim(0.0, 1.24)
     ax_bar.set_xticks(x)
     ax_bar.set_xticklabels(labels, fontsize=8.2)
     ax_bar.set_ylabel("Score on chronological test set (n=24)")
-    ax_bar.set_title("5 fps Baselines vs Clean 25 fps Dedup vs Raw 15 fps*", pad=10, fontweight="bold")
+    ax_bar.set_title(
+        "5 fps Baselines vs Clean 25 fps Dedup vs Raw 15 fps*", pad=10, fontweight="bold"
+    )
     ax_bar.grid(axis="y", linestyle=":", alpha=0.5)
     ax_bar.set_axisbelow(True)
     ax_bar.spines["top"].set_visible(False)
@@ -981,7 +1043,9 @@ def main() -> None:
     model_sha = get_cached_model_sha(MODEL_REPO)
     print(f"Cached {MODEL_REPO} SHA: {model_sha}")
 
-    dedup_seqs, naive_seqs, dedup_lat, naive_lat, telecine_diag = extract_all_sequences(df, raw_dir=RAW_VIDEO_DIR)
+    dedup_seqs, naive_seqs, dedup_lat, naive_lat, telecine_diag = extract_all_sequences(
+        df, raw_dir=RAW_VIDEO_DIR
+    )
 
     train_mask = (df["split"] == "train").to_numpy()
     test_mask = (df["split"] == "test").to_numpy()
@@ -1026,7 +1090,7 @@ def main() -> None:
     plot_comparison(baselines_5fps, dedup_results, naive_results, best_dedup_key, OUT_PNG)
 
     summary = {
-        "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "experiment": "Fishstral Track 2A Experiment 2: temporal school feeding classification with TimestralClassifier",
         "model_repo": MODEL_REPO,
         "model_sha": model_sha,
@@ -1052,7 +1116,10 @@ def main() -> None:
                 "deduplication_rule": f"Keep frame inside [second_idx, second_idx + 1.0) when grayscale mean absdiff from previous native frame >= {DUP_DIFF_THRESHOLD}. Every one of the 105 valid windows contains exactly 25 unique frames (24 uniform 40 ms transitions, zero duplicates, zero resampling beat).",
                 "timestral_shifts_default": [0, 8, 16, 24],
                 "timestral_min_series_len_default": 128,
-                "timestral_no_upsample_ablation": {"min_series_len": DEDUP_STEPS, "shifts": [0, 4, 8, 12]},
+                "timestral_no_upsample_ablation": {
+                    "min_series_len": DEDUP_STEPS,
+                    "shifts": [0, 4, 8, 12],
+                },
             },
             "raw_15fps_audit_suite": {
                 "name": "raw_15fps_telecine",
@@ -1062,7 +1129,10 @@ def main() -> None:
                 "sampling_note": "16 frames spanning [second_idx, second_idx + 1.0] at stride 2 native 30 fps frames produce 15 transitions (shape (6, 15)) with frozen clip specific period 3 telecine phase. Reported strictly as a shortcut audit, not as valid behavioral accuracy.",
                 "timestral_shifts_default": [0, 8, 16, 24],
                 "timestral_min_series_len_default": 128,
-                "timestral_no_upsample_ablation": {"min_series_len": NAIVE_STEPS, "shifts": [0, 4, 8, 12]},
+                "timestral_no_upsample_ablation": {
+                    "min_series_len": NAIVE_STEPS,
+                    "shifts": [0, 4, 8, 12],
+                },
             },
             "instance_norm_note": "In dual_causal mode (global_norm=False), TimestralEncoder applies per window per channel instance normalization, removing absolute level offset while preserving within window temporal shape. RawMultiScaleConvExtractor also standardizes each channel inside each 1 s window.",
         },

@@ -31,7 +31,9 @@ REQUIRED_ACTIVITY_COLUMNS = (
 )
 
 
-def compute_iou_xyxy(box_a: tuple[float, float, float, float], box_b: tuple[float, float, float, float]) -> float:
+def compute_iou_xyxy(
+    box_a: tuple[float, float, float, float], box_b: tuple[float, float, float, float]
+) -> float:
     """Compute intersection over union for two [x1, y1, x2, y2] boxes."""
     ax1, ay1, ax2, ay2 = box_a
     bx1, by1, bx2, by2 = box_b
@@ -79,7 +81,9 @@ def compute_idf1(idtp: int, idfp: int, idfn: int) -> float:
     return (2.0 * idtp) / denom if denom > 0 else 0.0
 
 
-def session_grouped_split(df: pd.DataFrame, val_sessions: set[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def session_grouped_split(
+    df: pd.DataFrame, val_sessions: set[str]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Partition frames strictly by recording session identifier."""
     mask = df["session_id"].isin(val_sessions)
     return df.loc[~mask].copy(), df.loc[mask].copy()
