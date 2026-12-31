@@ -16,6 +16,7 @@ import type {
   PilotProtocolData,
   ProvenanceData,
   SummaryData,
+  TimestralOpsData,
   Track2CameraData,
   VisionData,
   WeeklyDeltaPoint,
@@ -83,6 +84,11 @@ function normalizeAerationReplay(raw: Record<string, unknown> | null): AerationR
 function normalizeTrack2Camera(raw: Record<string, unknown> | null): Track2CameraData | null {
   if (!raw || isPending(raw)) return null;
   return raw as unknown as Track2CameraData;
+}
+
+function normalizeTimestralOps(raw: Record<string, unknown> | null): TimestralOpsData | null {
+  if (!raw || isPending(raw)) return null;
+  return raw as unknown as TimestralOpsData;
 }
 
 function normalizeSummary(raw: Record<string, unknown> | null): SummaryData | null {
@@ -404,6 +410,7 @@ export function useFishstralData(): FishstralBundle {
   const [activeDatasetId, setActiveDatasetIdState] = useState<DatasetId>('preore_20min');
   const [aerationReplay, setAerationReplay] = useState<AerationReplayData | null>(null);
   const [track2Camera, setTrack2Camera] = useState<Track2CameraData | null>(null);
+  const [timestralOps, setTimestralOps] = useState<TimestralOpsData | null>(null);
   const [pilotProtocol, setPilotProtocol] = useState<PilotProtocolData | null>(null);
   const [vision, setVision] = useState<VisionData | null>(null);
   const [provenance, setProvenance] = useState<ProvenanceData | null>(null);
@@ -477,6 +484,7 @@ export function useFishstralData(): FishstralBundle {
             '/api/datasets',
             '/api/aeration-replay',
             '/api/track2-camera',
+            '/api/timestral-ops',
             '/api/pilot-protocol',
             '/api/vision',
             '/api/provenance',
@@ -485,6 +493,7 @@ export function useFishstralData(): FishstralBundle {
             '/data/datasets.json',
             '/data/aeration_replay.json',
             '/data/track2_camera.json',
+            '/data/timestral_ops.json',
             '/data/pilot_protocol.json',
             '/data/vision.json',
             '/data/provenance.json',
@@ -494,6 +503,7 @@ export function useFishstralData(): FishstralBundle {
         rawDatasets,
         rawReplay,
         rawTrack2,
+        rawTimestralOps,
         rawPilot,
         rawVision,
         rawProvenance,
@@ -502,9 +512,10 @@ export function useFishstralData(): FishstralBundle {
         fetchJsonSafe(globalUrls[0], 2500),
         fetchJsonSafe(globalUrls[1], 3000),
         fetchJsonSafe(globalUrls[2], 4000),
-        fetchJsonSafe(globalUrls[3], 2500),
-        fetchJsonSafe(globalUrls[4], 3500),
+        fetchJsonSafe(globalUrls[3], 4000),
+        fetchJsonSafe(globalUrls[4], 2500),
         fetchJsonSafe(globalUrls[5], 3500),
+        fetchJsonSafe(globalUrls[6], 3500),
         fetchDatasetSlice(activeDatasetId, live),
       ]);
 
@@ -513,6 +524,7 @@ export function useFishstralData(): FishstralBundle {
       const normDatasets = normalizeDatasets(rawDatasets);
       const normReplay = normalizeAerationReplay(rawReplay);
       const normTrack2 = normalizeTrack2Camera(rawTrack2);
+      const normTimestralOps = normalizeTimestralOps(rawTimestralOps);
       const normPilot = normalizePilotProtocol(rawPilot);
       const normVision = normalizeVision(rawVision);
       const normProvenance = normalizeProvenance(rawProvenance);
@@ -534,6 +546,7 @@ export function useFishstralData(): FishstralBundle {
           slice.audit ||
           normReplay ||
           normTrack2 ||
+          normTimestralOps ||
           normVision ||
           normProvenance
       );
@@ -541,6 +554,7 @@ export function useFishstralData(): FishstralBundle {
       setDatasets(normDatasets);
       setAerationReplay(normReplay);
       setTrack2Camera(normTrack2);
+      setTimestralOps(normTimestralOps);
       setPilotProtocol(normPilot);
       setVision(normVision);
       setProvenance(normProvenance);
@@ -606,6 +620,7 @@ export function useFishstralData(): FishstralBundle {
     setActiveDatasetId,
     aerationReplay,
     track2Camera,
+    timestralOps,
     pilotProtocol,
     summary: activeSlice.summary,
     metrics: activeSlice.metrics,

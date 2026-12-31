@@ -836,6 +836,226 @@ export interface ProvenanceData {
 
 export type DataSourceMode = 'api' | 'static' | 'empty';
 
+export interface TimestralOpsPackage {
+  name?: string;
+  version?: string;
+  commit?: string;
+  license?: string;
+}
+
+export interface EventClassifierMatchedBudget {
+  episodes_total?: number;
+  episodes_preempted?: number;
+  pre_onset_episode_recall?: number | null;
+  episodes_preempted_20_60m?: number;
+  pre_onset_20_60m_recall?: number | null;
+  episodes_raw_detected?: number;
+  raw_episode_recall?: number | null;
+  mean_lead_min?: number | null;
+  median_lead_min?: number | null;
+  mean_lead_20_60m_min?: number | null;
+  n_alerts?: number;
+  n_proactive_alerts?: number;
+  n_false_alerts?: number;
+  false_alerts_per_day?: number | null;
+  total_days?: number | null;
+}
+
+export interface EventClassifierModelMetrics {
+  pre_onset_auroc?: number | null;
+  pre_onset_pr_auc?: number | null;
+  pre_onset_brier_raw?: number | null;
+  any_next3_auroc?: number | null;
+  any_next3_pr_auc?: number | null;
+  selected_mode?: string | null;
+  matched_budget_test?: EventClassifierMatchedBudget;
+  val_f1_test?: EventClassifierMatchedBudget | null;
+  oracle_matched_budget_test?: {
+    oracle_score_threshold?: number | null;
+    pre_onset_episode_recall?: number | null;
+    episodes_preempted?: number | null;
+    raw_episode_recall?: number | null;
+    mean_lead_min?: number | null;
+    false_alerts_per_day?: number | null;
+  } | null;
+  fit_time_s?: number | null;
+  predict_time_s?: number | null;
+}
+
+export interface EventClassifierThreshold {
+  label?: string;
+  threshold_mg_l?: number;
+  dev_ge_thr_origins?: number;
+  dev_pre_onset_positives?: number;
+  val_ge_thr_origins?: number;
+  val_pre_onset_positives?: number;
+  test_eligible_origins?: number;
+  test_ge_thr_origins?: number;
+  test_pre_onset_positives?: number;
+  episodes_total?: number;
+  target_fa_per_day?: number;
+  models?: Record<string, EventClassifierModelMetrics>;
+}
+
+export interface EventClassifierSummary {
+  experiment?: string;
+  dataset?: string;
+  model_repo?: string;
+  device?: string;
+  encoding_mode?: string;
+  window_len?: number;
+  lookahead_minutes?: number[];
+  channels?: string[];
+  counts?: {
+    dev_eligible?: number;
+    val_eligible?: number;
+    test_eligible?: number;
+    timestral_dev_note?: string;
+  };
+  acute_7_0_counts?: Record<
+    string,
+    { n_eligible?: number; y_any_next3?: number; y_pre_onset?: number; episodes?: number; ticks_below?: number }
+  >;
+  mutation_invariance?: {
+    passed?: boolean;
+    origin_utc?: string;
+    n_future_rows_mutated?: number;
+    window_max_abs_diff?: number;
+    SummaryStats_LogReg_prob_diff?: number;
+    TimestralOps_5M_pure_prob_diff?: number;
+    TimestralOps_5M_hybrid_prob_diff?: number;
+    cached_vs_direct_parity_pure?: number;
+    cached_vs_direct_parity_hybrid?: number;
+  };
+  thresholds?: Record<string, EventClassifierThreshold>;
+  verdict_prose?: string;
+}
+
+export interface FeedingTimestralModelEntry {
+  name?: string;
+  selected_mode?: string;
+  multiclass?: {
+    accuracy?: number | null;
+    macro_f1?: number | null;
+    confusion_matrix?: number[][];
+    labels?: string[];
+  };
+  binary_tasks?: {
+    feeding_vs_cessation?: {
+      feeding_positive?: FeedingBinaryStats;
+      cessation_positive?: FeedingBinaryStats;
+    };
+    strong_vs_reduced?: FeedingBinaryStats;
+  };
+  latency?: {
+    fit_ms_total?: number | null;
+    test_predict_ms_per_window?: number | null;
+    extraction_ms_per_window?: number | null;
+    extraction_plus_predict_ms_per_window?: number | null;
+  };
+}
+
+export interface FeedingTimestralTelecineClip {
+  file_name?: string;
+  label?: string;
+  reported_frames?: number;
+  dup_offset_mod6?: number;
+  dup_frac_below_threshold?: number;
+  estimated_true_fps?: number;
+  dedup_max_dropped_diff?: number;
+  dedup_min_kept_diff?: number;
+  dedup_unique_frames_per_valid_window?: number;
+  naive_15fps_trough_mod3?: number;
+}
+
+export interface FeedingTimestralSummary {
+  generated_utc?: string;
+  experiment?: string;
+  model_repo?: string;
+  model_sha?: string;
+  device?: string;
+  split_info?: {
+    raw_total_windows?: number;
+    excluded_intro_windows?: number;
+    train_windows?: number;
+    embargo_windows?: number;
+    test_windows?: number;
+    zero_overlap_verified?: boolean;
+    min_gap_end_to_start_s?: number;
+  };
+  telecine_audit?: {
+    finding?: string;
+    dup_diff_threshold?: number;
+    per_clip?: Record<string, FeedingTimestralTelecineClip>;
+  };
+  extraction_latency_dedup_25fps?: {
+    end_to_end_ms_per_window?: number;
+    realtime_factor_vs_1s_window?: number;
+    effective_fps?: number;
+    sequence_steps?: number;
+  };
+  baselines_5fps?: Record<string, FeedingTimestralModelEntry>;
+  models_dedup_25fps?: Record<string, FeedingTimestralModelEntry>;
+  models_raw_15fps_telecine?: Record<string, FeedingTimestralModelEntry>;
+  best_clean_timestral_ops?: string;
+  caveats?: string[];
+}
+
+export interface ImputationMetricRow {
+  site_id: string;
+  oxygen_unit: string;
+  cadence_min: number;
+  gap_len_steps: number;
+  gap_len_hours: number;
+  method: string;
+  strictly_retrospective_offline_only: boolean;
+  n_blocks: number;
+  n_masked_points: number;
+  mae: number;
+  rmse: number;
+  pinball_loss: number | null;
+  coverage_80: number | null;
+  mean_width_80: number | null;
+  mean_latency_s_per_block: number | null;
+  mae_reduction_vs_linear_pct: number | null;
+  mae_reduction_vs_forward_pct: number | null;
+}
+
+export interface ImputationAssertionEntry {
+  n_blocks_checked?: number;
+  bit_identical_passed?: number;
+  finite_passed?: number;
+  monotone_quantiles_passed?: number | null;
+  strategy_match_passed?: number | null;
+  all_passed?: boolean;
+  total_wall_s?: number;
+}
+
+export interface ImputationSummary {
+  experiment?: string;
+  strictly_retrospective_offline_only?: boolean;
+  causality_notice?: string;
+  device?: string;
+  left_context_ticks?: number;
+  right_context_ticks?: number;
+  gap_lengths_ticks?: number[];
+  symmetric_averaging?: boolean;
+  clip_nonnegative?: boolean;
+  models?: Record<string, { repo?: string; revision?: string; load_time_s?: number }>;
+  assertions?: Record<string, ImputationAssertionEntry>;
+  all_assertions_passed?: boolean;
+  metrics?: ImputationMetricRow[];
+}
+
+export interface TimestralOpsData {
+  status?: string;
+  exported_utc?: string;
+  package?: TimestralOpsPackage;
+  event_classifier?: EventClassifierSummary | null;
+  feeding_timestral?: FeedingTimestralSummary | null;
+  imputation?: ImputationSummary | null;
+}
+
 export interface FishstralBundle {
   loading: boolean;
   datasetLoading: boolean;
@@ -847,6 +1067,7 @@ export interface FishstralBundle {
   setActiveDatasetId: (id: DatasetId) => void;
   aerationReplay: AerationReplayData | null;
   track2Camera: Track2CameraData | null;
+  timestralOps: TimestralOpsData | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;

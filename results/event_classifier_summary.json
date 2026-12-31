@@ -1,0 +1,754 @@
+{
+  "experiment": "timestral_ops_event_classifier_preore_20min",
+  "dataset": "data/preore_20min.parquet",
+  "model_repo": "mistralai/Timestral-5M",
+  "device": "cpu",
+  "encoding_mode": "dual_causal",
+  "shifts": [
+    0,
+    8,
+    16,
+    24
+  ],
+  "head": "auto",
+  "scoring": "mse",
+  "window_len": 32,
+  "lookahead_minutes": [
+    20,
+    40,
+    60
+  ],
+  "channels": [
+    "oxygen_value",
+    "inlet_oxygen_value",
+    "temperature_c",
+    "inlet_temperature_c",
+    "ph",
+    "nh4_mg_l"
+  ],
+  "dev_channel_medians": {
+    "oxygen_value": 11.3,
+    "inlet_oxygen_value": 12.86,
+    "temperature_c": 16.3975,
+    "inlet_temperature_c": 15.957,
+    "ph": 7.67,
+    "nh4_mg_l": 0.77
+  },
+  "splits": {
+    "val_start_utc": "2020-08-11T22:00:00Z",
+    "test_start_utc": "2020-08-25T16:20:00Z"
+  },
+  "counts": {
+    "dev_eligible": 2938,
+    "val_eligible": 988,
+    "test_eligible": 988,
+    "timestral_dev_note": "Full 100 percent of eligible dev origins with DO(t) >= threshold were used for training (2662 windows for dev_val_p10 and 2923 windows for operational_8_5); zero dev subsampling was needed."
+  },
+  "acute_7_0_counts": {
+    "dev": {
+      "n_eligible": 2938,
+      "y_any_next3": 3,
+      "y_pre_onset": 3,
+      "episodes": 1,
+      "ticks_below": 1
+    },
+    "val": {
+      "n_eligible": 988,
+      "y_any_next3": 3,
+      "y_pre_onset": 3,
+      "episodes": 1,
+      "ticks_below": 1
+    },
+    "test": {
+      "n_eligible": 988,
+      "y_any_next3": 24,
+      "y_pre_onset": 18,
+      "episodes": 6,
+      "ticks_below": 12
+    }
+  },
+  "mutation_invariance": {
+    "passed": true,
+    "origin_utc": "2020-09-01T13:00:00Z",
+    "n_future_rows_mutated": 496,
+    "mutation_values": [
+      9999.0,
+      -9999.0
+    ],
+    "window_max_abs_diff": 0.0,
+    "SummaryStats_LogReg_prob_diff": 0.0,
+    "TimestralOps_5M_pure_prob_diff": 0.0,
+    "TimestralOps_5M_hybrid_prob_diff": 0.0,
+    "cached_vs_direct_parity_pure": 0.0,
+    "cached_vs_direct_parity_hybrid": 0.0
+  },
+  "timings": {
+    "extract_dev_s": 34.62914050000836,
+    "extract_val_s": 13.659465292003006,
+    "extract_test_s": 40.563457374999416,
+    "total_wall_s": 476.69852766700205
+  },
+  "thresholds": {
+    "dev_val_p10": {
+      "label": "Dev plus val p10",
+      "threshold_mg_l": 9.63,
+      "dev_ge_thr_origins": 2662,
+      "dev_pre_onset_positives": 110,
+      "dev_pre_onset_pos_rate": 0.04132231404958678,
+      "val_ge_thr_origins": 890,
+      "val_pre_onset_positives": 35,
+      "test_eligible_origins": 988,
+      "test_ge_thr_origins": 681,
+      "test_pre_onset_positives": 65,
+      "test_pre_onset_pos_rate": 0.09544787077826726,
+      "test_any_next3_positives": 355,
+      "episodes_total": 26,
+      "target_fa_per_day": 0.29061553985872857,
+      "replay_ref_fa_per_day": 0.29061553985872857,
+      "models": {
+        "T1_28M_regression": {
+          "pre_onset_auroc": 0.8596153846153846,
+          "pre_onset_pr_auc": 0.5169252764248189,
+          "pre_onset_brier_raw": null,
+          "any_next3_auroc": 0.9663929866720068,
+          "any_next3_pr_auc": 0.9484946034582109,
+          "calibration": null,
+          "matched_budget_test": {
+            "episodes_total": 26,
+            "episodes_preempted": 10,
+            "pre_onset_episode_recall": 0.38461538461538464,
+            "episodes_preempted_20_60m": 10,
+            "pre_onset_20_60m_recall": 0.38461538461538464,
+            "episodes_raw_detected": 26,
+            "raw_episode_recall": 1.0,
+            "mean_lead_min": 42.0,
+            "median_lead_min": 20.0,
+            "mean_lead_20_60m_min": 30.0,
+            "n_alerts": 316,
+            "n_proactive_alerts": 18,
+            "n_false_alerts": 4,
+            "false_alerts_per_day": 0.29061553985872857,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": null,
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": -9.645654748514744,
+            "pre_onset_episode_recall": 0.38461538461538464,
+            "episodes_preempted": 10,
+            "raw_episode_recall": 1.0,
+            "mean_lead_min": 44.0,
+            "false_alerts_per_day": 0.29061553985872857
+          },
+          "fit_time_s": 0.0,
+          "predict_time_s": 0.0
+        },
+        "T1_28M_q10_ref": {
+          "pre_onset_auroc": 0.9102897102897103,
+          "pre_onset_pr_auc": 0.5396752243108315,
+          "pre_onset_brier_raw": null,
+          "any_next3_auroc": 0.9553968359922569,
+          "any_next3_pr_auc": 0.9054246807023432,
+          "calibration": null,
+          "matched_budget_test": {
+            "episodes_total": 26,
+            "episodes_preempted": 26,
+            "pre_onset_episode_recall": 1.0,
+            "episodes_preempted_20_60m": 25,
+            "pre_onset_20_60m_recall": 0.9615384615384616,
+            "episodes_raw_detected": 26,
+            "raw_episode_recall": 1.0,
+            "mean_lead_min": 83.07692307692308,
+            "median_lead_min": 60.0,
+            "mean_lead_20_60m_min": 44.8,
+            "n_alerts": 470,
+            "n_proactive_alerts": 163,
+            "n_false_alerts": 107,
+            "false_alerts_per_day": 7.7739656912209885,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": null,
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": -8.706276048385977,
+            "pre_onset_episode_recall": 0.34615384615384615,
+            "episodes_preempted": 9,
+            "raw_episode_recall": 0.8846153846153846,
+            "mean_lead_min": 28.88888888888889,
+            "false_alerts_per_day": 0.29061553985872857
+          },
+          "fit_time_s": 0.0,
+          "predict_time_s": 0.0
+        },
+        "SummaryStats_LogReg": {
+          "pre_onset_auroc": 0.7951298701298701,
+          "pre_onset_pr_auc": 0.2760496979575368,
+          "pre_onset_brier_raw": 0.3114922852123861,
+          "any_next3_auroc": 0.8956678459381884,
+          "any_next3_pr_auc": 0.7983831756009827,
+          "calibration": {
+            "matched_budget_prob_threshold": 0.9943620718889952,
+            "val_target_fa_per_day": 0.29061553985872857,
+            "val_matched_budget_fa_per_day": 0.29061553985872857,
+            "val_matched_budget_pre_onset_recall": 0.0,
+            "val_f1_prob_threshold": 0.8504732442986637,
+            "val_best_f1": 0.3252032520325203
+          },
+          "matched_budget_test": {
+            "episodes_total": 26,
+            "episodes_preempted": 8,
+            "pre_onset_episode_recall": 0.3076923076923077,
+            "episodes_preempted_20_60m": 7,
+            "pre_onset_20_60m_recall": 0.2692307692307692,
+            "episodes_raw_detected": 22,
+            "raw_episode_recall": 0.8461538461538461,
+            "mean_lead_min": 72.5,
+            "median_lead_min": 60.0,
+            "mean_lead_20_60m_min": 48.57142857142857,
+            "n_alerts": 255,
+            "n_proactive_alerts": 62,
+            "n_false_alerts": 47,
+            "false_alerts_per_day": 3.4147325933400605,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": {
+            "episodes_total": 26,
+            "episodes_preempted": 25,
+            "pre_onset_episode_recall": 0.9615384615384616,
+            "episodes_preempted_20_60m": 25,
+            "pre_onset_20_60m_recall": 0.9615384615384616,
+            "episodes_raw_detected": 26,
+            "raw_episode_recall": 1.0,
+            "mean_lead_min": 75.2,
+            "median_lead_min": 60.0,
+            "mean_lead_20_60m_min": 39.2,
+            "n_alerts": 505,
+            "n_proactive_alerts": 204,
+            "n_false_alerts": 158,
+            "false_alerts_per_day": 11.479313824419778,
+            "total_days": 13.76388888888889
+          },
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": 0.9996183718157202,
+            "pre_onset_episode_recall": 0.07692307692307693,
+            "episodes_preempted": 2,
+            "raw_episode_recall": 0.7307692307692307,
+            "mean_lead_min": 40.0,
+            "false_alerts_per_day": 0.29061553985872857
+          },
+          "fit_time_s": 0.05546420799510088,
+          "predict_time_s": 0.00231595900550019
+        },
+        "TimestralOps_5M_pure": {
+          "pre_onset_auroc": 0.6784965034965036,
+          "pre_onset_pr_auc": 0.2151239251702022,
+          "pre_onset_brier_raw": 0.1422273755903011,
+          "any_next3_auroc": 0.6513583872905682,
+          "any_next3_pr_auc": 0.5446062581925604,
+          "selected_mode": "combined:linear",
+          "loo_selected_info": {
+            "loo_accuracy": 1.0,
+            "loo_mse": 0.0009861388075855693,
+            "best_alpha": 0.001
+          },
+          "loo_scores": {
+            "last:linear": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0010480261719153657,
+              "best_alpha": 0.001
+            },
+            "last:kernel": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0010480261719153657,
+              "best_alpha": 0.001,
+              "kernel": "linear_fallback"
+            },
+            "combined:linear": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0009861388075855693,
+              "best_alpha": 0.001
+            },
+            "combined:kernel": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0009861388075855693,
+              "best_alpha": 0.001,
+              "kernel": "linear_fallback"
+            }
+          },
+          "calibration": {
+            "matched_budget_prob_threshold": 0.5757476272368373,
+            "val_target_fa_per_day": 0.29061553985872857,
+            "val_matched_budget_fa_per_day": 0.29061553985872857,
+            "val_matched_budget_pre_onset_recall": 0.07142857142857142,
+            "val_f1_prob_threshold": 0.4570200688916177,
+            "val_best_f1": 0.20588235294117646
+          },
+          "matched_budget_test": {
+            "episodes_total": 26,
+            "episodes_preempted": 1,
+            "pre_onset_episode_recall": 0.038461538461538464,
+            "episodes_preempted_20_60m": 1,
+            "pre_onset_20_60m_recall": 0.038461538461538464,
+            "episodes_raw_detected": 6,
+            "raw_episode_recall": 0.23076923076923078,
+            "mean_lead_min": 40.0,
+            "median_lead_min": 40.0,
+            "mean_lead_20_60m_min": 40.0,
+            "n_alerts": 20,
+            "n_proactive_alerts": 4,
+            "n_false_alerts": 3,
+            "false_alerts_per_day": 0.21796165489404642,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": {
+            "episodes_total": 26,
+            "episodes_preempted": 9,
+            "pre_onset_episode_recall": 0.34615384615384615,
+            "episodes_preempted_20_60m": 7,
+            "pre_onset_20_60m_recall": 0.2692307692307692,
+            "episodes_raw_detected": 16,
+            "raw_episode_recall": 0.6153846153846154,
+            "mean_lead_min": 95.55555555555556,
+            "median_lead_min": 120.0,
+            "mean_lead_20_60m_min": 45.714285714285715,
+            "n_alerts": 100,
+            "n_proactive_alerts": 44,
+            "n_false_alerts": 29,
+            "false_alerts_per_day": 2.106962663975782,
+            "total_days": 13.76388888888889
+          },
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": 0.5730920504639568,
+            "pre_onset_episode_recall": 0.038461538461538464,
+            "episodes_preempted": 1,
+            "raw_episode_recall": 0.23076923076923078,
+            "mean_lead_min": 40.0,
+            "false_alerts_per_day": 0.21796165489404642
+          },
+          "fit_time_s": 111.04797700000927,
+          "predict_time_s": 78.8095517079928,
+          "head_only_fit_time_s": 36.451155999995535
+        },
+        "TimestralOps_5M_hybrid": {
+          "pre_onset_auroc": 0.6437562437562437,
+          "pre_onset_pr_auc": 0.2044110314590896,
+          "pre_onset_brier_raw": 0.1395486934232194,
+          "any_next3_auroc": 0.594748904167501,
+          "any_next3_pr_auc": 0.49553470473635475,
+          "selected_mode": "hybrid_last:linear",
+          "loo_selected_info": {
+            "loo_accuracy": 1.0,
+            "loo_mse": 0.0005188297760880305,
+            "best_alpha": 0.001
+          },
+          "loo_scores": {
+            "hybrid_last:linear": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0005188297760880305,
+              "best_alpha": 0.001
+            },
+            "hybrid_last:kernel": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0005188297760880305,
+              "best_alpha": 0.001,
+              "kernel": "linear_fallback"
+            },
+            "hybrid_combined:linear": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0005314904720442143,
+              "best_alpha": 0.001
+            },
+            "hybrid_combined:kernel": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0005314904720442143,
+              "best_alpha": 0.001,
+              "kernel": "linear_fallback"
+            }
+          },
+          "calibration": {
+            "matched_budget_prob_threshold": 0.502699136161561,
+            "val_target_fa_per_day": 0.29061553985872857,
+            "val_matched_budget_fa_per_day": 0.29061553985872857,
+            "val_matched_budget_pre_onset_recall": 0.07142857142857142,
+            "val_f1_prob_threshold": 0.418016004062839,
+            "val_best_f1": 0.20512820512820512
+          },
+          "matched_budget_test": {
+            "episodes_total": 26,
+            "episodes_preempted": 1,
+            "pre_onset_episode_recall": 0.038461538461538464,
+            "episodes_preempted_20_60m": 1,
+            "pre_onset_20_60m_recall": 0.038461538461538464,
+            "episodes_raw_detected": 3,
+            "raw_episode_recall": 0.11538461538461539,
+            "mean_lead_min": 40.0,
+            "median_lead_min": 40.0,
+            "mean_lead_20_60m_min": 40.0,
+            "n_alerts": 20,
+            "n_proactive_alerts": 6,
+            "n_false_alerts": 4,
+            "false_alerts_per_day": 0.29061553985872857,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": {
+            "episodes_total": 26,
+            "episodes_preempted": 9,
+            "pre_onset_episode_recall": 0.34615384615384615,
+            "episodes_preempted_20_60m": 7,
+            "pre_onset_20_60m_recall": 0.2692307692307692,
+            "episodes_raw_detected": 14,
+            "raw_episode_recall": 0.5384615384615384,
+            "mean_lead_min": 100.0,
+            "median_lead_min": 120.0,
+            "mean_lead_20_60m_min": 45.714285714285715,
+            "n_alerts": 104,
+            "n_proactive_alerts": 59,
+            "n_false_alerts": 46,
+            "false_alerts_per_day": 3.3420787083753782,
+            "total_days": 13.76388888888889
+          },
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": 0.4956812286524038,
+            "pre_onset_episode_recall": 0.038461538461538464,
+            "episodes_preempted": 1,
+            "raw_episode_recall": 0.15384615384615385,
+            "mean_lead_min": 60.0,
+            "false_alerts_per_day": 0.29061553985872857
+          },
+          "fit_time_s": 193.9157720830117,
+          "predict_time_s": 86.53810362498916,
+          "head_only_fit_time_s": 102.25635883299401
+        }
+      }
+    },
+    "operational_8_5": {
+      "label": "Operational trout buffer",
+      "threshold_mg_l": 8.5,
+      "dev_ge_thr_origins": 2923,
+      "dev_pre_onset_positives": 21,
+      "dev_pre_onset_pos_rate": 0.007184399589462881,
+      "val_ge_thr_origins": 982,
+      "val_pre_onset_positives": 11,
+      "test_eligible_origins": 988,
+      "test_ge_thr_origins": 929,
+      "test_pre_onset_positives": 50,
+      "test_pre_onset_pos_rate": 0.05382131324004306,
+      "test_any_next3_positives": 94,
+      "episodes_total": 18,
+      "target_fa_per_day": 0.14530776992936428,
+      "replay_ref_fa_per_day": 0.14530776992936428,
+      "models": {
+        "T1_28M_regression": {
+          "pre_onset_auroc": 0.8359954493742889,
+          "pre_onset_pr_auc": 0.3471854038493734,
+          "pre_onset_brier_raw": null,
+          "any_next3_auroc": 0.9024108715312484,
+          "any_next3_pr_auc": 0.6618273805218006,
+          "calibration": null,
+          "matched_budget_test": {
+            "episodes_total": 18,
+            "episodes_preempted": 5,
+            "pre_onset_episode_recall": 0.2777777777777778,
+            "episodes_preempted_20_60m": 4,
+            "pre_onset_20_60m_recall": 0.2222222222222222,
+            "episodes_raw_detected": 16,
+            "raw_episode_recall": 0.8888888888888888,
+            "mean_lead_min": 60.0,
+            "median_lead_min": 40.0,
+            "mean_lead_20_60m_min": 35.0,
+            "n_alerts": 55,
+            "n_proactive_alerts": 8,
+            "n_false_alerts": 2,
+            "false_alerts_per_day": 0.14530776992936428,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": null,
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": -8.430797978787119,
+            "pre_onset_episode_recall": 0.2222222222222222,
+            "episodes_preempted": 4,
+            "raw_episode_recall": 0.8888888888888888,
+            "mean_lead_min": 35.0,
+            "false_alerts_per_day": 0.07265388496468214
+          },
+          "fit_time_s": 0.0,
+          "predict_time_s": 0.0
+        },
+        "T1_28M_q10_ref": {
+          "pre_onset_auroc": 0.8869852104664391,
+          "pre_onset_pr_auc": 0.4042703687263744,
+          "pre_onset_brier_raw": null,
+          "any_next3_auroc": 0.9281379408824789,
+          "any_next3_pr_auc": 0.6708535850935198,
+          "calibration": null,
+          "matched_budget_test": {
+            "episodes_total": 18,
+            "episodes_preempted": 17,
+            "pre_onset_episode_recall": 0.9444444444444444,
+            "episodes_preempted_20_60m": 15,
+            "pre_onset_20_60m_recall": 0.8333333333333334,
+            "episodes_raw_detected": 18,
+            "raw_episode_recall": 1.0,
+            "mean_lead_min": 105.88235294117646,
+            "median_lead_min": 120.0,
+            "mean_lead_20_60m_min": 46.666666666666664,
+            "n_alerts": 170,
+            "n_proactive_alerts": 111,
+            "n_false_alerts": 77,
+            "false_alerts_per_day": 5.5943491422805245,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": null,
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": -6.859799074090043,
+            "pre_onset_episode_recall": 0.1111111111111111,
+            "episodes_preempted": 2,
+            "raw_episode_recall": 0.6111111111111112,
+            "mean_lead_min": 20.0,
+            "false_alerts_per_day": 0.14530776992936428
+          },
+          "fit_time_s": 0.0,
+          "predict_time_s": 0.0
+        },
+        "SummaryStats_LogReg": {
+          "pre_onset_auroc": 0.7953583617747441,
+          "pre_onset_pr_auc": 0.14336028617438218,
+          "pre_onset_brier_raw": 0.16672635149721954,
+          "any_next3_auroc": 0.8526940834880289,
+          "any_next3_pr_auc": 0.3726145140564241,
+          "calibration": {
+            "matched_budget_prob_threshold": 0.9878423372171322,
+            "val_target_fa_per_day": 0.14530776992936428,
+            "val_matched_budget_fa_per_day": 0.14530776992936428,
+            "val_matched_budget_pre_onset_recall": 0.25,
+            "val_f1_prob_threshold": 0.6928656595496212,
+            "val_best_f1": 0.24242424242424243
+          },
+          "matched_budget_test": {
+            "episodes_total": 18,
+            "episodes_preempted": 6,
+            "pre_onset_episode_recall": 0.3333333333333333,
+            "episodes_preempted_20_60m": 5,
+            "pre_onset_20_60m_recall": 0.2777777777777778,
+            "episodes_raw_detected": 15,
+            "raw_episode_recall": 0.8333333333333334,
+            "mean_lead_min": 150.0,
+            "median_lead_min": 170.0,
+            "mean_lead_20_60m_min": 56.0,
+            "n_alerts": 148,
+            "n_proactive_alerts": 108,
+            "n_false_alerts": 94,
+            "false_alerts_per_day": 6.829465186680121,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": {
+            "episodes_total": 18,
+            "episodes_preempted": 9,
+            "pre_onset_episode_recall": 0.5,
+            "episodes_preempted_20_60m": 9,
+            "pre_onset_20_60m_recall": 0.5,
+            "episodes_raw_detected": 16,
+            "raw_episode_recall": 0.8888888888888888,
+            "mean_lead_min": 111.11111111111111,
+            "median_lead_min": 160.0,
+            "mean_lead_20_60m_min": 46.666666666666664,
+            "n_alerts": 199,
+            "n_proactive_alerts": 150,
+            "n_false_alerts": 129,
+            "false_alerts_per_day": 9.372351160443996,
+            "total_days": 13.76388888888889
+          },
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": 0.9999999911332836,
+            "pre_onset_episode_recall": 0.0,
+            "episodes_preempted": 0,
+            "raw_episode_recall": 0.16666666666666666,
+            "mean_lead_min": null,
+            "false_alerts_per_day": 0.14530776992936428
+          },
+          "fit_time_s": 0.08604683299199678,
+          "predict_time_s": 0.008432957998593338
+        },
+        "TimestralOps_5M_pure": {
+          "pre_onset_auroc": 0.6964505119453924,
+          "pre_onset_pr_auc": 0.19792046012846112,
+          "pre_onset_brier_raw": 0.10438275023142292,
+          "any_next3_auroc": 0.7182041030034747,
+          "any_next3_pr_auc": 0.28046195632338505,
+          "selected_mode": "combined:linear",
+          "loo_selected_info": {
+            "loo_accuracy": 1.0,
+            "loo_mse": 0.00017669492484004753,
+            "best_alpha": 0.001
+          },
+          "loo_scores": {
+            "last:linear": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.00022162264950279688,
+              "best_alpha": 0.001
+            },
+            "last:kernel": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.00022162264950279688,
+              "best_alpha": 0.001,
+              "kernel": "linear_fallback"
+            },
+            "combined:linear": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.00017669492484004753,
+              "best_alpha": 0.001
+            },
+            "combined:kernel": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.00017669492484004753,
+              "best_alpha": 0.001,
+              "kernel": "linear_fallback"
+            }
+          },
+          "calibration": {
+            "matched_budget_prob_threshold": 0.3811888425061827,
+            "val_target_fa_per_day": 0.14530776992936428,
+            "val_matched_budget_fa_per_day": 0.14530776992936428,
+            "val_matched_budget_pre_onset_recall": 0.25,
+            "val_f1_prob_threshold": 0.40394556990135905,
+            "val_best_f1": 0.3076923076923077
+          },
+          "matched_budget_test": {
+            "episodes_total": 18,
+            "episodes_preempted": 4,
+            "pre_onset_episode_recall": 0.2222222222222222,
+            "episodes_preempted_20_60m": 4,
+            "pre_onset_20_60m_recall": 0.2222222222222222,
+            "episodes_raw_detected": 5,
+            "raw_episode_recall": 0.2777777777777778,
+            "mean_lead_min": 75.0,
+            "median_lead_min": 60.0,
+            "mean_lead_20_60m_min": 35.0,
+            "n_alerts": 20,
+            "n_proactive_alerts": 16,
+            "n_false_alerts": 11,
+            "false_alerts_per_day": 0.7991927346115035,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": {
+            "episodes_total": 18,
+            "episodes_preempted": 2,
+            "pre_onset_episode_recall": 0.1111111111111111,
+            "episodes_preempted_20_60m": 2,
+            "pre_onset_20_60m_recall": 0.1111111111111111,
+            "episodes_raw_detected": 4,
+            "raw_episode_recall": 0.2222222222222222,
+            "mean_lead_min": 50.0,
+            "median_lead_min": 50.0,
+            "mean_lead_20_60m_min": 40.0,
+            "n_alerts": 10,
+            "n_proactive_alerts": 6,
+            "n_false_alerts": 3,
+            "false_alerts_per_day": 0.21796165489404642,
+            "total_days": 13.76388888888889
+          },
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": 0.4098255007955421,
+            "pre_onset_episode_recall": 0.05555555555555555,
+            "episodes_preempted": 1,
+            "raw_episode_recall": 0.16666666666666666,
+            "mean_lead_min": 80.0,
+            "false_alerts_per_day": 0.14530776992936428
+          },
+          "fit_time_s": 98.80102662500576,
+          "predict_time_s": 74.99789079200127,
+          "head_only_fit_time_s": 15.742754083999898
+        },
+        "TimestralOps_5M_hybrid": {
+          "pre_onset_auroc": 0.7006825938566553,
+          "pre_onset_pr_auc": 0.16598896282689324,
+          "pre_onset_brier_raw": 0.10432413354954018,
+          "any_next3_auroc": 0.6962611261840165,
+          "any_next3_pr_auc": 0.22992794727414212,
+          "selected_mode": "hybrid_combined:linear",
+          "loo_selected_info": {
+            "loo_accuracy": 1.0,
+            "loo_mse": 9.178146677616847e-05,
+            "best_alpha": 0.001
+          },
+          "loo_scores": {
+            "hybrid_last:linear": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0001010996033248002,
+              "best_alpha": 0.001
+            },
+            "hybrid_last:kernel": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 0.0001010996033248002,
+              "best_alpha": 0.001,
+              "kernel": "linear_fallback"
+            },
+            "hybrid_combined:linear": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 9.178146677616847e-05,
+              "best_alpha": 0.001
+            },
+            "hybrid_combined:kernel": {
+              "loo_accuracy": 1.0,
+              "loo_mse": 9.178146677616847e-05,
+              "best_alpha": 0.001,
+              "kernel": "linear_fallback"
+            }
+          },
+          "calibration": {
+            "matched_budget_prob_threshold": 0.37433297292600054,
+            "val_target_fa_per_day": 0.14530776992936428,
+            "val_matched_budget_fa_per_day": 0.14530776992936428,
+            "val_matched_budget_pre_onset_recall": 0.25,
+            "val_f1_prob_threshold": 0.3928892087672164,
+            "val_best_f1": 0.2857142857142857
+          },
+          "matched_budget_test": {
+            "episodes_total": 18,
+            "episodes_preempted": 3,
+            "pre_onset_episode_recall": 0.16666666666666666,
+            "episodes_preempted_20_60m": 3,
+            "pre_onset_20_60m_recall": 0.16666666666666666,
+            "episodes_raw_detected": 4,
+            "raw_episode_recall": 0.2222222222222222,
+            "mean_lead_min": 46.666666666666664,
+            "median_lead_min": 40.0,
+            "mean_lead_20_60m_min": 40.0,
+            "n_alerts": 17,
+            "n_proactive_alerts": 14,
+            "n_false_alerts": 10,
+            "false_alerts_per_day": 0.7265388496468214,
+            "total_days": 13.76388888888889
+          },
+          "val_f1_test": {
+            "episodes_total": 18,
+            "episodes_preempted": 2,
+            "pre_onset_episode_recall": 0.1111111111111111,
+            "episodes_preempted_20_60m": 2,
+            "pre_onset_20_60m_recall": 0.1111111111111111,
+            "episodes_raw_detected": 2,
+            "raw_episode_recall": 0.1111111111111111,
+            "mean_lead_min": 40.0,
+            "median_lead_min": 40.0,
+            "mean_lead_20_60m_min": 40.0,
+            "n_alerts": 7,
+            "n_proactive_alerts": 5,
+            "n_false_alerts": 3,
+            "false_alerts_per_day": 0.21796165489404642,
+            "total_days": 13.76388888888889
+          },
+          "oracle_matched_budget_test": {
+            "oracle_score_threshold": 0.4153221441263652,
+            "pre_onset_episode_recall": 0.0,
+            "episodes_preempted": 0,
+            "raw_episode_recall": 0.0,
+            "mean_lead_min": null,
+            "false_alerts_per_day": 0.07265388496468214
+          },
+          "fit_time_s": 126.56215941600385,
+          "predict_time_s": 79.28098162599781,
+          "head_only_fit_time_s": 41.11683583300328
+        }
+      }
+    }
+  },
+  "verdict_prose": "On held out Preore 20 minute test data, `TimestralOps_5M_pure` achieved AUROC 0.678 and PR AUC 0.215 at `dev_val_p10` (9.63 mg/L), versus `SummaryStats_LogReg` (0.795 / 0.276) and `T1_28M_regression` (0.860 / 0.517). At `operational_8_5` (8.50 mg/L), `TimestralOps_5M_pure` achieved AUROC 0.696 and PR AUC 0.198, versus `SummaryStats_LogReg` (0.795 / 0.143) and `T1_28M_regression` (0.836 / 0.347). Pre onset ranking vs `SummaryStats_LogReg`: mixed or trailing. Pre onset ranking vs `T1_28M_regression`: did not surpass T1_28M_regression on both thresholds. Because `T1_28M_regression` already forecasts the full next 60 minute trajectory with a 28M parameter backbone and `dev` contains only 21 positive pre onset ticks at 8.50 mg/L, these results reflect true held out performance without test peeking or subsampling."
+}

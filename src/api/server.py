@@ -288,6 +288,7 @@ def get_health() -> dict[str, Any]:
         "aeration_replay": (WEB_DATA_DIR / "aeration_replay.json").is_file()
         or (RESULTS_DIR / "aeration_replay.json").is_file(),
         "track2_camera": (WEB_DATA_DIR / "track2_camera.json").is_file(),
+        "timestral_ops": (WEB_DATA_DIR / "timestral_ops.json").is_file(),
     }
     return {
         "status": "ok",
@@ -375,6 +376,18 @@ def get_track2_camera() -> dict[str, Any]:
     return _pending_payload(
         "track2_camera",
         "Track 2 camera intelligence bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/timestral-ops")
+def get_timestral_ops() -> dict[str, Any]:
+    """Return Timestral Ops evaluation bundle covering event classification, temporal feeding, and offline imputation."""
+    data = _read_json(WEB_DATA_DIR / "timestral_ops.json")
+    if isinstance(data, dict):
+        return data
+    return _pending_payload(
+        "timestral_ops",
+        "Timestral Ops bundle has not been exported yet.",
     )
 
 

@@ -27,6 +27,7 @@ import type {
   PilotProtocolData,
   ProvenanceData,
   SummaryData,
+  TimestralOpsData,
   Track2CameraData,
   VisionData,
 } from '../lib/types';
@@ -70,6 +71,7 @@ import { FigureFrame } from './FigureFrame';
 import { AerationReplayCard } from './AerationReplayCard';
 import { Track2CameraPanel } from './Track2CameraPanel';
 import { PilotProtocolPanel } from './PilotProtocolPanel';
+import { EventClassifierCard, ImputationBenchmarkCard } from './TimestralOpsPanels';
 
 export interface AdvancedControlsState {
   showQuantiles: boolean;
@@ -85,6 +87,7 @@ export interface AdvancedTabsProps {
   datasetsIndex: DatasetsIndex | null;
   aerationReplay: AerationReplayData | null;
   track2Camera: Track2CameraData | null;
+  timestralOps: TimestralOpsData | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;
@@ -324,6 +327,7 @@ export function AdvancedTabs({
   datasetsIndex,
   aerationReplay,
   track2Camera,
+  timestralOps,
   pilotProtocol,
   summary,
   metrics,
@@ -1077,6 +1081,16 @@ export function AdvancedTabs({
 
           <AerationReplayCard replay={aerationReplay} figureUrl={figureUrl} />
 
+          <EventClassifierCard
+            data={timestralOps?.event_classifier ?? null}
+            figureUrl={figureUrl}
+          />
+
+          <ImputationBenchmarkCard
+            data={timestralOps?.imputation ?? null}
+            figureUrl={figureUrl}
+          />
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <FigureFrame
               src={figureUrl(forecastFigureFile)}
@@ -1093,7 +1107,12 @@ export function AdvancedTabs({
       ) : null}
 
       {activeTab === 'track2' ? (
-        <Track2CameraPanel track2={track2Camera} vision={vision} figureUrl={figureUrl} />
+        <Track2CameraPanel
+          track2={track2Camera}
+          vision={vision}
+          timestralOps={timestralOps}
+          figureUrl={figureUrl}
+        />
       ) : null}
 
       {activeTab === 'audit' ? (

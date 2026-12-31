@@ -655,6 +655,29 @@ def _build_aeration_replay_payload(results_dir: Path, exported_utc: str) -> dict
     return payload
 
 
+def _build_timestral_ops_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    """Bundle all three verified timestral-ops benchmark summaries into a single JSON payload."""
+    event_classifier = _load_json(results_dir / "event_classifier_summary.json")
+    feeding_timestral = _load_json(results_dir / "feeding_timestral_summary.json")
+    imputation = _load_json(results_dir / "imputation_summary.json")
+
+    if imputation and imputation.get("strictly_retrospective_offline_only") is not True:
+        raise ValueError("imputation_summary.json must declare strictly_retrospective_offline_only: true")
+
+    return {
+        "exported_utc": exported_utc,
+        "package": {
+            "name": "timestral-ops",
+            "version": "0.2.1",
+            "commit": "ea3727b1d693e161ba740e7473d1f3f25bc2f7ae",
+            "license": "Apache 2.0",
+        },
+        "event_classifier": event_classifier,
+        "feeding_timestral": feeding_timestral,
+        "imputation": imputation,
+    }
+
+
 def _build_track2_camera_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
     feeding_summary = _load_json(results_dir / "feeding_summary.json")
     anomaly_summary = _load_json(results_dir / "anomaly_summary.json")
@@ -1280,11 +1303,13 @@ def export_web_data(
     pilot_payload = _build_pilot_protocol_payload(exported_utc)
     aeration_payload = _build_aeration_replay_payload(results_dir, exported_utc)
     track2_payload = _build_track2_camera_payload(results_dir, exported_utc)
+    timestral_ops_payload = _build_timestral_ops_payload(results_dir, exported_utc)
 
     _write_json(out_data / "datasets.json", datasets_payload)
     _write_json(out_data / "pilot_protocol.json", pilot_payload)
     _write_json(out_data / "aeration_replay.json", aeration_payload)
     _write_json(out_data / "track2_camera.json", track2_payload)
+    _write_json(out_data / "timestral_ops.json", timestral_ops_payload)
 
     return {
         "datasets": [d["id"] for d in dataset_index],
@@ -1293,7 +1318,13 @@ def export_web_data(
             **provenance_payload["manifest_group_counts"],
             "total": provenance_payload["total_manifest_entries"],
         },
-        "extra_exports": ["aeration_replay.json", "track2_camera.json", "pilot_protocol.json", "provenance.json"],
+        "extra_exports": [
+            "aeration_replay.json",
+            "track2_camera.json",
+            "pilot_protocol.json",
+            "provenance.json",
+            "timestral_ops.json",
+        ],
     }
 
 

@@ -52,19 +52,29 @@ All Track 2 evaluations are strictly standalone and never paired with GIFAS or P
 * **Pillar B: Continuous tracking and anomaly safety net (`BoostCompTrack` 40 s AVI)**: Fine tuned `YOLOv8n` plus two stage `ByteTrack` on 200 frames (`5.0` fps) maintained **`824` unique confirmed tracks** (mean `2.36 s`, **max `24.60 s`**) with **`2,514` Stage 2 low confidence occlusion recoveries (`28.24%` of matches)**. Fit on seconds 0 to 19 and tested on normal seconds 20 to 39, raw 1 s MAD drift triggered **`11 / 20` false alarms (`55.0%`)** versus **`0 / 20` (`0.0%`) for `IsolationForest` alone** and `2 / 20` (`10.0%`) with 3 s persistence. *Offline fault injection (`is_offline_fault_injection: true`, NOT field hypoxia)*: `inlet_piling_shift` (delay `0 s`, peak z `10.66`), `panic_burst_shock` (delay `0 s`, peak z `8.20`), and `surface_crowding_ramp` (delay `1 s`, peak z `15.49`) broke cleanly above baseline drift, whereas `sudden_freeze_lethargy` (65% flow drop) went undetected on the injected channel (peak z `2.71`, score delta `+0.052`).
 * **Pillar C: Cross camera detector benchmark (`BoostCompTrack` frames)**: Fine tuning `YOLOv8n` strictly on `CS_train` plus two stage `ByteTrack` delivered a **`3.83x` F1 jump** (`0.1326` to `0.5085` at IoU `0.50`) and a **`46.3%` count MAE cut** (`55.12` to `29.62`) on untouched `TS_train`. `IDF1` is honestly omitted (`null`) because LabelMe `group_id` resets per frame. Legacy `pixtral-large-24-11` was retired May 31, 2026; GA alternatives (`mistral-large-4-0`, `mistral-small-2603`, `ministral-8b-2512`, `ministral-14b-2512`) are recorded with API status `not_run_missing_api_key`.
 
+## Timestral Ops Benchmark Suite (`v0.2.1`, Apache 2.0)
+
+Pinned in `pyproject.toml` to `timestral-ops` commit `ea3727b1d693e161ba740e7473d1f3f25bc2f7ae` (CPU only, bundled in `web/public/data/timestral_ops.json`, served at `/api/timestral-ops`). All three outcomes are reported transparently:
+
+| Experiment | Task and Causality | Result | Key Caveat or Root Cause |
+| --- | --- | --- | --- |
+| Retrospective gap imputation (`src/eval/imputation_benchmark.py`) | Zero shot bidirectional recovery (`strictly_retrospective_offline_only: true`, reads data after each gap) | **Wins `6 / 6` slices** over both Linear interpolation and `5M` Forward across `PREORE_20M` and `GIFAS` (`16`, `32`, `64` steps); `48 / 48` block checks passed on all 4 methods; `5M bidir` recommended CPU default (`~0.10 s/block`) | Strictly offline historical recovery and compliance logs only; never run before forward forecasting |
+| Track 2A temporal feeding (`src/vision/feeding_timestral.py`) | Frozen `Timestral-5M` sequence classifier (`6` motion channels, `5.0 s` dropped embargo, `12` excluded intro, `61` train, `20` embargo, `24` test) | Clean deduplicated `25 fps` `TimestralOps_5M_pure`: **`0.9167` acc**, **`0.8662` macro F1**, **`0.9922` cessation AUROC** (versus original `5 fps` `RandomForest` `0.7917` acc, `0.7417` macro F1) | Exact period `6` telecine duplication audit caught a frozen period `3` phase shortcut at raw `15 fps` (`1.0000` artifact); June 24, 2022 same tank 7 minute caveat and `Medium` `n=1` test support remain |
+| Track 1 pre onset event classification (`src/forecast/event_classifier.py`) | Strictly causal `dual_causal` multivariate event classification on `Preore 20 min` (`9,880` test rows, `0.0` mutation diff) | **Honest loss vs `T1_28M` regression**: `TimestralOps_5M_pure` scores `0.678` AUROC (`0.215` PR AUC) vs `T1_28M_regression` `0.860` (`0.517`) at `9.63 mg/L` and `0.696` vs `0.836` at `8.50 mg/L` | Per window z normalization (`global_norm=False` and `RawMultiScaleConvExtractor`) discards absolute DO minus threshold distance in `mg/L` that regression and summary statistics retain; acute `< 7.0 mg/L` skipped due to scarcity |
+
 ## Repository Structure
 
 ```text
 configs/                    Pinned YAMLs (benchmark, preore, royer, preore_20min, iot_5min)
 src/data/                   GIFAS, trout, and high frequency acquisition and audit scripts
-src/forecast/               Causal models, run_benchmark, and aeration_replay
-src/eval/                   Splits, metrics, bootstrap, multi_dataset, and export_web_data
-src/vision/                 BoostCompTrack, YOLOv8n/ByteTrack, feeding_benchmark, continuous_anomaly
-src/api/server.py           FastAPI backend serving 5 datasets, replay, Track 2, and 19 PNGs
-tests/                      49 pytest checks across schema, embargo, invariance, Dual Track, vision
+src/forecast/               Causal models, run_benchmark, aeration_replay, and event_classifier
+src/eval/                   Splits, metrics, bootstrap, multi_dataset, imputation_benchmark, export_web_data
+src/vision/                 BoostCompTrack, YOLOv8n/ByteTrack, feeding_benchmark, feeding_timestral, continuous_anomaly
+src/api/server.py           FastAPI backend serving 5 datasets, replay, Track 2, timestral_ops, and 22 PNGs
+tests/                      53 pytest checks across schema, embargo, invariance, Dual Track, vision, timestral_ops
 data/                       6 manifests (181 entries total), normalized parquets, synthetic fixture
-results/                    Metrics CSVs, predictions parquets, replay, feeding, and anomaly JSONs
-reports/                    11 Markdown reports plus 19 PNG figures in reports/figures/
+results/                    Metrics CSVs, predictions parquets, replay, feeding, anomaly, and timestral_ops JSONs
+reports/                    14 Markdown reports plus 22 PNG figures in reports/figures/
 web/                        React, Vite, Tailwind, and Mistral UI Kit Dual Track studio
 ```
 
@@ -91,7 +101,7 @@ Track 1 forecasting benchmarks and offline proactive aeration replay:
 .venv/bin/python -m src.forecast.aeration_replay
 ```
 
-Track 2 standalone camera benchmarks:
+Track 2 standalone camera benchmarks and Timestral Ops experiments:
 
 ```bash
 .venv/bin/python -m src.vision.acquire_vision
@@ -99,9 +109,12 @@ Track 2 standalone camera benchmarks:
 .venv/bin/python -m src.vision.acquire_feeding
 .venv/bin/python -m src.vision.feeding_benchmark
 .venv/bin/python -m src.vision.continuous_anomaly
+.venv/bin/python -m src.forecast.event_classifier
+.venv/bin/python -m src.vision.feeding_timestral
+.venv/bin/python -m src.eval.imputation_benchmark
 ```
 
-Evaluation, web data export, and full test suite (`49` passed, `0` failed, `0` skipped):
+Evaluation, web data export, and full test suite (`53` passed, `0` failed, `0` skipped):
 
 ```bash
 .venv/bin/python -m src.eval.report --data data/paired.parquet --predictions results/predictions.parquet --config configs/benchmark.yaml --manifest data/manifest.csv --vision-json results/vision_summary.json
@@ -127,14 +140,17 @@ cd web && npx tsc --noEmit && npm run build
 
 Studio features:
 * Persistent 5 dataset selector (`Preore 20 min`, `IoT 5 min`, `Preore 1 h`, `GIFAS sea cage`, `Royer subset`) with track/cadence tags and an explicit Royer non independence badge.
-* Simple mode Dual Track Summary Strip answering both Track 1 oxygen control and Track 2 camera intelligence at a glance, paired with a minute and hour horizon `ForecastChart`.
-* Advanced mode across four tabs: `Track 1: Oxygen lab` (including the badged `Offline replay` aeration trigger card), `Track 2: Camera lab` (UFFIA feeding appetite, BoostCompTrack 40 s continuous anomaly safety net with `Offline stress test` table, and YOLOv8n plus ByteTrack detector benchmark), `Data audit` (site figures plus searchable 181 row 6 group provenance manifest), and `Dual track pilot` (G1 to G11 readiness gates, pinned SHAs, CLI commands, and rendered Decision Memo).
-* Calibrated Light and Dark themes with `localStorage` persistence. All `19` PNG figures in `web/public/figures/` load via `/api/figures/`.
+* Simple mode Dual Track Summary Strip answering both Track 1 oxygen control and Track 2 camera intelligence at a glance, plus a compact live `Timestral Ops benchmarks.` outcome strip and a minute and hour horizon `ForecastChart`.
+* Advanced mode across four tabs: `Track 1: Oxygen lab` (including the badged `Offline replay` aeration trigger card, `Timestral Ops pre onset event classifier.` card, and `Offline retrospective only` probe gap imputation card), `Track 2: Camera lab` (UFFIA feeding appetite, `Temporal feeding with Timestral Ops.` with separated telecine shortcut audit table, BoostCompTrack 40 s continuous anomaly safety net with `Offline stress test` table, and YOLOv8n plus ByteTrack detector benchmark), `Data audit` (site figures plus searchable 181 row 6 group provenance manifest), and `Dual track pilot` (G1 to G11 readiness gates, pinned SHAs, CLI commands, and rendered Decision Memo).
+* Calibrated Light and Dark themes with `localStorage` persistence. All `22` PNG figures in `web/public/figures/` load via `/api/figures/`, and `/api/timestral-ops` serves the full `timestral-ops` bundle.
 
 ## Reports and Protocol
 
 * [reports/decision_memo.md](reports/decision_memo.md) (Dual Track strategic decision memo)
 * [reports/trout_pilot_protocol.md](reports/trout_pilot_protocol.md) (Dual Track French rainbow trout raceway passive pilot protocol)
+* [reports/imputation_benchmark.md](reports/imputation_benchmark.md) (Retrospective bidirectional probe gap imputation)
+* [reports/feeding_timestral.md](reports/feeding_timestral.md) (Clean 25 fps temporal feeding and period 6 telecine audit)
+* [reports/event_classification.md](reports/event_classification.md) (Causal pre onset low oxygen event classification)
 * [reports/highfreq_audit.md](reports/highfreq_audit.md)
 * [reports/highfreq_benchmark.md](reports/highfreq_benchmark.md)
 * [reports/feeding_appetite.md](reports/feeding_appetite.md)

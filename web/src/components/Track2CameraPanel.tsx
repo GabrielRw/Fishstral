@@ -3,6 +3,7 @@ import { Activity, Camera, ShieldAlert, Utensils } from 'lucide-react';
 import type {
   ContinuousFaultInjectionResult,
   FeedingFeatureImportanceRow,
+  TimestralOpsData,
   Track2CameraData,
   VisionData,
 } from '../lib/types';
@@ -25,10 +26,12 @@ import {
 } from './ui';
 import { FigureFrame } from './FigureFrame';
 import { VisionLabPanel } from './VisionLabPanel';
+import { FeedingTimestralCard } from './TimestralOpsPanels';
 
 export interface Track2CameraPanelProps {
   track2: Track2CameraData | null;
   vision: VisionData | null;
+  timestralOps?: TimestralOpsData | null;
   figureUrl: (name: string) => string;
 }
 
@@ -64,7 +67,12 @@ const CLASSIFIER_ORDER = [
   'random_forest',
 ];
 
-export function Track2CameraPanel({ track2, vision, figureUrl }: Track2CameraPanelProps) {
+export function Track2CameraPanel({
+  track2,
+  vision,
+  timestralOps = null,
+  figureUrl,
+}: Track2CameraPanelProps) {
   const [pillarFilter, setPillarFilter] = useState<PillarFilter>('all');
 
   const pillarA = track2?.pillar_a_feeding?.summary;
@@ -427,6 +435,11 @@ export function Track2CameraPanel({ track2, vision, figureUrl }: Track2CameraPan
               />
             </div>
           </Card>
+
+          <FeedingTimestralCard
+            data={timestralOps?.feeding_timestral ?? null}
+            figureUrl={figureUrl}
+          />
         </div>
       ) : null}
 

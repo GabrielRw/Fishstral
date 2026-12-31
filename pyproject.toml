@@ -27,6 +27,7 @@ dependencies = [
     "safetensors>=0.4",
     "ultralytics>=8.4.268",
     "timestral @ git+https://github.com/mistralai/timestral.git",
+    "timestral-ops @ git+https://github.com/GabrielRw/timestral-ops.git@ea3727b1d693e161ba740e7473d1f3f25bc2f7ae",
 ]
 
 [tool.setuptools.packages.find]

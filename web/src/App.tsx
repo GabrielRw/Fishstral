@@ -175,6 +175,36 @@ export default function App() {
       ? evalYolo.f1_50 / evalClassical.f1_50
       : null;
 
+  // Live Timestral Ops summary values (from timestral_ops.json)
+  const opsImputationMetrics = data.timestralOps?.imputation?.metrics ?? [];
+  const opsImputationWins = useMemo(() => {
+    const groups = new Map<string, typeof opsImputationMetrics>();
+    for (const m of opsImputationMetrics) {
+      const k = `${m.site_id}|${m.gap_len_steps}`;
+      const list = groups.get(k) ?? [];
+      list.push(m);
+      groups.set(k, list);
+    }
+    let wins = 0;
+    for (const list of groups.values()) {
+      const best = list.reduce((a, b) => (b.mae < a.mae ? b : a));
+      if (best.method === 'timestral_ops_5m_bidir' || best.method === 'timestral_ops_28m_bidir') {
+        wins += 1;
+      }
+    }
+    return { wins, total: groups.size };
+  }, [opsImputationMetrics]);
+
+  const opsFeedingPure =
+    data.timestralOps?.feeding_timestral?.models_dedup_25fps?.TimestralOps_5M_pure;
+  const opsFeedingAcc = opsFeedingPure?.multiclass?.accuracy ?? null;
+  const opsFeedingCessAuroc =
+    opsFeedingPure?.binary_tasks?.feeding_vs_cessation?.cessation_positive?.auroc ?? null;
+
+  const opsEventP10 = data.timestralOps?.event_classifier?.thresholds?.dev_val_p10?.models;
+  const opsEventPureAuroc = opsEventP10?.TimestralOps_5M_pure?.pre_onset_auroc ?? null;
+  const opsEventRegAuroc = opsEventP10?.T1_28M_regression?.pre_onset_auroc ?? null;
+
   const pairedHours =
     data.audit?.paired_oxygen_and_sonar_hours ??
     data.summary?.paired_oxygen_and_sonar_hours ??
@@ -397,6 +427,45 @@ export default function App() {
               </div>
             </Card>
           </section>
+        ) : null}
+
+        {/* Compact Timestral Ops live outcome strip (Simple Mode) */}
+        {!advancedMode && data.timestralOps ? (
+          <Card className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+                  Timestral Ops benchmarks.
+                </span>
+                <Badge variant="default">
+                  {`v${data.timestralOps.package?.version ?? '0.2.1'}`}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] tabular-nums">
+                <div className="flex items-center gap-2">
+                  <Badge variant="success">
+                    {opsImputationWins.total > 0
+                      ? `Imputation: wins ${opsImputationWins.wins}/${opsImputationWins.total} offline`
+                      : 'Imputation: offline'}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="teal">
+                    {opsFeedingAcc !== null
+                      ? `Feeding 25 fps: ${formatPercent(opsFeedingAcc, 1)} acc (${formatNumber(opsFeedingCessAuroc, 3)} AUROC)`
+                      : 'Feeding 25 fps: pending'}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="error">
+                    {opsEventPureAuroc !== null && opsEventRegAuroc !== null
+                      ? `Event clf: trails T1 28M regression (${formatNumber(opsEventPureAuroc, 3)} vs ${formatNumber(opsEventRegAuroc, 3)})`
+                      : 'Event clf: trails T1 28M regression'}
+                  </Badge>
+                </div>
+              </div>
+            </div>
+          </Card>
         ) : null}
 
         {/* Active Dataset Verdict Header Card */}
@@ -651,6 +720,7 @@ export default function App() {
               datasetsIndex={data.datasets}
               aerationReplay={data.aerationReplay}
               track2Camera={data.track2Camera}
+              timestralOps={data.timestralOps}
               pilotProtocol={data.pilotProtocol}
               summary={data.summary}
               metrics={data.metrics}
