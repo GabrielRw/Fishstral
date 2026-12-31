@@ -1,0 +1,183 @@
+:root {
+  /* Brand Fire Ramp */
+  --fire-yellow: #ffd800;
+  --fire-amber: #ffaf01;
+  --fire-tangerine: #ff8204;
+  --fire-orange: #fa500f;
+  --fire-vermilion: #e51300;
+  --fire-crimson: #c4001d;
+
+  /* Editorial Cream, Sand, and Forge */
+  --cream-canvas: #fefdf4;
+  --sand-card: #fdf0c2;
+  --forge-dark: #14141d;
+  --forge-slate: #22222e;
+
+  /* Light Surfaces */
+  --bg-canvas: #ffffff;
+  --bg-ground: #fbfbf8;
+  --bg-soft: #f5f4ef;
+  --bg-tint: #fff8e0;
+  --bg-elevated: #ffffff;
+  --bg-active-pill: #ffffff;
+  --bg-chrome: #111113;
+
+  /* Light Ink */
+  --ink-primary: #18181b;
+  --ink-secondary: #52525b;
+  --ink-muted: #71717a;
+  --ink-inverse: #ffffff;
+
+  /* Light Hairlines */
+  --border-light: #e6e4dd;
+  --border-subtle: #efece6;
+  --border-strong: #18181b;
+
+  /* Semantic and Product Accents */
+  --success-bg: #ecfdf3;
+  --success-text: #15803d;
+  --error-bg: #fef2f2;
+  --error-text: #dc2626;
+  --warning-bg: #fff8e0;
+  --warning-text: #b45309;
+  --teal-bg: #e0f7f4;
+  --teal-text: #0f766e;
+  --switch-green: #22c55e;
+  --agent-lavender: #7c3aed;
+  --agent-lavender-soft: #f3e8ff;
+  --info-blue: #2563eb;
+  --info-blue-soft: #eff6ff;
+  --audio-olive: #65a30d;
+  --audio-olive-soft: #f7fee7;
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Primary Button Theme Mapping */
+  --btn-primary-bg: #18181b;
+  --btn-primary-hover: #27272a;
+  --btn-primary-ink: #ffffff;
+}
+
+[data-theme='dark'] {
+  /* Calibrated to real Le Chat Dark Mode surfaces */
+  --bg-canvas: #18181b;
+  --bg-ground: #141416;
+  --bg-soft: #141416;
+  --bg-tint: #231c10;
+  --bg-elevated: #212125;
+  --bg-active-pill: #2a2a2e;
+  --bg-chrome: #0f0f12;
+
+  --ink-primary: #f4f4f5;
+  --ink-secondary: #a1a1aa;
+  --ink-muted: #71717a;
+  --ink-inverse: #18181b;
+
+  --border-light: #2e2e33;
+  --border-subtle: #26262a;
+  --border-strong: #f4f4f5;
+
+  --success-bg: #162a1d;
+  --success-text: #4ade80;
+  --error-bg: rgba(220, 38, 38, 0.24);
+  --error-text: #fca5a5;
+  --warning-bg: rgba(180, 83, 9, 0.22);
+  --warning-text: #fbbf24;
+  --teal-bg: #133b42;
+  --teal-text: #5eead4;
+  --switch-green: #22c55e;
+  --agent-lavender: #a78bfa;
+  --agent-lavender-soft: rgba(124, 58, 237, 0.2);
+  --info-blue: #60a5fa;
+  --info-blue-soft: rgba(37, 99, 235, 0.2);
+  --audio-olive: #a3e635;
+  --audio-olive-soft: rgba(101, 163, 13, 0.2);
+
+  --btn-primary-bg: #f4f4f5;
+  --btn-primary-hover: #e4e4e7;
+  --btn-primary-ink: #18181b;
+}
+
+/* Sharp flat 6 stop fire ramp bar */
+.mistral-fire-ramp {
+  background: linear-gradient(
+    90deg,
+    #ffd800 0%,
+    #ffd800 16.66%,
+    #ffaf01 16.66%,
+    #ffaf01 33.33%,
+    #ff8204 33.33%,
+    #ff8204 50%,
+    #fa500f 50%,
+    #fa500f 66.66%,
+    #e51300 66.66%,
+    #e51300 83.33%,
+    #c4001d 83.33%,
+    #c4001d 100%
+  );
+}
+
+/* Warm burnt orange dotted hero canvas for AI Studio Home */
+.mistral-studio-hero {
+  background-color: #e85d22;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1px),
+    linear-gradient(135deg, #fa500f 0%, #e85d22 52%, #c93d12 100%);
+  background-size: 16px 16px, 100% 100%;
+}
+
+/* Dark textured canvas for Forge architecture diagrams */
+.mistral-forge-canvas {
+  background-color: #14141d;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(180deg, #161621 0%, #111119 100%);
+  background-size: 22px 22px, 100% 100%;
+}
+
+/* Full bleed orange to amber vertical gradient for Auth */
+.mistral-auth-gradient {
+  background: linear-gradient(180deg, #fa500f 0%, #ff8204 50%, #ffaf01 100%);
+}
+
+/* Translucent double border frame around the Auth card */
+.mistral-auth-frame {
+  padding: 10px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 24px 64px rgba(154, 42, 0, 0.18);
+}
+
+/* Animated pixelated mosaic progress indicator */
+@keyframes mistralMosaicPulse {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scaleY(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+.mistral-mosaic-cell {
+  animation: mistralMosaicPulse 1.4s ease-in-out infinite;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+select.mistral-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+
+select.mistral-select::-ms-expand {
+  display: none;
+}
