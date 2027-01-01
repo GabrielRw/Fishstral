@@ -1,5 +1,5 @@
 schema_version: 1
-updated_utc: "2026-12-31T00:00:00Z"
+updated_utc: "2027-01-01T19:15:00Z"
 experiments:
   - id: EXP-001
     title: "GIFAS marine salmon 16 model oxygen and sonar depth ablation"
@@ -458,3 +458,117 @@ experiments:
       - reports/imputation_benchmark.md
       - reports/figures/imputation_comparison.png
       - web/public/data/timestral_ops.json
+
+  - id: EXP-011
+    title: "Preore 20 min split CQR calibration, blend test, and proactive trigger Pareto frontier"
+    track: track1
+    status: offline_replay
+    model_versions:
+      timestral_5m: "mistralai/Timestral-5M@bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f"
+      timestral_28m: "mistralai/Timestral-28M@49b26409ac87b5935539a5d8ffe7f397b720db47"
+      baselines: "AquaPatch, X_res, Blend_T1_28M_AquaPatch, Blend_T1_5M_AquaPatch"
+    dataset:
+      name: "Preore 20 min Campaign 3 raceway (embargoed val calibration and untouched test)"
+      source: "10.5281/zenodo.5907365 (cc-by-4.0)"
+      split: "Chronological val (990 embargoed origins, 24,670 rows, 105 dropped, max target 2020-08-25T16:00:00Z) and test (991 origins, 49,550 rows, 0 overlap)"
+      caveats:
+        - "Offline historical replay only (is_offline_replay: true) with fixed 20 min valve ramp assumption, not closed loop physical validation."
+        - "Calm validation period (14 episodes below 9.63 mg/L, 4 below 8.50 mg/L) versus tougher test period (26 and 18 episodes) leaves 20 min CQR slightly below nominal."
+        - "AquaPatch used val for early stopping, causing val fitted blend weights to overweight AquaPatch relative to standalone zero shot T1_28M."
+    seed: 42
+    key_metrics:
+      unit: "mg/L"
+      is_offline_replay: true
+      embargo_dropped_val_rows: 105
+      origin_overlap_count: 0
+      t1_28m_cqr_80_raw_coverage: 0.8065
+      t1_28m_cqr_80_cqr_coverage: 0.7864
+      t1_28m_cqr_80_raw_width: 1.0922
+      t1_28m_cqr_80_cqr_width: 1.0339
+      t1_28m_cqr_90_raw_coverage: 0.91
+      t1_28m_cqr_90_cqr_coverage: 0.8926
+      t1_28m_cqr_90_raw_width: 1.5619
+      t1_28m_cqr_90_cqr_width: 1.4913
+      t1_28m_mean_test_mae_5h: 0.3457
+      blend_t1_28m_aquapatch_mean_test_mae_5h: 0.3635
+      aquapatch_mean_test_mae_5h: 0.4075
+      p10_t1_28m_cqr_1_0_alpha: 0.37
+      p10_t1_28m_cqr_1_0_test_preemption_rate: 0.5769
+      p10_t1_28m_cqr_1_0_test_fa_day: 0.7265
+      p10_t1_28m_cqr_1_5_alpha: 0.32
+      p10_t1_28m_cqr_1_5_test_preemption_rate: 0.6923
+      p10_t1_28m_cqr_1_5_test_fa_day: 1.2351
+      p10_t1_28m_cqr_1_5_mean_lead_min: 53.33
+      p10_t1_28m_cqr_1_5_avoided_min: 320
+      p10_t1_28m_cqr_1_5_overhead_h_day: 1.0898
+      p10_auto_val_winner_family: "Blend_T1_28M_AquaPatch_Conformal"
+      p10_auto_val_winner_test_preemption_rate: 0.5
+      p10_auto_val_winner_test_fa_day: 0.9445
+    verdict: "Zero shot T1_28M_CQR tightened 80 pct and 90 pct interval widths by 5.3 pct and 4.5 pct and delivered 69.2 pct offline preemption at 1.24 FA/day (alpha 0.32) versus 38.5 pct median and 100 pct raw q10 (7.77 FA/day). Pure zero shot T1_28M beat the AquaPatch blend on untouched test."
+    reproduction_command: ".venv/bin/python -m src.forecast.conformal_trigger"
+    artifacts:
+      - src/forecast/conformal_trigger.py
+      - results/preore_20min_val_predictions.parquet
+      - results/conformal_trigger_summary.json
+      - results/conformal_pareto.csv
+      - reports/conformal_trigger.md
+      - reports/figures/conformal_pareto.png
+      - reports/figures/conformal_coverage.png
+      - web/public/data/conformal_trigger.json
+
+  - id: EXP-012
+    title: "Multi source YOLOv8n v2 plus ByteTrack cross camera detector benchmark"
+    track: track2
+    status: verified
+    model_versions:
+      base_model: "yolov8n.pt (ultralytics>=8.4.268)"
+      tracker: "Two stage ByteTrack (track_high_thresh 0.35, track_low_thresh 0.10)"
+      previous_generations: "v0 OpenCV plus Kalman, v1 YOLOv8n CS_train plus ByteTrack"
+    dataset:
+      name: "Expanded 6 source salmon detection dataset (290 frames, 5,160 boxes)"
+      source: "10.5281/zenodo.16880877 and 10.17632/rvrt4zs969.1 (cc-by-4.0)"
+      split: "245 train (4,337 boxes) and 45 internal val (823 boxes) with CS_train preserving v1 split (25/6); untouched cross camera TS_train (8 frames, 679 GT)"
+      caveats:
+        - "Precision dropped 9.93 percentage points versus v1 (0.6448 to 0.5455) and count bias flipped from -29.62 to +11.38 fish per frame (770 vs 679 GT)."
+        - "Small distant fish recall stayed unchanged at 0.1729; TS_train covers only 8 frames from one session with no confidence intervals."
+        - "Mendeley healthy and loser classes merged into class 0 (salmon); IDF1 remains null due to lacking persistent ground truth track IDs."
+    seed: 42
+    key_metrics:
+      total_frames: 290
+      total_boxes: 5160
+      extra_boxes_beyond_cs_train: 4150
+      manifest_rows: 524
+      ts_train_leakage_violations: 0
+      epochs_completed: 45
+      training_elapsed_s: 877.3
+      internal_val_map50: 0.8439
+      internal_val_map50_95: 0.555
+      ts_v0_f1_50: 0.1326
+      ts_v1_f1_50: 0.5085
+      ts_v2_f1_50: 0.5797
+      ts_v1_precision_50: 0.6448
+      ts_v2_precision_50: 0.5455
+      ts_v1_recall_50: 0.4197
+      ts_v2_recall_50: 0.6186
+      ts_v2_recall_25: 0.7305
+      ts_v1_count_mae: 29.62
+      ts_v2_count_mae: 16.12
+      ts_v2_count_bias: 11.38
+      ts_v2_large_recall_50: 0.9115
+      ts_v2_medium_recall_50: 0.679
+      ts_v2_small_recall_50: 0.1729
+      ts_v2_occluded_recall_50: 0.6508
+      ts_v2_latency_ms_per_frame: 45.5
+      idf1: null
+    verdict: "Expanding training from 25 single camera frames to 290 multi source frames lifted untouched TS_train recall (+19.9 pp), F1 (0.5085 to 0.5797), and cut count MAE by 45.6 pct with zero leakage, trading off lower precision (-9.9 pp) and slight overcounting (+11.38 bias)."
+    reproduction_command: ".venv/bin/python -m src.vision.acquire_expanded_yolo && .venv/bin/python -m src.vision.train_eval_yolo_v2"
+    artifacts:
+      - src/vision/acquire_expanded_yolo.py
+      - src/vision/train_eval_yolo_v2.py
+      - data/vision_expanded_manifest.csv
+      - results/yolo_v2_summary.json
+      - results/vision_summary.json
+      - reports/yolo_v2_benchmark.md
+      - reports/figures/yolo_v2_progression.png
+      - reports/figures/yolo_v2_ts_annotated.png
+      - web/public/data/yolo_v2.json

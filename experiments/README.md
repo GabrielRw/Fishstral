@@ -16,6 +16,8 @@ The canonical machine readable record lives in [registry.yaml](registry.yaml) an
 | `EXP-008` | BoostCompTrack 40 s continuous anomaly stress test | Track 2 | `offline_fault_injection` | `824` tracks (max `24.60 s`), `0/20` normal false alarms for `IsolationForest`, 3 of 4 fault channels detected |
 | `EXP-009` | Preore 20 min causal pre onset event classifier | Track 1 | `verified` | Honest loss: `TimestralOps_5M_pure` `0.6785` vs `T1_28M` regression `0.8596` AUROC at `9.63 mg/L` |
 | `EXP-010` | Bidirectional retrospective probe gap imputation | Cross cutting | `offline_retrospective` | Wins `6/6` slices over linear and forward only; `5M bidir` recommended CPU default (`~0.09` to `0.12 s/block`) |
+| `EXP-011` | Preore 20 min split CQR and trigger Pareto frontier | Track 1 | `offline_replay` | `T1_28M_CQR`: `69.2%` preemption at `1.24 FA/day` (`alpha=0.32`); pure zero shot `T1_28M` beats `AquaPatch` blend |
+| `EXP-012` | Multi source `YOLOv8n v2` plus `ByteTrack` benchmark | Track 2 | `verified` | `290` frames / `5,160` boxes, `0` `TS_train` leaks; `61.9%` recall (`+19.9 pp`), `-45.6%` MAE vs `v1`, precision `-9.9 pp` |
 
 ## Schema Rules for Adding New Runs
 
