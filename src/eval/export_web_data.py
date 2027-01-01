@@ -757,6 +757,46 @@ def _build_conformal_trigger_payload(results_dir: Path, exported_utc: str) -> di
     return payload
 
 
+def _build_safety_supervisor_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    """Bundle EXP-014 safety supervisor summary, incident rows, and EXP-013 ops ablation."""
+    summary_path = results_dir / "safety_supervisor_summary.json"
+    if not summary_path.exists():
+        return {
+            "status": "not_available",
+            "message": "Safety supervisor summary not yet generated.",
+        }
+    summary = _load_json(summary_path)
+    if summary.get("is_offline_replay") is not True:
+        raise ValueError("safety_supervisor_summary.json must declare is_offline_replay: true")
+
+    incidents_path = results_dir / "safety_incidents.csv"
+    incidents: list[dict[str, Any]] = []
+    if incidents_path.exists():
+        incidents = pd.read_csv(incidents_path).to_dict(orient="records")
+
+    ablation_path = results_dir / "iot_ops_ablation_summary.json"
+    ablation = _load_json(ablation_path)
+    ablation_block = ablation.get("ablation") or {}
+    for flag in ("is_synthetic", "oxygen_reconstructed"):
+        if ablation_block.get(flag) is not False:
+            raise ValueError(f"iot_ops_ablation_summary.json must declare {flag}: false")
+
+    return {
+        "status": "ok",
+        "experiment": "EXP-014",
+        "companion_experiment": "EXP-013",
+        "is_offline_replay": True,
+        "is_synthetic": False,
+        "oxygen_reconstructed": False,
+        "exported_utc": exported_utc,
+        "summary": summary,
+        "incidents": incidents,
+        "incident_count": len(incidents),
+        "iot_ops_ablation": ablation,
+        "production_readiness_gaps": summary.get("production_readiness_gaps") or [],
+    }
+
+
 def _build_yolo_v2_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
     """Build multi source YOLOv8n v2 benchmark and zero leakage audit bundle."""
     summary_path = results_dir / "yolo_v2_summary.json"
@@ -880,6 +920,8 @@ def _build_provenance_payload(
         "feeding_manifest": groups.get("feeding", []),
         "continuous_video_manifest_count": counts.get("continuous_video", 0),
         "continuous_video_manifest": groups.get("continuous_video", []),
+        "iot_raw_ops_manifest_count": counts.get("iot_raw_ops", 0),
+        "iot_raw_ops_manifest": groups.get("iot_raw_ops", []),
         "all_manifest_entries": combined,
         "total_manifest_entries": len(combined),
         "benchmark_config": {
@@ -1071,6 +1113,7 @@ def export_web_data(
     feeding_manifest_path: Path | None = Path("data/feeding_manifest.csv"),
     continuous_video_manifest_path: Path | None = Path("data/continuous_video_manifest.csv"),
     vision_expanded_manifest_path: Path | None = Path("data/vision_expanded_manifest.csv"),
+    iot_raw_manifest_path: Path | None = Path("data/iot_raw_manifest.csv"),
     allow_synthetic: bool = False,
 ) -> dict[str, Any]:
     """Export Dual Track JSON bundles, camera outputs, protocol, provenance, and all report figures."""
@@ -1105,6 +1148,8 @@ def export_web_data(
         manifest_paths["continuous_video"] = continuous_video_manifest_path
     if vision_expanded_manifest_path is not None and vision_expanded_manifest_path.exists():
         manifest_paths["vision_expanded"] = vision_expanded_manifest_path
+    if iot_raw_manifest_path is not None and iot_raw_manifest_path.exists():
+        manifest_paths["iot_raw_ops"] = iot_raw_manifest_path
 
     provenance_payload = _build_provenance_payload(
         manifest_paths=manifest_paths,
@@ -1483,6 +1528,7 @@ def export_web_data(
     timestral_ops_payload = _build_timestral_ops_payload(results_dir, exported_utc)
     conformal_trigger_payload = _build_conformal_trigger_payload(results_dir, exported_utc)
     yolo_v2_payload = _build_yolo_v2_payload(results_dir, exported_utc)
+    safety_supervisor_payload = _build_safety_supervisor_payload(results_dir, exported_utc)
 
     _write_json(out_data / "datasets.json", datasets_payload)
     _write_json(out_data / "pilot_protocol.json", pilot_payload)
@@ -1491,6 +1537,7 @@ def export_web_data(
     _write_json(out_data / "timestral_ops.json", timestral_ops_payload)
     _write_json(out_data / "conformal_trigger.json", conformal_trigger_payload)
     _write_json(out_data / "yolo_v2.json", yolo_v2_payload)
+    _write_json(out_data / "safety_supervisor.json", safety_supervisor_payload)
 
     return {
         "datasets": [d["id"] for d in dataset_index],
@@ -1507,6 +1554,7 @@ def export_web_data(
             "timestral_ops.json",
             "conformal_trigger.json",
             "yolo_v2.json",
+            "safety_supervisor.json",
         ],
     }
 
@@ -1532,6 +1580,7 @@ def main() -> None:
     parser.add_argument(
         "--vision-expanded-manifest", type=Path, default=Path("data/vision_expanded_manifest.csv")
     )
+    parser.add_argument("--iot-raw-manifest", type=Path, default=Path("data/iot_raw_manifest.csv"))
     parser.add_argument("--config", type=Path, default=Path("configs/benchmark.yaml"))
     parser.add_argument("--out-data", type=Path, default=Path("web/public/data"))
     parser.add_argument("--out-figures", type=Path, default=Path("web/public/figures"))
@@ -1554,6 +1603,7 @@ def main() -> None:
         feeding_manifest_path=args.feeding_manifest,
         continuous_video_manifest_path=args.continuous_video_manifest,
         vision_expanded_manifest_path=args.vision_expanded_manifest,
+        iot_raw_manifest_path=args.iot_raw_manifest,
         config_path=args.config,
         out_data=args.out_data,
         out_figures=args.out_figures,

@@ -179,6 +179,11 @@ export default function App() {
       ? ((v1Ts.visible_count_mae - v2Ts.visible_count_mae) / v1Ts.visible_count_mae) * 100
       : null;
 
+  // Live safety supervisor summary values (from safety_supervisor.json)
+  const safetyHead = data.safetySupervisor?.summary?.headline_before_after ?? null;
+  const safetyCritical =
+    data.safetySupervisor?.summary?.preore_oxygen?.test_window?.critical_episodes ?? null;
+
   // Live Timestral Ops summary values (from timestral_ops.json)
   const opsImputationMetrics = data.timestralOps?.imputation?.metrics ?? [];
   const opsImputationWins = useMemo(() => {
@@ -482,6 +487,32 @@ export default function App() {
           </Card>
         ) : null}
 
+        {/* Compact safety supervisor honest status line (Simple Mode) */}
+        {!advancedMode && safetyHead ? (
+          <Card className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+                  3 layer safety supervisor.
+                </span>
+                <Badge variant="default">Offline replay</Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] tabular-nums">
+                <Badge variant="success">
+                  {`Faults isolated ${safetyHead.fault_episodes_isolated ?? 0}/${safetyHead.fault_episodes_total ?? 0}`}
+                </Badge>
+                <Badge variant="success">
+                  {`Pages per day ${formatNumber(safetyHead.human_pages_per_day_test_supervisor, 2)} vs ${formatNumber(safetyHead.human_pages_per_day_test_naive_8_5, 2)}`}
+                </Badge>
+                <Badge variant="error">
+                  {`Critical capture ${safetyCritical?.supervisor_captured ?? 0}/${safetyCritical?.n_episodes ?? 0} vs ${safetyCritical?.naive_7_0_captured ?? 0}/${safetyCritical?.n_episodes ?? 0}`}
+                </Badge>
+                <Badge variant="brand">99.9% / 0 FA not supported offline</Badge>
+              </div>
+            </div>
+          </Card>
+        ) : null}
+
         {/* Active Dataset Verdict Header Card */}
         <Card className="space-y-4 p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -737,6 +768,7 @@ export default function App() {
               timestralOps={data.timestralOps}
               conformalTrigger={data.conformalTrigger}
               yoloV2={data.yoloV2}
+              safetySupervisor={data.safetySupervisor}
               pilotProtocol={data.pilotProtocol}
               summary={data.summary}
               metrics={data.metrics}

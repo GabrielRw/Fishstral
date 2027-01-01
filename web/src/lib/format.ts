@@ -243,6 +243,7 @@ export function formatManifestGroupLabel(group: ManifestGroupKey | 'all' | strin
     highfreq: 'High freq',
     feeding: 'Feeding',
     continuous_video: 'Continuous',
+    iot_raw_ops: 'Oman raw 1 min',
   };
   return map[group] ?? group.replace(/_/g, ' ');
 }

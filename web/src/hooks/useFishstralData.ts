@@ -21,6 +21,7 @@ import type {
   Track2CameraData,
   VisionData,
   WeeklyDeltaPoint,
+  SafetySupervisorData,
   YoloV2Data,
 } from '../lib/types';
 
@@ -99,6 +100,13 @@ function normalizeConformalTrigger(
   if (!raw || isPending(raw)) return null;
   if (!raw.pareto || typeof raw.pareto !== 'object') return null;
   return raw as unknown as ConformalTriggerData;
+}
+
+function normalizeSafetySupervisor(
+  raw: Record<string, unknown> | null
+): SafetySupervisorData | null {
+  if (!raw || isPending(raw)) return null;
+  return raw as unknown as SafetySupervisorData;
 }
 
 function normalizeYoloV2(raw: Record<string, unknown> | null): YoloV2Data | null {
@@ -366,6 +374,7 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
     : [];
   const highfreqManifest = Array.isArray(raw.highfreq_manifest) ? raw.highfreq_manifest : [];
   const feedingManifest = Array.isArray(raw.feeding_manifest) ? raw.feeding_manifest : [];
+  const iotRawOpsManifest = Array.isArray(raw.iot_raw_ops_manifest) ? raw.iot_raw_ops_manifest : [];
   const continuousManifest = Array.isArray(raw.continuous_video_manifest)
     ? raw.continuous_video_manifest
     : [];
@@ -378,7 +387,8 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
     visionExpandedManifest.length +
     highfreqManifest.length +
     feedingManifest.length +
-    continuousManifest.length;
+    continuousManifest.length +
+    iotRawOpsManifest.length;
 
   return {
     exported_utc: raw.exported_utc ? String(raw.exported_utc) : undefined,
@@ -405,6 +415,10 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
       raw.continuous_video_manifest_count ?? continuousManifest.length
     ),
     continuous_video_manifest: continuousManifest as ProvenanceData['continuous_video_manifest'],
+    iot_raw_ops_manifest_count: Number(
+      raw.iot_raw_ops_manifest_count ?? iotRawOpsManifest.length
+    ),
+    iot_raw_ops_manifest: iotRawOpsManifest as ProvenanceData['iot_raw_ops_manifest'],
     all_manifest_entries: allEntries as ProvenanceData['all_manifest_entries'],
     total_manifest_entries: Number(
       raw.total_manifest_entries ?? (allEntries ? allEntries.length : fallbackTotal)
@@ -440,6 +454,7 @@ export function useFishstralData(): FishstralBundle {
   const [timestralOps, setTimestralOps] = useState<TimestralOpsData | null>(null);
   const [conformalTrigger, setConformalTrigger] = useState<ConformalTriggerData | null>(null);
   const [yoloV2, setYoloV2] = useState<YoloV2Data | null>(null);
+  const [safetySupervisor, setSafetySupervisor] = useState<SafetySupervisorData | null>(null);
   const [pilotProtocol, setPilotProtocol] = useState<PilotProtocolData | null>(null);
   const [vision, setVision] = useState<VisionData | null>(null);
   const [provenance, setProvenance] = useState<ProvenanceData | null>(null);
@@ -516,6 +531,7 @@ export function useFishstralData(): FishstralBundle {
             '/api/timestral-ops',
             '/api/conformal-trigger',
             '/api/yolo-v2',
+            '/api/safety-supervisor',
             '/api/pilot-protocol',
             '/api/vision',
             '/api/provenance',
@@ -527,6 +543,7 @@ export function useFishstralData(): FishstralBundle {
             '/data/timestral_ops.json',
             '/data/conformal_trigger.json',
             '/data/yolo_v2.json',
+            '/data/safety_supervisor.json',
             '/data/pilot_protocol.json',
             '/data/vision.json',
             '/data/provenance.json',
@@ -539,6 +556,7 @@ export function useFishstralData(): FishstralBundle {
         rawTimestralOps,
         rawConformal,
         rawYoloV2,
+        rawSafety,
         rawPilot,
         rawVision,
         rawProvenance,
@@ -550,9 +568,10 @@ export function useFishstralData(): FishstralBundle {
         fetchJsonSafe(globalUrls[3], 4000),
         fetchJsonSafe(globalUrls[4], 4000),
         fetchJsonSafe(globalUrls[5], 3500),
-        fetchJsonSafe(globalUrls[6], 2500),
-        fetchJsonSafe(globalUrls[7], 3500),
+        fetchJsonSafe(globalUrls[6], 4000),
+        fetchJsonSafe(globalUrls[7], 2500),
         fetchJsonSafe(globalUrls[8], 3500),
+        fetchJsonSafe(globalUrls[9], 3500),
         fetchDatasetSlice(activeDatasetId, live),
       ]);
 
@@ -564,6 +583,7 @@ export function useFishstralData(): FishstralBundle {
       const normTimestralOps = normalizeTimestralOps(rawTimestralOps);
       const normConformal = normalizeConformalTrigger(rawConformal);
       const normYoloV2 = normalizeYoloV2(rawYoloV2);
+      const normSafety = normalizeSafetySupervisor(rawSafety);
       const normPilot = normalizePilotProtocol(rawPilot);
       const normVision = normalizeVision(rawVision);
       const normProvenance = normalizeProvenance(rawProvenance);
@@ -588,6 +608,7 @@ export function useFishstralData(): FishstralBundle {
           normTimestralOps ||
           normConformal ||
           normYoloV2 ||
+          normSafety ||
           normVision ||
           normProvenance
       );
@@ -598,6 +619,7 @@ export function useFishstralData(): FishstralBundle {
       setTimestralOps(normTimestralOps);
       setConformalTrigger(normConformal);
       setYoloV2(normYoloV2);
+      setSafetySupervisor(normSafety);
       setPilotProtocol(normPilot);
       setVision(normVision);
       setProvenance(normProvenance);
@@ -666,6 +688,7 @@ export function useFishstralData(): FishstralBundle {
     timestralOps,
     conformalTrigger,
     yoloV2,
+    safetySupervisor,
     pilotProtocol,
     summary: activeSlice.summary,
     metrics: activeSlice.metrics,

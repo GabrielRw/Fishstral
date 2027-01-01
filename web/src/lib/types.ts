@@ -9,7 +9,8 @@ export type ManifestGroupKey =
   | 'vision_expanded'
   | 'highfreq'
   | 'feeding'
-  | 'continuous_video';
+  | 'continuous_video'
+  | 'iot_raw_ops';
 
 export interface DatasetOverlapAudit {
   royer_is_strict_subset_of_preore_c1?: boolean;
@@ -819,6 +820,8 @@ export interface ProvenanceData {
   feeding_manifest: ManifestEntry[];
   continuous_video_manifest_count?: number;
   continuous_video_manifest: ManifestEntry[];
+  iot_raw_ops_manifest_count?: number;
+  iot_raw_ops_manifest?: ManifestEntry[];
   all_manifest_entries?: ManifestEntry[];
   total_manifest_entries?: number;
   benchmark_config: {
@@ -1248,6 +1251,204 @@ export interface YoloV2Data {
   deltas_ts_train_v2_minus_v0?: Record<string, number>;
 }
 
+export interface SafetyEpisodeRecall {
+  episodes?: number;
+  episodes_detected?: number;
+  episode_recall?: number;
+  per_tick_recall?: number;
+  per_tick_recall_ci95?: number[];
+  labeled_fault_ticks?: number;
+}
+
+export interface SafetyFaultEpisode {
+  detected?: boolean;
+  detected_utc?: string;
+  latency_minutes_vs_label_onset?: number;
+  latency_ticks_from_first_missing_tick?: number;
+  per_tick_recall?: number;
+  labeled_fault_ticks?: number;
+  isolated_fault_ticks?: number;
+}
+
+export interface SafetyNaiveAlarm {
+  threshold_mg_l?: number;
+  alarm_onsets?: number;
+  alarm_onsets_per_day?: number;
+}
+
+export interface SafetyCriticalEpisodes {
+  threshold_mg_l?: number;
+  n_episodes?: number;
+  n_single_tick_episodes?: number;
+  supervisor_captured?: number;
+  supervisor_capture_rate?: number;
+  supervisor_capture_ci95?: number[];
+  naive_7_0_captured?: number;
+  naive_7_0_capture_rate?: number;
+}
+
+export interface SafetyOxygenWindow {
+  days?: number;
+  ticks?: number;
+  naive_alarms?: Record<string, SafetyNaiveAlarm>;
+  supervisor?: {
+    human_page_onsets?: number;
+    human_pages_per_day?: number;
+    maintenance_tickets?: number;
+    maintenance_tickets_per_day?: number;
+    do_probe_isolated_ticks?: number;
+  };
+  critical_episodes?: SafetyCriticalEpisodes;
+}
+
+export interface SafetyTier1Threshold {
+  threshold_mg_l?: number;
+  episodes_total?: number;
+  supervisor_gated_replay?: {
+    episodes_preempted?: number;
+    preemption_rate?: number;
+    mean_lead_min?: number;
+  };
+  preemption_ci95?: number[];
+  silent_tier1_ticks?: number;
+  human_pages_from_tier1?: number;
+  naive_reactive_preemption_rate?: number;
+}
+
+export interface SafetyGifasHeadline {
+  critical_pct_sat?: number;
+  naive_page_onsets?: number;
+  naive_pages_per_day?: number;
+  naive_pages_inside_labeled_faults?: number;
+  supervisor_page_onsets?: number;
+  supervisor_pages_per_day?: number;
+  supervisor_pages_inside_labeled_faults?: number;
+}
+
+export interface SafetyHeadlineBeforeAfter {
+  fault_episodes_total?: number;
+  fault_episodes_isolated?: number;
+  fault_isolation_episode_recall?: number;
+  fault_isolation_episode_recall_ci95?: number[];
+  naive_fault_isolation_recall?: number;
+  human_pages_per_day_test_naive_8_5?: number;
+  human_pages_per_day_test_naive_7_0?: number;
+  human_pages_per_day_test_supervisor?: number;
+  silent_preemption_rate_supervisor?: number;
+  silent_preemption_rate_naive?: number;
+  critical_capture_supervisor_test?: number;
+  critical_capture_naive_test?: number;
+  gifas_spurious_pages_inside_faults_naive?: number;
+  gifas_spurious_pages_inside_faults_supervisor?: number;
+}
+
+export interface ProductionReadinessGap {
+  item: string;
+  verified_offline: boolean;
+  evidence?: string;
+  blocks_99_9_percent_zero_false_alarm_autonomy: boolean;
+  still_required?: string;
+}
+
+export interface SafetySupervisorSummary {
+  experiment?: string;
+  is_offline_replay?: boolean;
+  disclaimer?: string;
+  preore_faults?: {
+    exit_no3_drift?: SafetyFaultEpisode;
+    exit_depth_death?: SafetyFaultEpisode;
+    combined_fault_isolation?: SafetyEpisodeRecall;
+    entrance_probe_tickets?: {
+      entrance_no3_tickets?: number;
+      false_drift_tickets_on_entrance_probes?: number;
+      total_tickets?: number;
+    };
+    odo_pair_false_drift_tickets?: number;
+    naive_exit_no3_above_20_mg_l?: { ticks?: number; alarm_onsets?: number };
+  };
+  preore_oxygen?: {
+    full_window?: SafetyOxygenWindow;
+    test_window?: SafetyOxygenWindow;
+    tier1_silent_preboost?: Record<string, SafetyTier1Threshold>;
+  };
+  gifas?: {
+    raw_10min?: {
+      outage_episodes?: SafetyEpisodeRecall & { n_episodes?: number; n_detected?: number };
+      air_exposure_episodes?: SafetyEpisodeRecall & { n_episodes?: number; n_detected?: number };
+      headline?: SafetyGifasHeadline;
+    };
+    aug_event?: {
+      air_exposure_hours?: number;
+      naive_60_pct_page_onsets_in_window?: number;
+      supervisor_human_pages_in_window?: number;
+      supervisor_first_isolation_latency_ticks?: number;
+    };
+  };
+  headline_before_after?: SafetyHeadlineBeforeAfter;
+  causal_invariance?: { passed?: boolean; max_state_diff?: number };
+  production_readiness_gaps?: ProductionReadinessGap[];
+  honesty_notes?: string[];
+}
+
+export interface SafetyIncidentRow {
+  dataset?: string;
+  incident_type?: string;
+  channel?: string;
+  start_utc?: string;
+  end_utc?: string;
+  n_ticks?: number;
+  naive_detected?: boolean;
+  supervisor_detected?: boolean;
+  supervisor_page?: boolean;
+  latency_ticks?: number | null;
+  notes?: string;
+}
+
+export interface IotOpsComparison {
+  mean: number;
+  ci95_low: number;
+  ci95_high: number;
+  n?: number;
+  verdict?: string;
+}
+
+export interface IotOpsAblation {
+  experiment_id?: string;
+  segment_rows?: number;
+  segment_start_utc?: string;
+  segment_end_utc?: string;
+  split?: {
+    test_rows?: number;
+    events_in_test?: Record<string, number>;
+    events_in_train?: Record<string, number>;
+  };
+  horizons_min?: number[];
+  models?: string[];
+  sensitivity_models?: string[];
+  mae_mgL?: Record<string, Record<string, number>>;
+  comparisons_sensor_minus_ops?: Record<string, Record<string, IotOpsComparison>>;
+  is_synthetic?: boolean;
+  oxygen_reconstructed?: boolean;
+}
+
+export interface SafetySupervisorData {
+  status?: string;
+  experiment?: string;
+  companion_experiment?: string;
+  is_offline_replay?: boolean;
+  is_synthetic?: boolean;
+  oxygen_reconstructed?: boolean;
+  exported_utc?: string;
+  summary?: SafetySupervisorSummary;
+  incidents?: SafetyIncidentRow[];
+  incident_count?: number;
+  iot_ops_ablation?: {
+    ablation?: IotOpsAblation;
+    verdict_text?: string;
+  };
+  production_readiness_gaps?: ProductionReadinessGap[];
+}
+
 export interface FishstralBundle {
   loading: boolean;
   datasetLoading: boolean;
@@ -1262,6 +1463,7 @@ export interface FishstralBundle {
   timestralOps: TimestralOpsData | null;
   conformalTrigger: ConformalTriggerData | null;
   yoloV2: YoloV2Data | null;
+  safetySupervisor: SafetySupervisorData | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;

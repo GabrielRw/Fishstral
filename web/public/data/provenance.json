@@ -1,5 +1,5 @@
 {
-  "exported_utc": "2027-01-01T19:13:06Z",
+  "exported_utc": "2027-01-01T19:50:25Z",
   "manifest_groups": [
     "gifas",
     "vision",
@@ -7,7 +7,8 @@
     "highfreq",
     "feeding",
     "continuous_video",
-    "vision_expanded"
+    "vision_expanded",
+    "iot_raw_ops"
   ],
   "manifest_group_counts": {
     "gifas": 54,
@@ -16,7 +17,8 @@
     "highfreq": 5,
     "feeding": 6,
     "continuous_video": 1,
-    "vision_expanded": 524
+    "vision_expanded": 524,
+    "iot_raw_ops": 3
   },
   "data_manifest_count": 54,
   "data_manifest": [
@@ -12024,6 +12026,60 @@
       "manifest_group": "continuous_video"
     }
   ],
+  "iot_raw_ops_manifest_count": 3,
+  "iot_raw_ops_manifest": [
+    {
+      "file_name": "raw_readings.csv",
+      "local_path": "data/raw/iot_tilapia/data/raw/offline/raw_readings.csv",
+      "source_name": "Oman IoT tilapia DO dataset (data/raw/offline/raw_readings.csv)",
+      "source_url": "https://raw.githubusercontent.com/AhmedTheNetCoder/DO-Forecasting-Tilapia-Dataset/d95207b6f129c3de1f426ec90eed5a38f46832b8/data/raw/offline/raw_readings.csv",
+      "doi": "10.3390/s26134242",
+      "version": "d95207b6f129c3de1f426ec90eed5a38f46832b8",
+      "retrieved_utc": "2027-01-01T19:31:41Z",
+      "license": "cc-by-4.0",
+      "size_bytes": 2320462,
+      "md5": "27df75e8d48cdfc8866c5833c7a75867",
+      "sha256": "8ecfdaaeba6d996a6000503a7323d82e26087bc2cf6fe3b6d0c9fe0bf477c73b",
+      "kind": "data",
+      "restrictions": "open access, cc-by-4.0 license, attribution required",
+      "notes": "Raw ~6 second IoT readings, offline stream (local Oman time GMT+4, naive ISO)",
+      "manifest_group": "iot_raw_ops"
+    },
+    {
+      "file_name": "raw_readings_new.csv",
+      "local_path": "data/raw/iot_tilapia/data/raw/live/raw_readings_new.csv",
+      "source_name": "Oman IoT tilapia DO dataset (data/raw/live/raw_readings_new.csv)",
+      "source_url": "https://raw.githubusercontent.com/AhmedTheNetCoder/DO-Forecasting-Tilapia-Dataset/d95207b6f129c3de1f426ec90eed5a38f46832b8/data/raw/live/raw_readings_new.csv",
+      "doi": "10.3390/s26134242",
+      "version": "d95207b6f129c3de1f426ec90eed5a38f46832b8",
+      "retrieved_utc": "2027-01-01T19:31:45Z",
+      "license": "cc-by-4.0",
+      "size_bytes": 5719435,
+      "md5": "d06e3990ba82b5e330789904d37c9082",
+      "sha256": "2bcac5df93a84eaec2d4be477254673d2aa72bdd37c3b76d3d4b27ed29969f95",
+      "kind": "data",
+      "restrictions": "open access, cc-by-4.0 license, attribution required",
+      "notes": "Raw ~6 second IoT readings, live 180 L tilapia stream (local Oman time GMT+4, naive ISO)",
+      "manifest_group": "iot_raw_ops"
+    },
+    {
+      "file_name": "event_logs_new.csv",
+      "local_path": "data/raw/iot_tilapia/data/events/event_logs_new.csv",
+      "source_name": "Oman IoT tilapia DO dataset (data/events/event_logs_new.csv)",
+      "source_url": "https://raw.githubusercontent.com/AhmedTheNetCoder/DO-Forecasting-Tilapia-Dataset/d95207b6f129c3de1f426ec90eed5a38f46832b8/data/events/event_logs_new.csv",
+      "doi": "10.3390/s26134242",
+      "version": "d95207b6f129c3de1f426ec90eed5a38f46832b8",
+      "retrieved_utc": "2026-12-31T09:43:11Z",
+      "license": "cc-by-4.0",
+      "size_bytes": 5310,
+      "md5": "5a6401bb4d8b8d587f5222ac20cf02b2",
+      "sha256": "663d26dd938c7df39d52bf17bbb96a3f6b23ca2bd5bd36620d712f23c2929421",
+      "kind": "data",
+      "restrictions": "open access, cc-by-4.0 license, attribution required",
+      "notes": "40 real operator logged events (feeding, water change, pump, maintenance, other)",
+      "manifest_group": "iot_raw_ops"
+    }
+  ],
   "all_manifest_entries": [
     {
       "file_name": "PrecisionAquaculture.jl-main.zip",
@@ -24009,9 +24065,60 @@
       "restrictions": "CC BY 4.0 attribution required; not paired with GIFAS sensor data",
       "notes": "Extracted from CS_val.zip",
       "manifest_group": "vision_expanded"
+    },
+    {
+      "file_name": "raw_readings.csv",
+      "local_path": "data/raw/iot_tilapia/data/raw/offline/raw_readings.csv",
+      "source_name": "Oman IoT tilapia DO dataset (data/raw/offline/raw_readings.csv)",
+      "source_url": "https://raw.githubusercontent.com/AhmedTheNetCoder/DO-Forecasting-Tilapia-Dataset/d95207b6f129c3de1f426ec90eed5a38f46832b8/data/raw/offline/raw_readings.csv",
+      "doi": "10.3390/s26134242",
+      "version": "d95207b6f129c3de1f426ec90eed5a38f46832b8",
+      "retrieved_utc": "2027-01-01T19:31:41Z",
+      "license": "cc-by-4.0",
+      "size_bytes": 2320462,
+      "md5": "27df75e8d48cdfc8866c5833c7a75867",
+      "sha256": "8ecfdaaeba6d996a6000503a7323d82e26087bc2cf6fe3b6d0c9fe0bf477c73b",
+      "kind": "data",
+      "restrictions": "open access, cc-by-4.0 license, attribution required",
+      "notes": "Raw ~6 second IoT readings, offline stream (local Oman time GMT+4, naive ISO)",
+      "manifest_group": "iot_raw_ops"
+    },
+    {
+      "file_name": "raw_readings_new.csv",
+      "local_path": "data/raw/iot_tilapia/data/raw/live/raw_readings_new.csv",
+      "source_name": "Oman IoT tilapia DO dataset (data/raw/live/raw_readings_new.csv)",
+      "source_url": "https://raw.githubusercontent.com/AhmedTheNetCoder/DO-Forecasting-Tilapia-Dataset/d95207b6f129c3de1f426ec90eed5a38f46832b8/data/raw/live/raw_readings_new.csv",
+      "doi": "10.3390/s26134242",
+      "version": "d95207b6f129c3de1f426ec90eed5a38f46832b8",
+      "retrieved_utc": "2027-01-01T19:31:45Z",
+      "license": "cc-by-4.0",
+      "size_bytes": 5719435,
+      "md5": "d06e3990ba82b5e330789904d37c9082",
+      "sha256": "2bcac5df93a84eaec2d4be477254673d2aa72bdd37c3b76d3d4b27ed29969f95",
+      "kind": "data",
+      "restrictions": "open access, cc-by-4.0 license, attribution required",
+      "notes": "Raw ~6 second IoT readings, live 180 L tilapia stream (local Oman time GMT+4, naive ISO)",
+      "manifest_group": "iot_raw_ops"
+    },
+    {
+      "file_name": "event_logs_new.csv",
+      "local_path": "data/raw/iot_tilapia/data/events/event_logs_new.csv",
+      "source_name": "Oman IoT tilapia DO dataset (data/events/event_logs_new.csv)",
+      "source_url": "https://raw.githubusercontent.com/AhmedTheNetCoder/DO-Forecasting-Tilapia-Dataset/d95207b6f129c3de1f426ec90eed5a38f46832b8/data/events/event_logs_new.csv",
+      "doi": "10.3390/s26134242",
+      "version": "d95207b6f129c3de1f426ec90eed5a38f46832b8",
+      "retrieved_utc": "2026-12-31T09:43:11Z",
+      "license": "cc-by-4.0",
+      "size_bytes": 5310,
+      "md5": "5a6401bb4d8b8d587f5222ac20cf02b2",
+      "sha256": "663d26dd938c7df39d52bf17bbb96a3f6b23ca2bd5bd36620d712f23c2929421",
+      "kind": "data",
+      "restrictions": "open access, cc-by-4.0 license, attribution required",
+      "notes": "40 real operator logged events (feeding, water change, pump, maintenance, other)",
+      "manifest_group": "iot_raw_ops"
     }
   ],
-  "total_manifest_entries": 705,
+  "total_manifest_entries": 708,
   "benchmark_config": {
     "model_repo": "mistralai/Timestral-5M",
     "model_revision_sha": "bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f",

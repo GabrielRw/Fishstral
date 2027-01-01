@@ -293,6 +293,8 @@ def get_health() -> dict[str, Any]:
         or (RESULTS_DIR / "conformal_trigger_summary.json").is_file(),
         "yolo_v2": (WEB_DATA_DIR / "yolo_v2.json").is_file()
         or (RESULTS_DIR / "yolo_v2_summary.json").is_file(),
+        "safety_supervisor": (WEB_DATA_DIR / "safety_supervisor.json").is_file()
+        or (RESULTS_DIR / "safety_supervisor_summary.json").is_file(),
     }
     return {
         "status": "ok",
@@ -422,6 +424,21 @@ def get_yolo_v2() -> dict[str, Any]:
     return _pending_payload(
         "yolo_v2",
         "YOLOv8n v2 benchmark bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/safety-supervisor")
+def get_safety_supervisor() -> dict[str, Any]:
+    """Return the offline replay safety supervisor benchmark and Oman 1 min ops ablation bundle."""
+    data = _read_json(WEB_DATA_DIR / "safety_supervisor.json")
+    if isinstance(data, dict):
+        return data
+    live = _read_json(RESULTS_DIR / "safety_supervisor_summary.json")
+    if isinstance(live, dict):
+        return live
+    return _pending_payload(
+        "safety_supervisor",
+        "Safety supervisor bundle has not been exported yet.",
     )
 
 
