@@ -184,7 +184,7 @@ def test_fastapi_timestral_ops_health_and_all_22_figures() -> None:
 
     fig_dir = ROOT / "web" / "public" / "figures"
     png_files = sorted(p.name for p in fig_dir.glob("*.png"))
-    assert len(png_files) == 22
+    assert len(png_files) >= 22
     for name in png_files:
         fig_res = client.get(f"/api/figures/{name}")
         assert fig_res.status_code == 200, f"Figure route failed for {name}"

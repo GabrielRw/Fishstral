@@ -289,6 +289,10 @@ def get_health() -> dict[str, Any]:
         or (RESULTS_DIR / "aeration_replay.json").is_file(),
         "track2_camera": (WEB_DATA_DIR / "track2_camera.json").is_file(),
         "timestral_ops": (WEB_DATA_DIR / "timestral_ops.json").is_file(),
+        "conformal_trigger": (WEB_DATA_DIR / "conformal_trigger.json").is_file()
+        or (RESULTS_DIR / "conformal_trigger_summary.json").is_file(),
+        "yolo_v2": (WEB_DATA_DIR / "yolo_v2.json").is_file()
+        or (RESULTS_DIR / "yolo_v2_summary.json").is_file(),
     }
     return {
         "status": "ok",
@@ -388,6 +392,36 @@ def get_timestral_ops() -> dict[str, Any]:
     return _pending_payload(
         "timestral_ops",
         "Timestral Ops bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/conformal-trigger")
+def get_conformal_trigger() -> dict[str, Any]:
+    """Return split CQR calibration, blend checks, and offline Pareto trigger frontier."""
+    data = _read_json(WEB_DATA_DIR / "conformal_trigger.json")
+    if isinstance(data, dict):
+        return data
+    live = _read_json(RESULTS_DIR / "conformal_trigger_summary.json")
+    if isinstance(live, dict):
+        return live
+    return _pending_payload(
+        "conformal_trigger",
+        "Conformal trigger frontier bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/yolo-v2")
+def get_yolo_v2() -> dict[str, Any]:
+    """Return multi source YOLOv8n v2 benchmark and zero leakage audit bundle."""
+    data = _read_json(WEB_DATA_DIR / "yolo_v2.json")
+    if isinstance(data, dict):
+        return data
+    live = _read_json(RESULTS_DIR / "yolo_v2_summary.json")
+    if isinstance(live, dict):
+        return live
+    return _pending_payload(
+        "yolo_v2",
+        "YOLOv8n v2 benchmark bundle has not been exported yet.",
     )
 
 

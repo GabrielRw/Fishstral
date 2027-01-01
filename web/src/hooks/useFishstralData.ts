@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AerationReplayData,
   AuditData,
+  ConformalTriggerData,
   DataSourceMode,
   DatasetEntry,
   DatasetId,
@@ -20,6 +21,7 @@ import type {
   Track2CameraData,
   VisionData,
   WeeklyDeltaPoint,
+  YoloV2Data,
 } from '../lib/types';
 
 function toNum(v: unknown): number | null {
@@ -89,6 +91,22 @@ function normalizeTrack2Camera(raw: Record<string, unknown> | null): Track2Camer
 function normalizeTimestralOps(raw: Record<string, unknown> | null): TimestralOpsData | null {
   if (!raw || isPending(raw)) return null;
   return raw as unknown as TimestralOpsData;
+}
+
+function normalizeConformalTrigger(
+  raw: Record<string, unknown> | null
+): ConformalTriggerData | null {
+  if (!raw || isPending(raw)) return null;
+  if (!raw.pareto || typeof raw.pareto !== 'object') return null;
+  return raw as unknown as ConformalTriggerData;
+}
+
+function normalizeYoloV2(raw: Record<string, unknown> | null): YoloV2Data | null {
+  if (!raw || isPending(raw)) return null;
+  if (!raw.held_out_ts_train_comparison || typeof raw.held_out_ts_train_comparison !== 'object') {
+    return null;
+  }
+  return raw as unknown as YoloV2Data;
 }
 
 function normalizeSummary(raw: Record<string, unknown> | null): SummaryData | null {
@@ -343,6 +361,9 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
     : [];
   const troutManifest = Array.isArray(raw.trout_manifest) ? raw.trout_manifest : [];
   const visionManifest = Array.isArray(raw.vision_manifest) ? raw.vision_manifest : [];
+  const visionExpandedManifest = Array.isArray(raw.vision_expanded_manifest)
+    ? raw.vision_expanded_manifest
+    : [];
   const highfreqManifest = Array.isArray(raw.highfreq_manifest) ? raw.highfreq_manifest : [];
   const feedingManifest = Array.isArray(raw.feeding_manifest) ? raw.feeding_manifest : [];
   const continuousManifest = Array.isArray(raw.continuous_video_manifest)
@@ -354,6 +375,7 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
     dataManifest.length +
     troutManifest.length +
     visionManifest.length +
+    visionExpandedManifest.length +
     highfreqManifest.length +
     feedingManifest.length +
     continuousManifest.length;
@@ -370,6 +392,11 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
     trout_manifest: troutManifest as ProvenanceData['trout_manifest'],
     vision_manifest_count: Number(raw.vision_manifest_count ?? visionManifest.length),
     vision_manifest: visionManifest as ProvenanceData['vision_manifest'],
+    vision_expanded_manifest_count: Number(
+      raw.vision_expanded_manifest_count ?? visionExpandedManifest.length
+    ),
+    vision_expanded_manifest:
+      visionExpandedManifest as ProvenanceData['vision_expanded_manifest'],
     highfreq_manifest_count: Number(raw.highfreq_manifest_count ?? highfreqManifest.length),
     highfreq_manifest: highfreqManifest as ProvenanceData['highfreq_manifest'],
     feeding_manifest_count: Number(raw.feeding_manifest_count ?? feedingManifest.length),
@@ -411,6 +438,8 @@ export function useFishstralData(): FishstralBundle {
   const [aerationReplay, setAerationReplay] = useState<AerationReplayData | null>(null);
   const [track2Camera, setTrack2Camera] = useState<Track2CameraData | null>(null);
   const [timestralOps, setTimestralOps] = useState<TimestralOpsData | null>(null);
+  const [conformalTrigger, setConformalTrigger] = useState<ConformalTriggerData | null>(null);
+  const [yoloV2, setYoloV2] = useState<YoloV2Data | null>(null);
   const [pilotProtocol, setPilotProtocol] = useState<PilotProtocolData | null>(null);
   const [vision, setVision] = useState<VisionData | null>(null);
   const [provenance, setProvenance] = useState<ProvenanceData | null>(null);
@@ -485,6 +514,8 @@ export function useFishstralData(): FishstralBundle {
             '/api/aeration-replay',
             '/api/track2-camera',
             '/api/timestral-ops',
+            '/api/conformal-trigger',
+            '/api/yolo-v2',
             '/api/pilot-protocol',
             '/api/vision',
             '/api/provenance',
@@ -494,6 +525,8 @@ export function useFishstralData(): FishstralBundle {
             '/data/aeration_replay.json',
             '/data/track2_camera.json',
             '/data/timestral_ops.json',
+            '/data/conformal_trigger.json',
+            '/data/yolo_v2.json',
             '/data/pilot_protocol.json',
             '/data/vision.json',
             '/data/provenance.json',
@@ -504,6 +537,8 @@ export function useFishstralData(): FishstralBundle {
         rawReplay,
         rawTrack2,
         rawTimestralOps,
+        rawConformal,
+        rawYoloV2,
         rawPilot,
         rawVision,
         rawProvenance,
@@ -513,9 +548,11 @@ export function useFishstralData(): FishstralBundle {
         fetchJsonSafe(globalUrls[1], 3000),
         fetchJsonSafe(globalUrls[2], 4000),
         fetchJsonSafe(globalUrls[3], 4000),
-        fetchJsonSafe(globalUrls[4], 2500),
+        fetchJsonSafe(globalUrls[4], 4000),
         fetchJsonSafe(globalUrls[5], 3500),
-        fetchJsonSafe(globalUrls[6], 3500),
+        fetchJsonSafe(globalUrls[6], 2500),
+        fetchJsonSafe(globalUrls[7], 3500),
+        fetchJsonSafe(globalUrls[8], 3500),
         fetchDatasetSlice(activeDatasetId, live),
       ]);
 
@@ -525,6 +562,8 @@ export function useFishstralData(): FishstralBundle {
       const normReplay = normalizeAerationReplay(rawReplay);
       const normTrack2 = normalizeTrack2Camera(rawTrack2);
       const normTimestralOps = normalizeTimestralOps(rawTimestralOps);
+      const normConformal = normalizeConformalTrigger(rawConformal);
+      const normYoloV2 = normalizeYoloV2(rawYoloV2);
       const normPilot = normalizePilotProtocol(rawPilot);
       const normVision = normalizeVision(rawVision);
       const normProvenance = normalizeProvenance(rawProvenance);
@@ -547,6 +586,8 @@ export function useFishstralData(): FishstralBundle {
           normReplay ||
           normTrack2 ||
           normTimestralOps ||
+          normConformal ||
+          normYoloV2 ||
           normVision ||
           normProvenance
       );
@@ -555,6 +596,8 @@ export function useFishstralData(): FishstralBundle {
       setAerationReplay(normReplay);
       setTrack2Camera(normTrack2);
       setTimestralOps(normTimestralOps);
+      setConformalTrigger(normConformal);
+      setYoloV2(normYoloV2);
       setPilotProtocol(normPilot);
       setVision(normVision);
       setProvenance(normProvenance);
@@ -621,6 +664,8 @@ export function useFishstralData(): FishstralBundle {
     aerationReplay,
     track2Camera,
     timestralOps,
+    conformalTrigger,
+    yoloV2,
     pilotProtocol,
     summary: activeSlice.summary,
     metrics: activeSlice.metrics,

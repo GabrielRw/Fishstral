@@ -2,6 +2,31 @@
 
 All notable changes to Fishstral are documented in this file. The format follows Keep a Changelog and uses semantic versioning.
 
+## [0.2.0] (2027-01-01)
+
+High ROI Dual Track upgrade adding split Conformalized Quantile Regression (`CQR`), a validation calibrated proactive trigger Pareto frontier on `PREORE_20M`, and multi source `YOLOv8n v2` plus two stage `ByteTrack` training across six annotated salmon datasets with verified zero `TS_train` leakage.
+
+### Added
+
+* Track 1 split `CQR` calibration, validation weighted convex blending (`Blend_T1_28M_AquaPatch` and `Blend_T1_5M_AquaPatch`), and offline proactive trigger Pareto frontier (`src/forecast/conformal_trigger.py`, `results/preore_20min_val_predictions.parquet`, `results/conformal_trigger_summary.json`, `results/conformal_pareto.csv`, `reports/conformal_trigger.md`, `conformal_pareto.png`, and `conformal_coverage.png`).
+* Track 2 multi source `YOLOv8n v2` dataset acquisition and training pipeline (`src/vision/acquire_expanded_yolo.py`, `src/vision/train_eval_yolo_v2.py`, `data/vision_expanded_manifest.csv` with `524` entries, `results/yolo_v2_summary.json`, `reports/yolo_v2_benchmark.md`, `yolo_v2_progression.png`, and `yolo_v2_ts_annotated.png`).
+* Web exports `web/public/data/conformal_trigger.json` and `web/public/data/yolo_v2.json`, refreshed `vision.json`, `track2_camera.json`, and `provenance.json` (`7` manifests, `705` entries total), plus `4` new PNGs copied to `web/public/figures/` (`26` PNGs total).
+* FastAPI endpoints `GET /api/conformal-trigger` and `GET /api/yolo-v2` (both reported in `GET /api/health`).
+* Mistral UI Kit studio components `ConformalTriggerCard` (`Track 1: Oxygen lab`), `YoloV2ProgressionCard` (`Track 2: Camera lab`), and live Simple mode summary strip KPIs.
+* Integration tests in `tests/test_conformal_and_yolo_v2.py` verifying strict validation embargo, offline replay flags, Pareto rate bounds, zero `TS_train` leakage, provenance count (`705`), and HTTP `200` across all `26` PNG endpoints.
+* Experiment Registry entries `EXP-011` and `EXP-012` (`12` registered experiments total).
+
+### Scientific Findings
+
+* **Split CQR and trigger Pareto (`EXP-011`)**: `T1_28M_CQR` tightened `80%` and `90%` interval widths by `5.3%` and `4.5%` on average and delivered `57.7%` offline preemption at `0.73 FA/day` (`alpha=0.370`) and `69.2%` at `1.24 FA/day` (`alpha=0.320`, `53.3 min` mean lead, `320 min` avoided exposure) versus `38.5%` raw median and `100.0%` raw `q10` (`7.77 FA/day`). Pure zero shot `T1_28M` (`0.3457` mean test MAE) beat the `val` weighted `AquaPatch` blend (`0.3635`) on untouched test because `AquaPatch` used `val` for early stopping.
+* **Multi source `YOLOv8n v2` (`EXP-012`)**: Expanding from `25` single camera frames to `290` multi source frames (`5,160` boxes, `4,150` beyond `CS_train`, `0` `TS_train` overlaps) lifted untouched `TS_train` recall from `41.97%` to `61.86%` (`+19.9 pp`), F1 from `0.5085` to `0.5797`, and cut count MAE by `45.6%` (`29.62` to `16.12` fish per frame), while trading off lower precision (`-9.9 pp`, `0.6448` to `0.5455`) and overcounting bias (`+11.38` vs `-29.62`).
+
+## [0.1.1] (2026-12-31)
+
+### Fixed
+
+* Narrowed Ultralytics result types for cold CI `mypy` checks and sped up CI runs (`7d52c1b`).
+
 ## [0.1.0] (2026-12-31)
 
 First reproducible Dual Track release covering Track 1 dissolved oxygen forecasting, Track 2 standalone school camera intelligence, pinned `timestral-ops` (`v0.2.1`) benchmarks, interactive FastAPI plus React web studio, and repository governance.
