@@ -149,12 +149,17 @@ export default function App() {
     [data.forecast, primaryHorizon]
   );
 
-  // Live Track 1 replay summary values (from aeration_replay.json)
+  // Live Track 1 replay summary values (from aeration_replay.json and conformal_trigger.json)
   const p10Replay = data.aerationReplay?.thresholds?.dev_val_p10?.policies;
   const replayMedianRate = p10Replay?.T1_28M_median?.preemption_rate ?? null;
   const replayQ10Rate = p10Replay?.T1_28M_q10?.preemption_rate ?? null;
+  const cqrSweet15 =
+    data.conformalTrigger?.pareto?.thresholds?.dev_val_p10?.conformal_families?.T1_28M_CQR
+      ?.val_budget_points?.['1.5'] ?? null;
+  const cqrSweet15Rate = cqrSweet15?.test_preemption_rate ?? null;
+  const cqrSweet15Fa = cqrSweet15?.test_false_alerts_per_day ?? null;
 
-  // Live Track 2 summary values (from track2_camera.json & vision.json)
+  // Live Track 2 summary values (from track2_camera.json, vision.json, and yolo_v2.json)
   const feedingSummary = data.track2Camera?.pillar_a_feeding?.summary;
   const feedingRfAcc = feedingSummary?.classifiers?.random_forest?.accuracy ?? null;
   const feedingCessAuroc =
@@ -166,13 +171,12 @@ export default function App() {
   const contTracks = continuousTracking?.unique_confirmed_tracks ?? null;
   const contMaxDur = continuousTracking?.max_track_duration_s ?? null;
 
-  const evalClassical = data.vision?.detector_comparison?.classical_opencv_kalman?.held_out_eval_session;
-  const evalYolo =
-    data.vision?.detector_comparison?.yolov8n_bytetrack?.held_out_eval_session ??
-    data.vision?.held_out_eval_session;
-  const f1GainFactor =
-    evalClassical?.f1_50 && evalYolo?.f1_50 && evalClassical.f1_50 > 0
-      ? evalYolo.f1_50 / evalClassical.f1_50
+  const v1Ts = data.yoloV2?.held_out_ts_train_comparison?.v1_yolov8n_cs_train_bytetrack;
+  const v2Ts = data.yoloV2?.held_out_ts_train_comparison?.v2_yolov8n_multisource_bytetrack;
+  const v2Recall = v2Ts?.recall_50 ?? null;
+  const v2MaeCutPct =
+    v1Ts && v2Ts && v1Ts.visible_count_mae > 0
+      ? ((v1Ts.visible_count_mae - v2Ts.visible_count_mae) / v1Ts.visible_count_mae) * 100
       : null;
 
   // Live Timestral Ops summary values (from timestral_ops.json)
@@ -373,13 +377,19 @@ export default function App() {
                 </div>
                 <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
                   <p className="text-[11px] font-medium text-[var(--ink-muted)]">
-                    Offline replay (p10)
+                    Conformal trigger (p10)
                   </p>
                   <p className="mt-1 text-[20px] font-medium text-[var(--teal-text)] tabular-nums">
-                    {replayQ10Rate !== null ? formatPercent(replayQ10Rate, 1) : 'n/a'}
+                    {cqrSweet15Rate !== null
+                      ? formatPercent(cqrSweet15Rate, 1)
+                      : replayQ10Rate !== null
+                      ? formatPercent(replayQ10Rate, 1)
+                      : 'n/a'}
                   </p>
                   <p className="text-[11px] text-[var(--ink-secondary)] tabular-nums">
-                    {`q10 preemption (${replayMedianRate !== null ? formatPercent(replayMedianRate, 1) : 'n/a'} median)`}
+                    {cqrSweet15Fa !== null
+                      ? `${formatNumber(cqrSweet15Fa, 2)} FA/day (${replayMedianRate !== null ? formatPercent(replayMedianRate, 1) : 'n/a'} median)`
+                      : `q10 preemption (${replayMedianRate !== null ? formatPercent(replayMedianRate, 1) : 'n/a'} median)`}
                   </p>
                 </div>
               </div>
@@ -418,11 +428,15 @@ export default function App() {
                   </p>
                 </div>
                 <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
-                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">YOLOv8n F1 gain</p>
+                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">YOLOv8n v2 recall</p>
                   <p className="mt-1 text-[18px] font-medium text-[var(--teal-text)] tabular-nums">
-                    {f1GainFactor !== null ? `${formatNumber(f1GainFactor, 2)}x` : 'n/a'}
+                    {v2Recall !== null ? formatPercent(v2Recall, 1) : 'n/a'}
                   </p>
-                  <p className="text-[10.5px] text-[var(--ink-secondary)]">vs OpenCV</p>
+                  <p className="text-[10.5px] text-[var(--ink-secondary)] tabular-nums">
+                    {v2MaeCutPct !== null
+                      ? `${formatSigned(-v2MaeCutPct, 1)}% MAE vs v1`
+                      : 'cross camera TS train'}
+                  </p>
                 </div>
               </div>
             </Card>
@@ -647,7 +661,7 @@ export default function App() {
                   Explore Track 1 replay, Track 2 camera lab, data audit, and pilot protocol.
                 </h3>
                 <p className="text-[13px] text-[var(--ink-secondary)]">
-                  Enable Advanced mode for all 5 datasets, offline proactive aeration replay, UFFIA feeding appetite, BoostCompTrack 40 s tracking, 181 entry provenance manifest, and the Dual Track French trout pilot.
+                  Enable Advanced mode for all 5 datasets, split CQR trigger Pareto frontier, UFFIA feeding appetite, BoostCompTrack 40 s tracking, multi source YOLOv8n v2, 705 entry provenance manifest, and the Dual Track French trout pilot.
                 </p>
               </div>
               <Button
@@ -721,6 +735,8 @@ export default function App() {
               aerationReplay={data.aerationReplay}
               track2Camera={data.track2Camera}
               timestralOps={data.timestralOps}
+              conformalTrigger={data.conformalTrigger}
+              yoloV2={data.yoloV2}
               pilotProtocol={data.pilotProtocol}
               summary={data.summary}
               metrics={data.metrics}

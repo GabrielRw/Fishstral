@@ -6,6 +6,7 @@ export type ManifestGroupKey =
   | 'gifas'
   | 'trout'
   | 'vision'
+  | 'vision_expanded'
   | 'highfreq'
   | 'feeding'
   | 'continuous_video';
@@ -810,6 +811,8 @@ export interface ProvenanceData {
   trout_manifest: ManifestEntry[];
   vision_manifest_count?: number;
   vision_manifest: ManifestEntry[];
+  vision_expanded_manifest_count?: number;
+  vision_expanded_manifest?: ManifestEntry[];
   highfreq_manifest_count?: number;
   highfreq_manifest: ManifestEntry[];
   feeding_manifest_count?: number;
@@ -1056,6 +1059,195 @@ export interface TimestralOpsData {
   imputation?: ImputationSummary | null;
 }
 
+export interface ConformalEmbargoAudit {
+  val_start_utc?: string;
+  test_start_utc?: string;
+  raw_val_rows?: number;
+  val_embargoed_rows?: number;
+  embargo_dropped_rows?: number;
+  val_unique_origins_raw?: number;
+  val_unique_origins_embargoed?: number;
+  val_max_target_utc?: string;
+  test_rows?: number;
+  test_unique_origins?: number;
+  test_min_origin_utc?: string;
+  test_max_origin_utc?: string;
+  origin_overlap_count?: number;
+}
+
+export interface TwoSidedCqrLevel {
+  nominal_level: number;
+  alpha: number;
+  mean_raw_coverage: number;
+  mean_cqr_coverage: number;
+  mean_raw_width: number;
+  mean_cqr_width: number;
+  per_horizon?: Record<
+    string,
+    {
+      horizon_min: number;
+      q_hat: number;
+      raw_coverage: number;
+      cqr_coverage: number;
+      raw_mean_width: number;
+      cqr_mean_width: number;
+      width_pct_change: number;
+    }
+  >;
+}
+
+export interface ConformalBlendEntry {
+  primary_model?: string;
+  secondary_model?: string;
+  mean_test_mae_across_horizons?: number;
+  mean_ref_test_mae_across_horizons?: Record<string, number>;
+  weights_primary_by_horizon_min?: Record<string, number>;
+}
+
+export interface ConformalAnchorPoint {
+  policy_id?: string;
+  label?: string;
+  episodes_total: number;
+  episodes_preempted: number;
+  preemption_rate: number;
+  mean_lead_min: number | null;
+  median_lead_min: number | null;
+  avoided_exposure_min: number;
+  duty_overhead_hours_per_day: number;
+  false_alerts_per_day: number;
+}
+
+export interface ConformalBudgetPoint {
+  budget_fa_per_day?: number;
+  selected_on_val_family?: string;
+  target_budget_fa_per_day: number;
+  budget_feasible_on_val: boolean;
+  alpha: number;
+  val_episodes_total: number;
+  val_episodes_preempted: number;
+  val_preemption_rate: number;
+  val_false_alerts_per_day: number;
+  test_episodes_total: number;
+  test_episodes_preempted: number;
+  test_preemption_rate: number;
+  test_false_alerts_per_day: number;
+  test_avoided_exposure_min: number;
+  test_mean_lead_min: number | null;
+  test_duty_overhead_hours_per_day: number;
+}
+
+export interface ConformalFamilyEntry {
+  label?: string;
+  kind?: string;
+  val_budget_points?: Record<string, ConformalBudgetPoint>;
+}
+
+export interface ConformalThresholdBlock {
+  label?: string;
+  threshold_mg_l: number;
+  val_episodes_total: number;
+  test_episodes_total: number;
+  uncalibrated_anchors?: Record<string, ConformalAnchorPoint>;
+  conformal_families?: Record<string, ConformalFamilyEntry>;
+  val_selected_sweet_spots?: Record<string, ConformalBudgetPoint>;
+}
+
+export interface ConformalTriggerData {
+  status?: string;
+  is_offline_replay: boolean;
+  exported_utc?: string;
+  dataset_id?: string;
+  oxygen_unit?: string;
+  valve_ramp_min?: number;
+  disclaimer?: string;
+  embargo_audit?: ConformalEmbargoAudit;
+  cqr?: {
+    two_sided_cqr?: Record<string, Record<string, TwoSidedCqrLevel>>;
+  };
+  blends?: Record<string, ConformalBlendEntry>;
+  pareto?: {
+    is_offline_replay?: boolean;
+    val_days?: number;
+    test_days?: number;
+    thresholds?: Record<string, ConformalThresholdBlock>;
+  };
+  pareto_row_count?: number;
+}
+
+export interface YoloV2SourceAudit {
+  source_id: string;
+  raw_images_found: number;
+  kept_images: number;
+  kept_boxes: number;
+  invalid_boxes_skipped: number;
+  excluded_ts_train_leakage_count: number;
+  excluded_duplicate_sha_count: number;
+  session_prefixes?: string[];
+}
+
+export interface YoloV2GenMetrics {
+  tracker_id?: string;
+  n_frames: number;
+  total_gt_boxes: number;
+  total_pred_boxes: number;
+  precision_50: number;
+  recall_50: number;
+  f1_50: number;
+  precision_25?: number;
+  recall_25?: number;
+  f1_25?: number;
+  visible_count_mae: number;
+  visible_count_bias: number;
+  large_salmon_recall_50?: number;
+  medium_salmon_recall_50?: number;
+  small_salmon_recall_50?: number;
+  occluded_salmon_recall_50?: number;
+  stage1_matches?: number | null;
+  stage2_recoveries?: number | null;
+  latency_ms_per_frame?: number;
+  idf1?: number | null;
+}
+
+export interface YoloV2Data {
+  status?: string;
+  exported_utc?: string;
+  generated_utc?: string;
+  zero_leakage_verified_images_checked?: number;
+  ts_train_touched_for_training_or_tuning?: boolean;
+  dataset_audit?: {
+    ts_train_fingerprints_checked?: number;
+    ts_train_leakage_violations_in_built_dataset?: number;
+    total_ts_train_candidates_excluded?: number;
+    sources?: YoloV2SourceAudit[];
+    dataset_split?: {
+      train_images?: number;
+      train_boxes?: number;
+      val_images?: number;
+      val_boxes?: number;
+      extra_kept_boxes_beyond_cs_train?: number;
+    };
+  };
+  training?: {
+    epochs_completed?: number;
+    elapsed_seconds?: number;
+    device?: string;
+    internal_val_ultralytics_metrics?: {
+      mAP50?: number;
+      mAP50_95?: number;
+      precision?: number;
+      recall?: number;
+    };
+  };
+  yolo_v2_detector_config?: {
+    conf_threshold?: number;
+    nms_iou_threshold?: number;
+  };
+  cs_internal_val_comparison?: Record<string, YoloV2GenMetrics>;
+  held_out_ts_train_comparison?: Record<string, YoloV2GenMetrics>;
+  deltas_ts_train_v2_minus_v1?: Record<string, number>;
+  deltas_ts_train_v2_minus_v0?: Record<string, number>;
+}
+
 export interface FishstralBundle {
   loading: boolean;
   datasetLoading: boolean;
@@ -1068,6 +1260,8 @@ export interface FishstralBundle {
   aerationReplay: AerationReplayData | null;
   track2Camera: Track2CameraData | null;
   timestralOps: TimestralOpsData | null;
+  conformalTrigger: ConformalTriggerData | null;
+  yoloV2: YoloV2Data | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;

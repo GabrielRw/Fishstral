@@ -713,6 +713,63 @@ def _build_timestral_ops_payload(results_dir: Path, exported_utc: str) -> dict[s
     }
 
 
+def _build_conformal_trigger_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    """Build compact conformal CQR calibration and offline Pareto trigger bundle."""
+    summary_path = results_dir / "conformal_trigger_summary.json"
+    if not summary_path.exists():
+        return {
+            "status": "not_available",
+            "message": "Conformal trigger summary not yet generated.",
+        }
+    raw = _load_json(summary_path)
+    if raw.get("is_offline_replay") is not True:
+        raise ValueError("conformal_trigger_summary.json must declare is_offline_replay: true")
+
+    pareto_raw = raw.get("pareto") or {}
+    compact_thresholds: dict[str, Any] = {}
+    for thr_key, thr_val in (pareto_raw.get("thresholds") or {}).items():
+        if not isinstance(thr_val, dict):
+            continue
+        compact_fams: dict[str, Any] = {}
+        for fam_key, fam_val in (thr_val.get("conformal_families") or {}).items():
+            if not isinstance(fam_val, dict):
+                continue
+            compact_fams[fam_key] = {k: v for k, v in fam_val.items() if k != "fine_curve_compact"}
+        compact_thresholds[thr_key] = {
+            **thr_val,
+            "conformal_families": compact_fams,
+        }
+
+    pareto_csv_path = results_dir / "conformal_pareto.csv"
+    pareto_rows: list[dict[str, Any]] = []
+    if pareto_csv_path.exists():
+        p_df = pd.read_csv(pareto_csv_path)
+        pareto_rows = p_df.to_dict(orient="records")
+
+    payload = dict(raw)
+    payload["pareto"] = {
+        **pareto_raw,
+        "thresholds": compact_thresholds,
+    }
+    payload["pareto_rows"] = pareto_rows
+    payload["pareto_row_count"] = len(pareto_rows)
+    payload["exported_utc"] = exported_utc
+    return payload
+
+
+def _build_yolo_v2_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    """Build multi source YOLOv8n v2 benchmark and zero leakage audit bundle."""
+    summary_path = results_dir / "yolo_v2_summary.json"
+    if not summary_path.exists():
+        return {
+            "status": "not_available",
+            "message": "YOLOv8n v2 summary not yet generated.",
+        }
+    payload = _load_json(summary_path)
+    payload["exported_utc"] = exported_utc
+    return payload
+
+
 def _build_track2_camera_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
     feeding_summary = _load_json(results_dir / "feeding_summary.json")
     anomaly_summary = _load_json(results_dir / "anomaly_summary.json")
@@ -815,6 +872,8 @@ def _build_provenance_payload(
         "trout_manifest": groups.get("trout", []),
         "vision_manifest_count": counts.get("vision", 0),
         "vision_manifest": groups.get("vision", []),
+        "vision_expanded_manifest_count": counts.get("vision_expanded", 0),
+        "vision_expanded_manifest": groups.get("vision_expanded", []),
         "highfreq_manifest_count": counts.get("highfreq", 0),
         "highfreq_manifest": groups.get("highfreq", []),
         "feeding_manifest_count": counts.get("feeding", 0),
@@ -1011,6 +1070,7 @@ def export_web_data(
     highfreq_manifest_path: Path | None = Path("data/highfreq_manifest.csv"),
     feeding_manifest_path: Path | None = Path("data/feeding_manifest.csv"),
     continuous_video_manifest_path: Path | None = Path("data/continuous_video_manifest.csv"),
+    vision_expanded_manifest_path: Path | None = Path("data/vision_expanded_manifest.csv"),
     allow_synthetic: bool = False,
 ) -> dict[str, Any]:
     """Export Dual Track JSON bundles, camera outputs, protocol, provenance, and all report figures."""
@@ -1043,6 +1103,8 @@ def export_web_data(
         manifest_paths["feeding"] = feeding_manifest_path
     if continuous_video_manifest_path is not None:
         manifest_paths["continuous_video"] = continuous_video_manifest_path
+    if vision_expanded_manifest_path is not None and vision_expanded_manifest_path.exists():
+        manifest_paths["vision_expanded"] = vision_expanded_manifest_path
 
     provenance_payload = _build_provenance_payload(
         manifest_paths=manifest_paths,
@@ -1419,12 +1481,16 @@ def export_web_data(
     aeration_payload = _build_aeration_replay_payload(results_dir, exported_utc)
     track2_payload = _build_track2_camera_payload(results_dir, exported_utc)
     timestral_ops_payload = _build_timestral_ops_payload(results_dir, exported_utc)
+    conformal_trigger_payload = _build_conformal_trigger_payload(results_dir, exported_utc)
+    yolo_v2_payload = _build_yolo_v2_payload(results_dir, exported_utc)
 
     _write_json(out_data / "datasets.json", datasets_payload)
     _write_json(out_data / "pilot_protocol.json", pilot_payload)
     _write_json(out_data / "aeration_replay.json", aeration_payload)
     _write_json(out_data / "track2_camera.json", track2_payload)
     _write_json(out_data / "timestral_ops.json", timestral_ops_payload)
+    _write_json(out_data / "conformal_trigger.json", conformal_trigger_payload)
+    _write_json(out_data / "yolo_v2.json", yolo_v2_payload)
 
     return {
         "datasets": [d["id"] for d in dataset_index],
@@ -1439,6 +1505,8 @@ def export_web_data(
             "pilot_protocol.json",
             "provenance.json",
             "timestral_ops.json",
+            "conformal_trigger.json",
+            "yolo_v2.json",
         ],
     }
 
@@ -1461,6 +1529,9 @@ def main() -> None:
     parser.add_argument(
         "--continuous-video-manifest", type=Path, default=Path("data/continuous_video_manifest.csv")
     )
+    parser.add_argument(
+        "--vision-expanded-manifest", type=Path, default=Path("data/vision_expanded_manifest.csv")
+    )
     parser.add_argument("--config", type=Path, default=Path("configs/benchmark.yaml"))
     parser.add_argument("--out-data", type=Path, default=Path("web/public/data"))
     parser.add_argument("--out-figures", type=Path, default=Path("web/public/figures"))
@@ -1482,6 +1553,7 @@ def main() -> None:
         highfreq_manifest_path=args.highfreq_manifest,
         feeding_manifest_path=args.feeding_manifest,
         continuous_video_manifest_path=args.continuous_video_manifest,
+        vision_expanded_manifest_path=args.vision_expanded_manifest,
         config_path=args.config,
         out_data=args.out_data,
         out_figures=args.out_figures,

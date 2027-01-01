@@ -6,6 +6,7 @@ import type {
   TimestralOpsData,
   Track2CameraData,
   VisionData,
+  YoloV2Data,
 } from '../lib/types';
 import {
   formatClassifierName,
@@ -27,10 +28,12 @@ import {
 import { FigureFrame } from './FigureFrame';
 import { VisionLabPanel } from './VisionLabPanel';
 import { FeedingTimestralCard } from './TimestralOpsPanels';
+import { YoloV2ProgressionCard } from './RoiUpgradesPanels';
 
 export interface Track2CameraPanelProps {
   track2: Track2CameraData | null;
   vision: VisionData | null;
+  yoloV2?: YoloV2Data | null;
   timestralOps?: TimestralOpsData | null;
   figureUrl: (name: string) => string;
 }
@@ -70,6 +73,7 @@ const CLASSIFIER_ORDER = [
 export function Track2CameraPanel({
   track2,
   vision,
+  yoloV2 = null,
   timestralOps = null,
   figureUrl,
 }: Track2CameraPanelProps) {
@@ -553,8 +557,9 @@ export function Track2CameraPanel({
             <h3 className="text-[18px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
               Pillar C: Cross camera detector benchmark.
             </h3>
-            <Badge variant="brand">YOLOv8n plus ByteTrack</Badge>
+            <Badge variant="brand">YOLOv8n v1 and v2 plus ByteTrack</Badge>
           </div>
+          <YoloV2ProgressionCard data={yoloV2} figureUrl={figureUrl} />
           <VisionLabPanel vision={resolvedVision} figureUrl={figureUrl} />
         </div>
       ) : null}

@@ -31,6 +31,7 @@ EXPECTED_MANIFEST_GROUPS = {
     "gifas",
     "trout",
     "vision",
+    "vision_expanded",
     "highfreq",
     "feeding",
     "continuous_video",

@@ -239,6 +239,7 @@ export function formatManifestGroupLabel(group: ManifestGroupKey | 'all' | strin
     gifas: 'GIFAS',
     trout: 'Trout',
     vision: 'Vision',
+    vision_expanded: 'Vision v2',
     highfreq: 'High freq',
     feeding: 'Feeding',
     continuous_video: 'Continuous',

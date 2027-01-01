@@ -3,7 +3,7 @@
   "track": "dual_pivot_baseline",
   "cadence_minutes": 60,
   "cadence_label": "1 h",
-  "exported_utc": "2026-12-31T11:00:04Z",
+  "exported_utc": "2027-01-01T19:13:06Z",
   "oxygen_unit": "pct_sat",
   "primary_horizon_h": 1,
   "primary_horizon_min": 60,
@@ -104,6 +104,8 @@
     "anomaly_sensitivity.png",
     "audit_coverage.png",
     "audit_one_week.png",
+    "conformal_coverage.png",
+    "conformal_pareto.png",
     "continuous_school_timeline.png",
     "cross_dataset_mae.png",
     "event_classifier_roc.png",
@@ -121,7 +123,9 @@
     "royer_series.png",
     "test_week_forecast.png",
     "vision_comparison.png",
-    "vision_sample_annotated.png"
+    "vision_sample_annotated.png",
+    "yolo_v2_progression.png",
+    "yolo_v2_ts_annotated.png"
   ],
   "headline": "Primary 1 hour fish depth test is inconclusive (+0.0184 pct_sat 5M, +0.0169 pct_sat 28M); residual XGBoost cuts 1 hour MAE by 1.1157 pct_sat.",
   "caveats": [

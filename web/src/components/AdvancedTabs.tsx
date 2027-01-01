@@ -30,6 +30,8 @@ import type {
   TimestralOpsData,
   Track2CameraData,
   VisionData,
+  ConformalTriggerData,
+  YoloV2Data,
 } from '../lib/types';
 import {
   formatBytes,
@@ -72,6 +74,7 @@ import { AerationReplayCard } from './AerationReplayCard';
 import { Track2CameraPanel } from './Track2CameraPanel';
 import { PilotProtocolPanel } from './PilotProtocolPanel';
 import { EventClassifierCard, ImputationBenchmarkCard } from './TimestralOpsPanels';
+import { ConformalTriggerCard } from './RoiUpgradesPanels';
 
 export interface AdvancedControlsState {
   showQuantiles: boolean;
@@ -88,6 +91,8 @@ export interface AdvancedTabsProps {
   aerationReplay: AerationReplayData | null;
   track2Camera: Track2CameraData | null;
   timestralOps: TimestralOpsData | null;
+  conformalTrigger: ConformalTriggerData | null;
+  yoloV2: YoloV2Data | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;
@@ -108,6 +113,7 @@ const MANIFEST_GROUPS: ManifestGroupKey[] = [
   'gifas',
   'trout',
   'vision',
+  'vision_expanded',
   'highfreq',
   'feeding',
   'continuous_video',
@@ -125,6 +131,7 @@ function manifestBadgeVariant(group: ManifestGroupKey | string) {
   if (group === 'gifas') return 'teal' as const;
   if (group === 'trout') return 'brand' as const;
   if (group === 'vision') return 'lavender' as const;
+  if (group === 'vision_expanded') return 'brand' as const;
   if (group === 'highfreq') return 'blue' as const;
   if (group === 'feeding') return 'olive' as const;
   if (group === 'continuous_video') return 'dark' as const;
@@ -328,6 +335,8 @@ export function AdvancedTabs({
   aerationReplay,
   track2Camera,
   timestralOps,
+  conformalTrigger,
+  yoloV2,
   pilotProtocol,
   summary,
   metrics,
@@ -533,6 +542,7 @@ export function AdvancedTabs({
       { group: 'gifas', rows: provenance?.data_manifest ?? [] },
       { group: 'trout', rows: provenance?.trout_manifest ?? [] },
       { group: 'vision', rows: provenance?.vision_manifest ?? [] },
+      { group: 'vision_expanded', rows: provenance?.vision_expanded_manifest ?? [] },
       { group: 'highfreq', rows: provenance?.highfreq_manifest ?? [] },
       { group: 'feeding', rows: provenance?.feeding_manifest ?? [] },
       { group: 'continuous_video', rows: provenance?.continuous_video_manifest ?? [] },
@@ -1081,6 +1091,8 @@ export function AdvancedTabs({
 
           <AerationReplayCard replay={aerationReplay} figureUrl={figureUrl} />
 
+          <ConformalTriggerCard data={conformalTrigger} figureUrl={figureUrl} />
+
           <EventClassifierCard
             data={timestralOps?.event_classifier ?? null}
             figureUrl={figureUrl}
@@ -1110,6 +1122,7 @@ export function AdvancedTabs({
         <Track2CameraPanel
           track2={track2Camera}
           vision={vision}
+          yoloV2={yoloV2}
           timestralOps={timestralOps}
           figureUrl={figureUrl}
         />
@@ -1373,7 +1386,7 @@ export function AdvancedTabs({
                   {`Combined provenance manifest (${formatInteger(combinedManifest.length)} files).`}
                 </h3>
                 <p className="text-[12.5px] text-[var(--ink-muted)]">
-                  {`Showing ${formatInteger(filteredManifest.length)} verified entries across all six groups with SHA256 hashes.`}
+                  {`Showing ${formatInteger(filteredManifest.length)} verified entries across all seven groups with SHA256 hashes.`}
                 </p>
               </div>
               <div className="w-[240px]">

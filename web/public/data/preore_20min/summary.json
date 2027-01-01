@@ -3,7 +3,7 @@
   "track": "track_1",
   "cadence_minutes": 20,
   "cadence_label": "20 min",
-  "exported_utc": "2026-12-31T11:00:04Z",
+  "exported_utc": "2027-01-01T19:13:06Z",
   "oxygen_unit": "mg/L",
   "primary_horizon_h": 0.333333,
   "primary_horizon_min": 20,
@@ -154,6 +154,8 @@
     "anomaly_sensitivity.png",
     "audit_coverage.png",
     "audit_one_week.png",
+    "conformal_coverage.png",
+    "conformal_pareto.png",
     "continuous_school_timeline.png",
     "cross_dataset_mae.png",
     "event_classifier_roc.png",
@@ -171,6 +173,8 @@
     "royer_series.png",
     "test_week_forecast.png",
     "vision_comparison.png",
-    "vision_sample_annotated.png"
+    "vision_sample_annotated.png",
+    "yolo_v2_progression.png",
+    "yolo_v2_ts_annotated.png"
   ]
 }
