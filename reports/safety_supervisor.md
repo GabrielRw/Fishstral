@@ -10,21 +10,21 @@ Offline replay on real archives already on disk. This is not closed loop physica
 | 2 | `results/conformal_trigger_summary.json` | calibrated `T1_28M_CQR` lower bound at alpha 0.320 (val budget 1.5 false alerts per day) |
 | 3 | `src/safety/supervisor.py` | state machine: NORMAL, TIER_0_FAULT_ISOLATED, TIER_1_SILENT_PREBOOST, TIER_2_HUMAN_ALARM |
 
-Tier 2 pages a human only on a healthy DO probe and only on consensus: critical breach persisting at least 2 consecutive ticks, or two healthy probes both below the warn level, or pump closed plus falling DO. The naive baseline pages whenever one raw reading is below a threshold.
+Tier 2 pages a human on consensus (critical breach persisting at least 2 consecutive ticks, two healthy probes both below the warn level, or pump closed plus falling DO). With fail safe critical bypass enabled (default since v0.4.0), an uncorroborated downward crash below the critical threshold pages immediately at 0 tick delay unless an independent physical signal confirms fault or out of water (salinity below 25 PSU, explicit maintenance lockout, confirmed depth loss, or a healthy secondary co located DO probe staying safe). The naive baseline pages whenever one raw reading is below a threshold.
 
 ## 2. Headline before versus after (measured)
 
 | Metric | Naive single probe | 3 Layer Supervisor | Scope |
 |---|---|---|---|
-| Human pages per day, threshold 8.5 mg/L naive | 1.16 | 0.29 | Preore test window, 13.76 days |
-| Human pages per day, threshold 7.0 mg/L naive | 0.44 | 0.29 | Preore test window |
-| Human pages per day, full archive, naive 7.0 | 0.12 | 0.06 | Preore 68.8 days |
+| Human pages per day, threshold 8.5 mg/L naive | 1.16 | 0.51 | Preore test window, 13.76 days |
+| Human pages per day, threshold 7.0 mg/L naive | 0.44 | 0.51 | Preore test window |
+| Human pages per day, full archive, naive 7.0 | 0.12 | 0.13 | Preore 68.8 days |
 | Fault episodes isolated | 0 of 16 (no fault concept) | 16 of 16 (100.0%) | Preore, GIFAS real faults |
 | Silent preemption of dips below 9.63 mg/L | 0 of 26 (reactive) | 18 of 26 (69.2%), 0 human pages | Preore test |
-| Critical episodes below 7.0 mg/L paged | 6 of 6 | 3 of 6 (50.0%, 95 percent Wilson 0.19 to 0.81) | Preore test |
+| Critical episodes below 7.0 mg/L paged | 6 of 6 | 6 of 6 (100.0%, 95 percent Wilson 0.61 to 1.00) | Preore test |
 | Spurious hypoxia pages inside GIFAS labeled faults (naive at 60 percent sat) | 1 | 0 | GIFAS raw 10 minute |
 
-Honest reading: the supervisor removes the nuisance pages that come from probe artefacts and faults, and it adds a silent first response, but it pays for that with paging delay and it misses critical episodes shorter than its persistence rule. Details follow.
+Honest reading: with fail safe critical bypass enabled, the supervisor captures all 6 of 6 Preore test critical episodes below 7.0 mg/L (8 of 8 full archive) at 0 tick delay while keeping 16 of 16 fault isolation, 18 of 26 (69.2%) silent pre boost, and 0 spurious GIFAS air exposure pages. Preore test human pages rise from 0.29 (v0.3.0) to 0.51 per day (6 critical episodes plus 1 dual probe corroborated warning), still well below naive below 8.5 mg/L (1.16 per day) and slightly above naive below 7.0 mg/L (0.44 per day). Caveat: all 8 full archive drops below 7.0 mg/L fall between 08:00 and 11:40 UTC alongside recurring ENTRANCE lift tickets, so distinguishing real hypoxia crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch.
 
 ## 3. Experiment a: Preore real multi sensor faults (20 minute ticks)
 
@@ -46,27 +46,27 @@ Episodes are contiguous ticks of EXIT ODO below a threshold. Supervisor Layer 1 
 
 | Window | Naive below 9.63 per day | Naive below 8.5 per day | Naive below 7.0 per day | Supervisor pages per day | Supervisor tickets per day |
 |---|---|---|---|---|---|
-| Test window (13.8 days) | 1.02 | 1.16 | 0.44 | 0.29 | 0.65 |
-| Full archive (68.8 days) | 0.78 | 0.39 | 0.12 | 0.06 | 0.51 |
+| Test window (13.8 days) | 1.02 | 1.16 | 0.44 | 0.51 | 0.65 |
+| Full archive (68.8 days) | 0.78 | 0.39 | 0.12 | 0.13 | 0.51 |
 
-Test window: 6 critical episodes below 7.0 mg/L (1 single tick, 5 of two or more ticks). Naive pages all 6 including 1 single tick nuisance spike(s). Supervisor paged 3 of 6 (50.0%), 3 of 5 of the multi tick episodes. Pages not matching a critical episode: 1. Page reasons: {'dual_probe_corroborated': 1, 'persist_critical': 3}.
+Test window: 6 critical episodes below 7.0 mg/L (1 single tick, 5 of two or more ticks). Naive pages all 6 including 1 single tick nuisance spike(s). Supervisor paged 6 of 6 (100.0%), 5 of 5 of the multi tick episodes. Pages not matching a critical episode: 1. Page reasons: {'fail_safe_critical_bypass': 6, 'dual_probe_corroborated': 1}.
 
-Full archive: 8 critical episodes below 7.0 mg/L (3 single tick, 5 of two or more ticks). Naive pages all 8 including 3 single tick nuisance spike(s). Supervisor paged 3 of 8 (37.5%), 3 of 5 of the multi tick episodes. Pages not matching a critical episode: 1. Page reasons: {'dual_probe_corroborated': 1, 'persist_critical': 3}.
+Full archive: 8 critical episodes below 7.0 mg/L (3 single tick, 5 of two or more ticks). Naive pages all 8 including 3 single tick nuisance spike(s). Supervisor paged 8 of 8 (100.0%), 5 of 5 of the multi tick episodes. Pages not matching a critical episode: 1. Page reasons: {'fail_safe_critical_bypass': 8, 'dual_probe_corroborated': 1}.
 
 Episode detail (full archive, critical below 7.0 mg/L):
 
 | Start | Ticks | Min DO | Supervisor paged | Offset ticks | Miss reason |
 |---|---|---|---|---|---|
-| 2020/08/05 10:20 UTC | 1 | 6.35 | False | n/a | shorter_than_persistence_rule |
-| 2020/08/12 11:40 UTC | 1 | 6.29 | False | n/a | shorter_than_persistence_rule |
-| 2020/08/28 08:00 UTC | 2 | 5.84 | False | n/a | layer1_isolated_probe |
-| 2020/09/03 11:00 UTC | 1 | 6.61 | False | n/a | shorter_than_persistence_rule |
-| 2020/09/05 08:40 UTC | 2 | 6.71 | True | 1 | n/a |
-| 2020/09/06 10:20 UTC | 2 | 6.20 | False | n/a | layer1_isolated_probe |
-| 2020/09/07 08:20 UTC | 3 | 6.66 | True | 1 | n/a |
-| 2020/09/08 09:20 UTC | 2 | 6.26 | True | 1 | n/a |
+| 2020/08/05 10:20 UTC | 1 | 6.35 | True | 0 | n/a |
+| 2020/08/12 11:40 UTC | 1 | 6.29 | True | 0 | n/a |
+| 2020/08/28 08:00 UTC | 2 | 5.84 | True | 0 | n/a |
+| 2020/09/03 11:00 UTC | 1 | 6.61 | True | 0 | n/a |
+| 2020/09/05 08:40 UTC | 2 | 6.71 | True | 0 | n/a |
+| 2020/09/06 10:20 UTC | 2 | 6.20 | True | 0 | n/a |
+| 2020/09/07 08:20 UTC | 3 | 6.66 | True | 0 | n/a |
+| 2020/09/08 09:20 UTC | 2 | 6.26 | True | 0 | n/a |
 
-Important: these critical episodes are defined only by a threshold on the same probe. All of them fall between 08:00 and 11:40 UTC, the same hours as the recurring ENTRANCE probe lift events, so some may be measurement artefacts rather than real hypoxia. There is no independent welfare ground truth, so capture rate here is agreement with a threshold rule, not with fish outcomes.
+Important: these critical episodes are defined only by a threshold on the same probe. All 8 archive drops below 7.0 mg/L fall between 08:00 and 11:40 UTC alongside recurring ENTRANCE lift tickets, so distinguishing real crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch. There is no independent welfare ground truth, so capture rate here is agreement with a threshold rule, not with fish outcomes.
 
 Tier 1 silent preboost (test window, T1_28M_CQR alpha 0.320):
 
@@ -87,8 +87,8 @@ Caveat: the salinity below 25 PSU rule is the same rule the archive builder used
 
 | Naive and supervisor critical (percent sat) | Naive pages per day | Naive pages inside labeled faults | Supervisor pages per day | Supervisor pages inside labeled faults |
 |---|---|---|---|---|
-| 50 | 0.17 | 2 | 0.11 | 0 |
-| 60 | 0.28 | 1 | 0.20 | 0 |
+| 50 | 0.17 | 2 | 0.16 | 0 |
+| 60 | 0.28 | 1 | 0.25 | 0 |
 | 70 | 0.17 | 1 | 0.15 | 0 |
 
 Hourly `data/paired.parquet` replay (salinity mask flag re injected as an out of range salinity; missing oxygen runs of [99, 6, 3, 4, 434] hours, so the long outage is 434 hours): outages 5 of 5 isolated (per tick recall 98.17%), air exposure 7 of 7 isolated, headline naive pages inside labeled faults 0, supervisor 0.
@@ -113,9 +113,11 @@ Scope limit: the invariance holds for the supervisor given its inputs. The Tier 
 * two_healthy_probes_below_warn_page: True
 * maintenance_flag_suppresses_critical_page: True
 * maintenance_flag_opens_ticket: True
-* jump_to_critical_pages_on_third_low_tick: True
-* gradual_decline_pages_on_second_critical_tick: True
-* single_tick_dip_suppressed: True
+* jump_to_critical_pages_on_first_low_tick: True
+* gradual_decline_pages_on_first_critical_tick: True
+* uncorroborated_single_tick_dip_pages_immediately: True
+* legacy_no_bypass_suppresses_single_tick_dip: True
+* colocated_safe_probe_suppresses_single_probe_crash: True
 
 ## 9. What is verified offline and what still needs physical hardware
 
@@ -139,9 +141,9 @@ This system must not be deployed as an unattended sole safeguard. It still requi
 * Fault labels are hindsight or rule based (EXIT NO3 drift: centred median rule; air exposure: salinity below 25 PSU, the archive builder's own rule). Only outage labels are objective.
 * Only one real drift episode, one real probe death, and one documented air exposure event with full sensors exist. Episode level recall has wide uncertainty.
 * Critical oxygen episodes are threshold defined on the same probe. They may include measurement artefacts. No operator confirmed welfare ground truth.
-* The supervisor pays a paging delay (persistence rule) and misses critical episodes shorter than the persistence rule unless another consensus path fires.
+* With fail_safe_critical_bypass=True (default since v0.4.0), uncorroborated single probe crashes below critical page at 0 tick delay (6 of 6 Preore test, 8 of 8 full archive) unless confirmed by an independent physical signal; distinguishing real crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch.
 * The pump closed plus falling DO path and co located dual probe corroboration are not exercised by any real archive (synthetic unit checks only).
 * Preore ENTRANCE and EXIT probes are not co located, so inlet to outlet differences are not separable from drift except at catastrophic scale.
 * The Tier 1 forecast at origin t is read from a precomputed prediction file. Its causality is inherited from the upstream pipeline.
 
-Files: `results/safety_supervisor_summary.json`, `results/safety_incidents.csv`, `reports/figures/safety_layers_benchmark.png`, `reports/figures/fault_isolation_timeline.png`. Runtime 4.2 seconds.
+Files: `results/safety_supervisor_summary.json`, `results/safety_incidents.csv`, `reports/figures/safety_layers_benchmark.png`, `reports/figures/fault_isolation_timeline.png`. Runtime 4.7 seconds.

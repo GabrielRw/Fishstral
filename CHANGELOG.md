@@ -2,6 +2,22 @@
 
 All notable changes to Fishstral are documented in this file. The format follows Keep a Changelog and uses semantic versioning.
 
+## [0.4.0] (2027-01-01)
+
+Fail safe critical bypass for the three layer safety supervisor (`EXP-014` updated) and dependency free Layer 1 hardware ready PLC interlock module (`EXP-015`, offline hardware emulation).
+
+### Added
+
+* `fail_safe_critical_bypass: bool = True` and `secondary_colocated_probe: str | None = None` in `src/safety/supervisor.py` so uncorroborated single probe step guards or 2 tick persistence never silently blank a downward crash below `critical` (`7.0 mg/L` freshwater, `60%` marine) unless an independent physical signal confirms fault or out of water (`sal < 25 PSU`, explicit maintenance lockout, confirmed depth loss, or a healthy secondary co located DO probe staying safe).
+* Dependency free Python stdlib only PLC interlock module `src/safety/plc_interlock.py` implementing 2oo2 and 1oo2 fail safe voting (`TIER_0_PROBE_DIVERGENCE`, instant `TIER_2_EMERGENCY_INTERLOCK`, and `MAINTENANCE_OVERRIDE` overridden by hardwired trips), CLI verification entrypoint (`python -m src.safety.plc_interlock`), and `results/plc_interlock_verification.json` explicitly tagged `is_offline_hardware_emulation: true`.
+* Studio updates in `web/src/App.tsx` (Simple mode honest safety strip with `6/6` fail safe capture and hardware caveat), `web/src/components/SafetySupervisorPanel.tsx` (`6/6` capture plus compact Layer 1 PLC interlock readiness card labeled offline hardware emulation), and `src/eval/export_web_data.py` bundling `plc_interlock_verification` into `web/public/data/safety_supervisor.json`.
+* Experiment registry update for `EXP-014` and new `EXP-015` (`offline_hardware_emulation`, `scripts/validate_experiments.py` updated to allow status), plain language 3 Layer Safety Supervisor overview in `README.md`, and cold CI unit tests in `tests/test_safety_supervisor.py`.
+
+### Scientific Findings
+
+* **Fail safe critical bypass (`EXP-014`, offline replay)**: Preore test critical capture below `7.0 mg/L` rose from `3/6` (`50.0%`) in `v0.3.0` to **`6/6` (`100.0%`)** at `0` tick delay (full archive `8/8`), while fault isolation stayed **`16/16` (`100.0%`)**, silent Tier 1 pre boost stayed **`18/26` (`69.2%`, `0` human pages)**, and GIFAS air exposure stayed **`0` spurious pages**. Preore test human pages rose from `0.29` to **`0.51` per day** (`6` critical drops plus `1` dual probe corroborated warning), still well below naive `< 8.5 mg/L` (`1.16` per day) and slightly above naive `< 7.0 mg/L` (`0.44` per day). All `8` archive drops below `7.0 mg/L` fall between `08:00` and `11:40 UTC` alongside recurring `ENTRANCE` lifts, so distinguishing real crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch.
+* **Layer 1 PLC interlock readiness (`EXP-015`, offline hardware emulation)**: Passed **`14/14`** deterministic 2oo2/1oo2 voting, divergence isolation, hardwired trip override, single surviving probe fail safe, dual probe loss, and maintenance switch scenarios at `0` tick delay with zero AI gating. Measured CPU latency over `50,000` ticks: **`0.0011 ms/tick` mean**, **`0.0015 ms/tick` p99** (`< 1.0 ms/tick` target).
+
 ## [0.3.0] (2027-01-01)
 
 Real Oman 1 min raw telemetry operational covariate ablation (`EXP-013`) and causal three layer safety supervisor benchmark (`EXP-014`) with honest trade offs and explicit production readiness gaps.
