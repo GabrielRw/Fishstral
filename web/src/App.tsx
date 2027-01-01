@@ -692,7 +692,7 @@ export default function App() {
                   Explore Track 1 replay, Track 2 camera lab, data audit, and pilot protocol.
                 </h3>
                 <p className="text-[13px] text-[var(--ink-secondary)]">
-                  Enable Advanced mode for all 5 datasets, split CQR trigger Pareto frontier, UFFIA feeding appetite, BoostCompTrack 40 s tracking, multi source YOLOv8n v2, 705 entry provenance manifest, and the Dual Track French trout pilot.
+                  Enable Advanced mode for all 5 datasets, split CQR trigger Pareto frontier, UFFIA feeding appetite, BoostCompTrack 40 s tracking, multi source YOLOv8n v2, 708 entry provenance manifest, and the Dual Track French trout pilot.
                 </p>
               </div>
               <Button
