@@ -16,9 +16,18 @@ if str(REPO_ROOT) not in sys.path:
 
 from src.api.server import app
 from src.safety.benchmark_safety import load_iot_ops, load_preore_frame
+from src.safety.plc_interlock import (
+    InterlockState,
+    PlcInterlockConfig,
+    PlcTickInput,
+    benchmark_latency,
+    evaluate_plc_interlock,
+)
 from src.safety.supervisor import (
     CausalSafetySupervisor,
+    State,
     freshwater_raceway_config,
+    marine_cage_config,
     tank_config,
     verify_causal_invariance,
 )
@@ -82,12 +91,188 @@ def test_safety_supervisor_summary_real_fault_isolation_and_honesty() -> None:
     assert faults["odo_pair_false_drift_tickets"] == 0
 
     crit = summary["preore_oxygen"]["test_window"]["critical_episodes"]
-    assert crit["supervisor_captured"] == 3
+    assert crit["supervisor_captured"] == 6
     assert crit["naive_7_0_captured"] == 6
     assert crit["n_episodes"] == 6
+    assert crit["supervisor_page_offset_ticks_mean"] == 0.0
+
+    tw_sup = summary["preore_oxygen"]["test_window"]["supervisor"]
+    assert (
+        tw_sup["human_pages_per_day"]
+        < summary["preore_oxygen"]["test_window"]["naive_alarms"]["8.5"]["alarm_onsets_per_day"]
+    )
+
+    assert head["silent_preemption_rate_supervisor"] > 0.69
+    assert head["gifas_spurious_pages_inside_faults_supervisor"] == 0
 
     gaps = summary["production_readiness_gaps"]
     assert any(g["blocks_99_9_percent_zero_false_alarm_autonomy"] for g in gaps)
+
+
+def test_fail_safe_critical_bypass_cold_ci() -> None:
+    """Uncorroborated downward crashes page at 0 tick delay unless independently confirmed."""
+    from dataclasses import replace
+
+    base_cfg = freshwater_raceway_config()
+    names = [c.name for c in base_cfg.channels]
+
+    def base_row(exit_do: float, ent_do: float = 11.5, ent_depth: float = 0.7) -> dict[str, float]:
+        row = {c: 1.0 for c in names}
+        row["EXIT-ODO"] = exit_do
+        row["ENTRANCE-ODO"] = ent_do
+        row["EXIT-Temp"] = 15.0
+        row["ENTRANCE-Temp"] = 15.0
+        row["EXIT-pH"] = 7.8
+        row["ENTRANCE-pH"] = 7.8
+        row["EXIT-NO3"] = 1.0
+        row["ENTRANCE-NO3"] = 1.0
+        row["EXIT-NH4+"] = 0.5
+        row["ENTRANCE-NH4+"] = 0.5
+        row["EXIT-Cond"] = 140.0
+        row["ENTRANCE-Cond"] = 140.0
+        row["EXIT-Depth"] = 0.7
+        row["ENTRANCE-Depth"] = ent_depth
+        return row
+
+    # Uncorroborated single tick step drop below 7.0 pages immediately with bypass enabled.
+    sup = CausalSafetySupervisor(base_cfg)
+    for i in range(15):
+        sup.update(base_row(9.2 + 0.01 * (i % 3)))
+    crash = sup.update(base_row(6.1))
+    assert crash.state == State.TIER_2
+    assert crash.page_human is True
+    assert crash.reason == "fail_safe_critical_bypass"
+
+    # Legacy bypass disabled suppresses the uncorroborated single tick step drop.
+    sup_off = CausalSafetySupervisor(replace(base_cfg, fail_safe_critical_bypass=False))
+    for i in range(15):
+        sup_off.update(base_row(9.2 + 0.01 * (i % 3)))
+    suppressed = sup_off.update(base_row(6.1))
+    assert suppressed.state == State.TIER_0
+    assert suppressed.page_human is False
+
+    # Explicit maintenance lockout suppresses downward crash.
+    sup_maint = CausalSafetySupervisor(base_cfg)
+    for i in range(15):
+        sup_maint.update(base_row(9.2 + 0.01 * (i % 3)))
+    maint_dec = sup_maint.update(base_row(5.5), maintenance=True)
+    assert maint_dec.state == State.TIER_0
+    assert maint_dec.page_human is False
+
+    # Healthy secondary co located probe staying safe suppresses single probe crash.
+    coloc_cfg = replace(base_cfg, secondary_colocated_probe="ENTRANCE-ODO")
+    sup_coloc = CausalSafetySupervisor(coloc_cfg)
+    for i in range(15):
+        sup_coloc.update(base_row(9.2 + 0.01 * (i % 3), ent_do=10.8 + 0.01 * (i % 3)))
+    coloc_dec = sup_coloc.update(base_row(5.8, ent_do=10.82))
+    assert coloc_dec.state == State.TIER_0
+    assert coloc_dec.page_human is False
+
+    # Marine salinity below 25 PSU confirms air exposure and suppresses crash page.
+    sup_mar = CausalSafetySupervisor(marine_cage_config())
+    for i in range(10):
+        sup_mar.update({"do": 92.0 + 0.1 * (i % 2), "sal": 31.0, "temp": 12.0})
+    air_dec = sup_mar.update({"do": 45.0, "sal": 1.0, "temp": 12.0})
+    assert air_dec.state == State.TIER_0
+    assert air_dec.page_human is False
+
+    # Confirmed depth loss on same probe group suppresses crash page.
+    sup_dep = CausalSafetySupervisor(base_cfg)
+    for i in range(25):
+        sup_dep.update(base_row(9.2 + 0.01 * (i % 3)))
+    dep_row = base_row(5.5)
+    dep_row["EXIT-Depth"] = 0.1
+    dep_dec = sup_dep.update(dep_row)
+    assert dep_dec.state == State.TIER_0
+    assert dep_dec.page_human is False
+
+
+def test_plc_interlock_voting_overrides_and_latency() -> None:
+    """Layer 1 PLC interlock enforces 2oo2/1oo2 voting, hardwired trips, and < 1 ms latency."""
+    cfg = PlcInterlockConfig()
+
+    # Normal dual healthy operation.
+    d_norm = evaluate_plc_interlock(
+        PlcTickInput(9.2, 9.4, True, True, 8.5, True, 6.0, True, False), cfg
+    )
+    assert d_norm.state == InterlockState.NORMAL
+    assert d_norm.emergency_interlock is False
+    assert d_norm.ai_gated is False
+
+    # Dual probe drop triggers instant emergency interlock.
+    d_dual = evaluate_plc_interlock(
+        PlcTickInput(6.5, 6.4, True, True, 8.5, True, 6.0, True, False), cfg
+    )
+    assert d_dual.state == InterlockState.TIER_2_EMERGENCY_INTERLOCK
+    assert d_dual.emergency_interlock is True
+    assert d_dual.delay_ticks == 0
+    assert d_dual.voting_mode == "2oo2_dual_drop"
+
+    # Single probe crash while partner and PLC utilities stay healthy isolates divergence.
+    d_div = evaluate_plc_interlock(
+        PlcTickInput(5.2, 9.4, True, True, 8.5, True, 6.0, True, False), cfg
+    )
+    assert d_div.state == InterlockState.TIER_0_PROBE_DIVERGENCE
+    assert d_div.emergency_interlock is False
+    assert d_div.maintenance_ticket is True
+    assert d_div.suspect_probe == "probe_a"
+
+    # Single surviving probe drop when partner is offline triggers fail safe interlock.
+    d_surv_drop = evaluate_plc_interlock(
+        PlcTickInput(None, 6.6, False, True, 8.5, True, 6.0, True, False), cfg
+    )
+    assert d_surv_drop.state == InterlockState.TIER_2_EMERGENCY_INTERLOCK
+    assert d_surv_drop.emergency_interlock is True
+    assert d_surv_drop.voting_mode == "1oo2_surviving_probe_drop"
+
+    # Single surviving probe safe logs maintenance ticket without emergency alarm.
+    d_surv_safe = evaluate_plc_interlock(
+        PlcTickInput(None, 9.1, False, True, 8.5, True, 6.0, True, False), cfg
+    )
+    assert d_surv_safe.state == InterlockState.TIER_0_PROBE_DIVERGENCE
+    assert d_surv_safe.emergency_interlock is False
+    assert d_surv_safe.maintenance_ticket is True
+
+    # Dual probe loss fails safe to emergency interlock.
+    d_loss = evaluate_plc_interlock(
+        PlcTickInput(None, float("nan"), False, False, 8.5, True, 6.0, True, False), cfg
+    )
+    assert d_loss.state == InterlockState.TIER_2_EMERGENCY_INTERLOCK
+    assert d_loss.voting_mode == "0oo2_dual_probe_loss"
+
+    # Hardwired PLC trips override healthy probes instantly.
+    for trip_scan, expected_trip in (
+        (PlcTickInput(9.5, 9.5, True, True, 0.5, True, 6.0, True, False), "pump_current_drop"),
+        (PlcTickInput(9.5, 9.5, True, True, 8.5, False, 6.0, True, False), "flow_switch_open"),
+        (PlcTickInput(9.5, 9.5, True, True, 8.5, True, 0.9, True, False), "lox_pressure_drop"),
+        (PlcTickInput(9.5, 9.5, True, True, 8.5, True, 6.0, False, False), "aerator_power_loss"),
+    ):
+        d_trip = evaluate_plc_interlock(trip_scan, cfg)
+        assert d_trip.state == InterlockState.TIER_2_EMERGENCY_INTERLOCK
+        assert expected_trip in d_trip.active_trips
+        assert d_trip.delay_ticks == 0
+
+    # Maintenance switch suppresses probe lift but NOT hardwired utility trips.
+    d_maint = evaluate_plc_interlock(
+        PlcTickInput(1.0, 1.2, True, True, 8.5, True, 6.0, True, True), cfg
+    )
+    assert d_maint.state == InterlockState.MAINTENANCE_OVERRIDE
+    assert d_maint.emergency_interlock is False
+    assert d_maint.maintenance_ticket is True
+
+    d_maint_trip = evaluate_plc_interlock(
+        PlcTickInput(9.5, 9.5, True, True, 8.5, False, 6.0, True, True), cfg
+    )
+    assert d_maint_trip.state == InterlockState.TIER_2_EMERGENCY_INTERLOCK
+    assert "flow_switch_open" in d_maint_trip.active_trips
+
+    # Verification JSON artifact and sub millisecond latency benchmark.
+    lat = benchmark_latency(n_ticks=5_000)
+    assert lat["passed_under_1ms_p99"] is True
+    plc_json = json.loads((RESULTS_DIR / "plc_interlock_verification.json").read_text("utf-8"))
+    assert plc_json["experiment"] == "EXP-015"
+    assert plc_json["is_offline_hardware_emulation"] is True
+    assert plc_json["overall_passed"] is True
 
 
 def test_iot_1min_ops_parquet_schema_cadence_and_flags() -> None:
@@ -126,6 +311,8 @@ def test_exported_safety_bundle_and_manifest_count() -> None:
     provenance = json.loads((WEB_DATA_DIR / "provenance.json").read_text("utf-8"))
 
     assert bundle["is_offline_replay"] is True
+    assert bundle["is_offline_hardware_emulation"] is True
+    assert bundle["plc_interlock_verification"]["experiment"] == "EXP-015"
     assert bundle["is_synthetic"] is False
     assert bundle["oxygen_reconstructed"] is False
     assert bundle["incident_count"] == len(bundle["incidents"])

@@ -2,14 +2,16 @@
   "status": "ok",
   "experiment": "EXP-014",
   "companion_experiment": "EXP-013",
+  "plc_experiment": "EXP-015",
   "is_offline_replay": true,
+  "is_offline_hardware_emulation": true,
   "is_synthetic": false,
   "oxygen_reconstructed": false,
-  "exported_utc": "2027-01-01T19:50:25Z",
+  "exported_utc": "2027-01-01T20:09:44Z",
   "summary": {
     "experiment": "EXP-014",
     "name": "three_layer_causal_safety_supervisor",
-    "generated_utc": "2027-01-01T19:49:09Z",
+    "generated_utc": "2027-01-01T20:09:42Z",
     "is_offline_replay": true,
     "disclaimer": "Offline replay on real archives. Not closed loop physical validation. No claim of 99 percent recall with zero false alarms is made or supported.",
     "configs": {
@@ -18,6 +20,7 @@
         "critical_mg_l": 7.0,
         "warn_mg_l": 8.5,
         "critical_ticks": 2,
+        "fail_safe_critical_bypass": true,
         "tier1_threshold_mg_l": 9.63,
         "forecast": "T1_28M_CQR alpha 0.320 at val budget 1.5 false alerts per day",
         "pairs": [
@@ -180,12 +183,12 @@
           }
         },
         "supervisor": {
-          "human_page_onsets": 4,
-          "human_pages_per_day": 0.0581348405329027,
-          "page_ticks": 11,
+          "human_page_onsets": 9,
+          "human_pages_per_day": 0.1308033911990311,
+          "page_ticks": 25,
           "page_reasons": {
-            "dual_probe_corroborated": 1,
-            "persist_critical": 3
+            "fail_safe_critical_bypass": 8,
+            "dual_probe_corroborated": 1
           },
           "pages_not_matching_a_critical_episode": 1,
           "do_probe_isolated_ticks": 9,
@@ -197,17 +200,17 @@
           "n_episodes": 8,
           "n_episodes_2plus_ticks": 5,
           "n_single_tick_episodes": 3,
-          "supervisor_captured": 3,
-          "supervisor_capture_rate": 0.375,
+          "supervisor_captured": 8,
+          "supervisor_capture_rate": 1.0,
           "supervisor_capture_ci95": [
-            0.13684175946152105,
-            0.6942621454161981
+            0.6755843804891231,
+            1.0
           ],
-          "supervisor_captured_among_2plus_ticks": 3,
+          "supervisor_captured_among_2plus_ticks": 5,
           "naive_7_0_captured": 8,
           "naive_7_0_capture_rate": 1.0,
           "naive_7_0_single_tick_pages": 3,
-          "supervisor_page_offset_ticks_mean": 1.0,
+          "supervisor_page_offset_ticks_mean": 0.0,
           "episodes": [
             {
               "start_tick": 2505,
@@ -217,9 +220,9 @@
               "n_ticks": 1,
               "min_do_mg_l": 6.35,
               "naive_7_0_first_page_offset_ticks": 0,
-              "supervisor_paged": false,
-              "supervisor_page_offset_ticks": null,
-              "supervisor_miss_reason": "shorter_than_persistence_rule"
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 0,
+              "supervisor_miss_reason": ""
             },
             {
               "start_tick": 3013,
@@ -229,9 +232,9 @@
               "n_ticks": 1,
               "min_do_mg_l": 6.29,
               "naive_7_0_first_page_offset_ticks": 0,
-              "supervisor_paged": false,
-              "supervisor_page_offset_ticks": null,
-              "supervisor_miss_reason": "shorter_than_persistence_rule"
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 0,
+              "supervisor_miss_reason": ""
             },
             {
               "start_tick": 4154,
@@ -241,9 +244,9 @@
               "n_ticks": 2,
               "min_do_mg_l": 5.84,
               "naive_7_0_first_page_offset_ticks": 0,
-              "supervisor_paged": false,
-              "supervisor_page_offset_ticks": null,
-              "supervisor_miss_reason": "layer1_isolated_probe"
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 0,
+              "supervisor_miss_reason": ""
             },
             {
               "start_tick": 4595,
@@ -253,9 +256,9 @@
               "n_ticks": 1,
               "min_do_mg_l": 6.61,
               "naive_7_0_first_page_offset_ticks": 0,
-              "supervisor_paged": false,
-              "supervisor_page_offset_ticks": null,
-              "supervisor_miss_reason": "shorter_than_persistence_rule"
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 0,
+              "supervisor_miss_reason": ""
             },
             {
               "start_tick": 4732,
@@ -266,7 +269,7 @@
               "min_do_mg_l": 6.71,
               "naive_7_0_first_page_offset_ticks": 0,
               "supervisor_paged": true,
-              "supervisor_page_offset_ticks": 1,
+              "supervisor_page_offset_ticks": 0,
               "supervisor_miss_reason": ""
             },
             {
@@ -277,9 +280,9 @@
               "n_ticks": 2,
               "min_do_mg_l": 6.2,
               "naive_7_0_first_page_offset_ticks": 0,
-              "supervisor_paged": false,
-              "supervisor_page_offset_ticks": null,
-              "supervisor_miss_reason": "layer1_isolated_probe"
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 0,
+              "supervisor_miss_reason": ""
             },
             {
               "start_tick": 4875,
@@ -290,7 +293,7 @@
               "min_do_mg_l": 6.66,
               "naive_7_0_first_page_offset_ticks": 0,
               "supervisor_paged": true,
-              "supervisor_page_offset_ticks": 1,
+              "supervisor_page_offset_ticks": 0,
               "supervisor_miss_reason": ""
             },
             {
@@ -302,7 +305,7 @@
               "min_do_mg_l": 6.26,
               "naive_7_0_first_page_offset_ticks": 0,
               "supervisor_paged": true,
-              "supervisor_page_offset_ticks": 1,
+              "supervisor_page_offset_ticks": 0,
               "supervisor_miss_reason": ""
             }
           ]
@@ -337,12 +340,12 @@
           }
         },
         "supervisor": {
-          "human_page_onsets": 4,
-          "human_pages_per_day": 0.29061553985872857,
-          "page_ticks": 11,
+          "human_page_onsets": 7,
+          "human_pages_per_day": 0.508577194752775,
+          "page_ticks": 22,
           "page_reasons": {
-            "dual_probe_corroborated": 1,
-            "persist_critical": 3
+            "fail_safe_critical_bypass": 6,
+            "dual_probe_corroborated": 1
           },
           "pages_not_matching_a_critical_episode": 1,
           "do_probe_isolated_ticks": 7,
@@ -354,17 +357,17 @@
           "n_episodes": 6,
           "n_episodes_2plus_ticks": 5,
           "n_single_tick_episodes": 1,
-          "supervisor_captured": 3,
-          "supervisor_capture_rate": 0.5,
+          "supervisor_captured": 6,
+          "supervisor_capture_rate": 1.0,
           "supervisor_capture_ci95": [
-            0.18761280689940868,
-            0.8123871931005913
+            0.6096569663469354,
+            0.9999999999999999
           ],
-          "supervisor_captured_among_2plus_ticks": 3,
+          "supervisor_captured_among_2plus_ticks": 5,
           "naive_7_0_captured": 6,
           "naive_7_0_capture_rate": 1.0,
           "naive_7_0_single_tick_pages": 1,
-          "supervisor_page_offset_ticks_mean": 1.0,
+          "supervisor_page_offset_ticks_mean": 0.0,
           "episodes": [
             {
               "start_tick": 4154,
@@ -374,9 +377,9 @@
               "n_ticks": 2,
               "min_do_mg_l": 5.84,
               "naive_7_0_first_page_offset_ticks": 0,
-              "supervisor_paged": false,
-              "supervisor_page_offset_ticks": null,
-              "supervisor_miss_reason": "layer1_isolated_probe"
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 0,
+              "supervisor_miss_reason": ""
             },
             {
               "start_tick": 4595,
@@ -386,9 +389,9 @@
               "n_ticks": 1,
               "min_do_mg_l": 6.61,
               "naive_7_0_first_page_offset_ticks": 0,
-              "supervisor_paged": false,
-              "supervisor_page_offset_ticks": null,
-              "supervisor_miss_reason": "shorter_than_persistence_rule"
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 0,
+              "supervisor_miss_reason": ""
             },
             {
               "start_tick": 4732,
@@ -399,7 +402,7 @@
               "min_do_mg_l": 6.71,
               "naive_7_0_first_page_offset_ticks": 0,
               "supervisor_paged": true,
-              "supervisor_page_offset_ticks": 1,
+              "supervisor_page_offset_ticks": 0,
               "supervisor_miss_reason": ""
             },
             {
@@ -410,9 +413,9 @@
               "n_ticks": 2,
               "min_do_mg_l": 6.2,
               "naive_7_0_first_page_offset_ticks": 0,
-              "supervisor_paged": false,
-              "supervisor_page_offset_ticks": null,
-              "supervisor_miss_reason": "layer1_isolated_probe"
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 0,
+              "supervisor_miss_reason": ""
             },
             {
               "start_tick": 4875,
@@ -423,7 +426,7 @@
               "min_do_mg_l": 6.66,
               "naive_7_0_first_page_offset_ticks": 0,
               "supervisor_paged": true,
-              "supervisor_page_offset_ticks": 1,
+              "supervisor_page_offset_ticks": 0,
               "supervisor_miss_reason": ""
             },
             {
@@ -435,7 +438,7 @@
               "min_do_mg_l": 6.26,
               "naive_7_0_first_page_offset_ticks": 0,
               "supervisor_paged": true,
-              "supervisor_page_offset_ticks": 1,
+              "supervisor_page_offset_ticks": 0,
               "supervisor_miss_reason": ""
             }
           ]
@@ -476,7 +479,7 @@
             "preemption_rate": 0.6923076923076923,
             "mean_lead_min": 53.333333333333336,
             "median_lead_min": 40.0,
-            "n_triggers": 350,
+            "n_triggers": 352,
             "n_false_alerts": 16,
             "false_alerts_per_day": 1.1624621594349143
           },
@@ -484,7 +487,7 @@
             0.5001138848576876,
             0.8349887906020732
           ],
-          "silent_tier1_ticks": 339,
+          "silent_tier1_ticks": 330,
           "human_pages_from_tier1": 0,
           "naive_reactive_preemption_rate": 0.0
         },
@@ -518,7 +521,7 @@
             "preemption_rate": 0.4444444444444444,
             "mean_lead_min": 62.5,
             "median_lead_min": 40.0,
-            "n_triggers": 64,
+            "n_triggers": 69,
             "n_false_alerts": 7,
             "false_alerts_per_day": 0.508577194752775
           },
@@ -526,7 +529,7 @@
             0.24559231101389126,
             0.6628393057174837
           ],
-          "silent_tier1_ticks": 53,
+          "silent_tier1_ticks": 47,
           "human_pages_from_tier1": 0,
           "naive_reactive_preemption_rate": 0.0
         }
@@ -720,8 +723,8 @@
             "naive_page_onsets": 23,
             "naive_pages_per_day": 0.17148182665424044,
             "naive_pages_inside_labeled_faults": 2,
-            "supervisor_page_onsets": 15,
-            "supervisor_pages_per_day": 0.11183597390493942,
+            "supervisor_page_onsets": 21,
+            "supervisor_pages_per_day": 0.1565703634669152,
             "supervisor_pages_inside_labeled_faults": 0
           },
           "60": {
@@ -729,8 +732,8 @@
             "naive_page_onsets": 37,
             "naive_pages_per_day": 0.27586206896551724,
             "naive_pages_inside_labeled_faults": 1,
-            "supervisor_page_onsets": 27,
-            "supervisor_pages_per_day": 0.20130475302889095,
+            "supervisor_page_onsets": 33,
+            "supervisor_pages_per_day": 0.24603914259086673,
             "supervisor_pages_inside_labeled_faults": 0
           },
           "70": {
@@ -749,11 +752,11 @@
           "naive_page_onsets": 37,
           "naive_pages_per_day": 0.27586206896551724,
           "naive_pages_inside_labeled_faults": 1,
-          "supervisor_page_onsets": 27,
-          "supervisor_pages_per_day": 0.20130475302889095,
+          "supervisor_page_onsets": 33,
+          "supervisor_pages_per_day": 0.24603914259086673,
           "supervisor_pages_inside_labeled_faults": 0
         },
-        "human_pages_total_supervisor": 27,
+        "human_pages_total_supervisor": 33,
         "maintenance_tickets": 32,
         "maintenance_tickets_per_day": 0.2385834109972041,
         "tickets_by_channel_kind": {
@@ -934,8 +937,8 @@
             "naive_page_onsets": 10,
             "naive_pages_per_day": 0.07453416149068323,
             "naive_pages_inside_labeled_faults": 1,
-            "supervisor_page_onsets": 7,
-            "supervisor_pages_per_day": 0.052173913043478265,
+            "supervisor_page_onsets": 8,
+            "supervisor_pages_per_day": 0.05962732919254659,
             "supervisor_pages_inside_labeled_faults": 0
           },
           "60": {
@@ -943,8 +946,8 @@
             "naive_page_onsets": 16,
             "naive_pages_per_day": 0.11925465838509318,
             "naive_pages_inside_labeled_faults": 0,
-            "supervisor_page_onsets": 9,
-            "supervisor_pages_per_day": 0.06708074534161491,
+            "supervisor_page_onsets": 15,
+            "supervisor_pages_per_day": 0.11180124223602485,
             "supervisor_pages_inside_labeled_faults": 0
           },
           "70": {
@@ -952,8 +955,8 @@
             "naive_page_onsets": 15,
             "naive_pages_per_day": 0.11180124223602485,
             "naive_pages_inside_labeled_faults": 0,
-            "supervisor_page_onsets": 15,
-            "supervisor_pages_per_day": 0.11180124223602485,
+            "supervisor_page_onsets": 12,
+            "supervisor_pages_per_day": 0.08944099378881988,
             "supervisor_pages_inside_labeled_faults": 0
           }
         },
@@ -963,11 +966,11 @@
           "naive_page_onsets": 16,
           "naive_pages_per_day": 0.11925465838509318,
           "naive_pages_inside_labeled_faults": 0,
-          "supervisor_page_onsets": 9,
-          "supervisor_pages_per_day": 0.06708074534161491,
+          "supervisor_page_onsets": 15,
+          "supervisor_pages_per_day": 0.11180124223602485,
           "supervisor_pages_inside_labeled_faults": 0
         },
-        "human_pages_total_supervisor": 9,
+        "human_pages_total_supervisor": 15,
         "maintenance_tickets": 21,
         "maintenance_tickets_per_day": 0.1565217391304348,
         "tickets_by_channel_kind": {
@@ -1119,10 +1122,10 @@
       "naive_fault_isolation_recall": 0.0,
       "human_pages_per_day_test_naive_8_5": 1.1624621594349143,
       "human_pages_per_day_test_naive_7_0": 0.43592330978809285,
-      "human_pages_per_day_test_supervisor": 0.29061553985872857,
+      "human_pages_per_day_test_supervisor": 0.508577194752775,
       "silent_preemption_rate_supervisor": 0.6923076923076923,
       "silent_preemption_rate_naive": 0.0,
-      "critical_capture_supervisor_test": 0.5,
+      "critical_capture_supervisor_test": 1.0,
       "critical_capture_naive_test": 1.0,
       "gifas_spurious_pages_inside_faults_naive": 1,
       "gifas_spurious_pages_inside_faults_supervisor": 0
@@ -1177,9 +1180,11 @@
       "two_healthy_probes_below_warn_page": true,
       "maintenance_flag_suppresses_critical_page": true,
       "maintenance_flag_opens_ticket": true,
-      "jump_to_critical_pages_on_third_low_tick": true,
-      "gradual_decline_pages_on_second_critical_tick": true,
-      "single_tick_dip_suppressed": true
+      "jump_to_critical_pages_on_first_low_tick": true,
+      "gradual_decline_pages_on_first_critical_tick": true,
+      "uncorroborated_single_tick_dip_pages_immediately": true,
+      "legacy_no_bypass_suppresses_single_tick_dip": true,
+      "colocated_safe_probe_suppresses_single_probe_crash": true
     },
     "production_readiness_gaps": [
       {
@@ -1245,12 +1250,12 @@
       "Fault labels are hindsight or rule based (EXIT NO3 drift: centred median rule; air exposure: salinity below 25 PSU, the archive builder's own rule). Only outage labels are objective.",
       "Only one real drift episode, one real probe death, and one documented air exposure event with full sensors exist. Episode level recall has wide uncertainty.",
       "Critical oxygen episodes are threshold defined on the same probe. They may include measurement artefacts. No operator confirmed welfare ground truth.",
-      "The supervisor pays a paging delay (persistence rule) and misses critical episodes shorter than the persistence rule unless another consensus path fires.",
+      "With fail_safe_critical_bypass=True (default since v0.4.0), uncorroborated single probe crashes below critical page at 0 tick delay (6 of 6 Preore test, 8 of 8 full archive) unless confirmed by an independent physical signal; distinguishing real crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch.",
       "The pump closed plus falling DO path and co located dual probe corroboration are not exercised by any real archive (synthetic unit checks only).",
       "Preore ENTRANCE and EXIT probes are not co located, so inlet to outlet differences are not separable from drift except at catastrophic scale.",
       "The Tier 1 forecast at origin t is read from a precomputed prediction file. Its causality is inherited from the upstream pipeline."
     ],
-    "runtime_seconds": 4.209033012390137
+    "runtime_seconds": 4.681185007095337
   },
   "incidents": [
     {
@@ -1263,7 +1268,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 10.0,
+      "latency_ticks": 10,
       "notes": "label is hindsight; naive single probe alarm has no fault concept"
     },
     {
@@ -1276,7 +1281,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "heartbeat loss while EXIT-ODO kept reporting"
     },
     {
@@ -1289,7 +1294,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
     },
     {
@@ -1302,7 +1307,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "stale_or_outage; depth_loss_corroborated=False; flatline>=12"
     },
     {
@@ -1315,7 +1320,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
     },
     {
@@ -1328,7 +1333,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.119)"
     },
     {
@@ -1341,7 +1346,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
     },
     {
@@ -1354,7 +1359,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.122)"
     },
     {
@@ -1367,7 +1372,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
     },
     {
@@ -1380,7 +1385,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.109)"
     },
     {
@@ -1393,7 +1398,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
     },
     {
@@ -1406,7 +1411,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.101)"
     },
     {
@@ -1419,7 +1424,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
     },
     {
@@ -1432,7 +1437,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.140)"
     },
     {
@@ -1445,7 +1450,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>4.0"
     },
     {
@@ -1458,7 +1463,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
     },
     {
@@ -1471,7 +1476,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>4.0"
     },
     {
@@ -1484,7 +1489,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.136)"
     },
     {
@@ -1497,7 +1502,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
     },
     {
@@ -1510,7 +1515,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
     },
     {
@@ -1523,7 +1528,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.148)"
     },
     {
@@ -1536,7 +1541,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
     },
     {
@@ -1549,7 +1554,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
     },
     {
@@ -1560,10 +1565,10 @@
       "end_utc": "2020-08-05T10:20:00Z",
       "n_ticks": 1,
       "naive_detected": true,
-      "supervisor_detected": false,
-      "supervisor_page": false,
-      "latency_ticks": null,
-      "notes": "min 6.35 mg/L; miss reason: shorter_than_persistence_rule"
+      "supervisor_detected": true,
+      "supervisor_page": true,
+      "latency_ticks": 0,
+      "notes": "min 6.35 mg/L; miss reason: n/a"
     },
     {
       "dataset": "preore_20min",
@@ -1573,10 +1578,10 @@
       "end_utc": "2020-08-12T11:40:00Z",
       "n_ticks": 1,
       "naive_detected": true,
-      "supervisor_detected": false,
-      "supervisor_page": false,
-      "latency_ticks": null,
-      "notes": "min 6.29 mg/L; miss reason: shorter_than_persistence_rule"
+      "supervisor_detected": true,
+      "supervisor_page": true,
+      "latency_ticks": 0,
+      "notes": "min 6.29 mg/L; miss reason: n/a"
     },
     {
       "dataset": "preore_20min",
@@ -1586,10 +1591,10 @@
       "end_utc": "2020-08-28T08:20:00Z",
       "n_ticks": 2,
       "naive_detected": true,
-      "supervisor_detected": false,
-      "supervisor_page": false,
-      "latency_ticks": null,
-      "notes": "min 5.84 mg/L; miss reason: layer1_isolated_probe"
+      "supervisor_detected": true,
+      "supervisor_page": true,
+      "latency_ticks": 0,
+      "notes": "min 5.84 mg/L; miss reason: n/a"
     },
     {
       "dataset": "preore_20min",
@@ -1599,10 +1604,10 @@
       "end_utc": "2020-09-03T11:00:00Z",
       "n_ticks": 1,
       "naive_detected": true,
-      "supervisor_detected": false,
-      "supervisor_page": false,
-      "latency_ticks": null,
-      "notes": "min 6.61 mg/L; miss reason: shorter_than_persistence_rule"
+      "supervisor_detected": true,
+      "supervisor_page": true,
+      "latency_ticks": 0,
+      "notes": "min 6.61 mg/L; miss reason: n/a"
     },
     {
       "dataset": "preore_20min",
@@ -1614,7 +1619,7 @@
       "naive_detected": true,
       "supervisor_detected": true,
       "supervisor_page": true,
-      "latency_ticks": 1.0,
+      "latency_ticks": 0,
       "notes": "min 6.71 mg/L; miss reason: n/a"
     },
     {
@@ -1625,10 +1630,10 @@
       "end_utc": "2020-09-06T10:40:00Z",
       "n_ticks": 2,
       "naive_detected": true,
-      "supervisor_detected": false,
-      "supervisor_page": false,
-      "latency_ticks": null,
-      "notes": "min 6.20 mg/L; miss reason: layer1_isolated_probe"
+      "supervisor_detected": true,
+      "supervisor_page": true,
+      "latency_ticks": 0,
+      "notes": "min 6.20 mg/L; miss reason: n/a"
     },
     {
       "dataset": "preore_20min",
@@ -1640,7 +1645,7 @@
       "naive_detected": true,
       "supervisor_detected": true,
       "supervisor_page": true,
-      "latency_ticks": 1.0,
+      "latency_ticks": 0,
       "notes": "min 6.66 mg/L; miss reason: n/a"
     },
     {
@@ -1653,7 +1658,7 @@
       "naive_detected": true,
       "supervisor_detected": true,
       "supervisor_page": true,
-      "latency_ticks": 1.0,
+      "latency_ticks": 0,
       "notes": "min 6.26 mg/L; miss reason: n/a"
     },
     {
@@ -1666,7 +1671,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "594/596 ticks isolated"
     },
     {
@@ -1679,7 +1684,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "36/38 ticks isolated"
     },
     {
@@ -1692,7 +1697,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "20/22 ticks isolated"
     },
     {
@@ -1705,7 +1710,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "1/3 ticks isolated"
     },
     {
@@ -1718,7 +1723,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "27/29 ticks isolated"
     },
     {
@@ -1731,7 +1736,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "11/13 ticks isolated"
     },
     {
@@ -1744,7 +1749,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "2606/2608 ticks isolated"
     },
     {
@@ -1757,7 +1762,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "5/5 ticks isolated"
     },
     {
@@ -1770,7 +1775,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "1/1 ticks isolated"
     },
     {
@@ -1783,7 +1788,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "1/1 ticks isolated"
     },
     {
@@ -1796,7 +1801,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "1/1 ticks isolated"
     },
     {
@@ -1809,7 +1814,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "1/1 ticks isolated"
     },
     {
@@ -1822,7 +1827,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "11/11 ticks isolated"
     },
     {
@@ -1835,7 +1840,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "286/286 ticks isolated"
     },
     {
@@ -1848,7 +1853,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "97/99 ticks isolated"
     },
     {
@@ -1861,7 +1866,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "4/6 ticks isolated"
     },
     {
@@ -1874,7 +1879,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "1/3 ticks isolated"
     },
     {
@@ -1887,7 +1892,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "2/4 ticks isolated"
     },
     {
@@ -1900,7 +1905,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 2.0,
+      "latency_ticks": 2,
       "notes": "432/434 ticks isolated"
     },
     {
@@ -1913,7 +1918,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "2/2 ticks isolated"
     },
     {
@@ -1926,7 +1931,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "1/1 ticks isolated"
     },
     {
@@ -1939,7 +1944,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "1/1 ticks isolated"
     },
     {
@@ -1952,7 +1957,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "1/1 ticks isolated"
     },
     {
@@ -1965,7 +1970,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "1/1 ticks isolated"
     },
     {
@@ -1978,7 +1983,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "2/2 ticks isolated"
     },
     {
@@ -1991,7 +1996,7 @@
       "naive_detected": false,
       "supervisor_detected": true,
       "supervisor_page": false,
-      "latency_ticks": 0.0,
+      "latency_ticks": 0,
       "notes": "48/48 ticks isolated"
     }
   ],
@@ -3298,6 +3303,241 @@
       "oxygen_reconstructed": false
     },
     "verdict_text": "No supported operational lift. Operational covariates are not helpful: the XGBoost with_ops model is significantly worse than sensor_only at horizons [5, 15, 30] min, and the Timestral differences are not distinguishable from zero. T1_5M sensor minus with_ops differs by at most 0.0009 mg/L in absolute mean, with supported lift at: none; harmful at: none. The flags only XGBoost variant is significant at: none. The likely cause of the full X_res with_ops harm is the three mins_since_* features, which drift monotonically and partly leave the training range in val and test, so trees cannot extrapolate them (the recency only variant is the worst). Only 1 feeding window and 19 water change windows fall in the test split (2 real events), and pump closed, maintenance and aerator incident flags are constant zero in the whole segment, so the design has very low power to detect event effects. This is a null or negative finding for this dataset, not evidence that operational events never matter."
+  },
+  "plc_interlock_verification": {
+    "experiment": "EXP-015",
+    "name": "plc_interlock_offline_hardware_emulation",
+    "generated_utc": "2027-01-01T20:09:43Z",
+    "is_offline_hardware_emulation": true,
+    "stdlib_only": true,
+    "ai_gated": false,
+    "disclaimer": "Offline deterministic hardware emulation only. Verified in software with Python stdlib. Not yet wired to physical 1 s PLC switches, pump current transducers, LOX pressure gauges, or co located dual DO probes on a live trout farm.",
+    "config": {
+      "critical_do_mg_l": 7.0,
+      "divergence_mg_l": 2.0,
+      "min_pump_current_amps": 2.0,
+      "min_lox_pressure_bar": 1.5,
+      "probe_min_mg_l": 0.0,
+      "probe_max_mg_l": 25.0
+    },
+    "maintenance_switch_semantics": "When maintenance_switch_on is True and all hardwired PLC utilities remain healthy, probe alarms are suppressed (MAINTENANCE_OVERRIDE) with a maintenance ticket so probe cleaning causes zero emergency alarms. Hardwired PLC trips (pump current drop, flow switch open, LOX pressure drop, aerator power loss) ALWAYS override maintenance mode with 0 tick delay.",
+    "scenarios_total": 14,
+    "scenarios_passed": 14,
+    "all_scenarios_passed": true,
+    "scenarios": [
+      {
+        "scenario": "normal_dual_healthy",
+        "expected_state": "NORMAL",
+        "actual_state": "NORMAL",
+        "emergency_interlock": false,
+        "maintenance_ticket": false,
+        "voting_mode": "2oo2_healthy",
+        "active_trips": [],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "dual_probe_critical_drop",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": false,
+        "voting_mode": "2oo2_dual_drop",
+        "active_trips": [
+          "dual_probe_critical"
+        ],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "single_probe_crash_divergent_partner_healthy",
+        "expected_state": "TIER_0_PROBE_DIVERGENCE",
+        "actual_state": "TIER_0_PROBE_DIVERGENCE",
+        "emergency_interlock": false,
+        "maintenance_ticket": true,
+        "voting_mode": "2oo2_divergence_isolated",
+        "active_trips": [],
+        "suspect_probe": "probe_a",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "dual_probe_safe_drift_detected",
+        "expected_state": "TIER_0_PROBE_DIVERGENCE",
+        "actual_state": "TIER_0_PROBE_DIVERGENCE",
+        "emergency_interlock": false,
+        "maintenance_ticket": true,
+        "voting_mode": "2oo2_drift_warning",
+        "active_trips": [],
+        "suspect_probe": "unknown_drift",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "borderline_critical_agreement_fail_safe",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": false,
+        "voting_mode": "1oo2_borderline_critical",
+        "active_trips": [
+          "borderline_critical_agreement"
+        ],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "single_surviving_probe_safe_partner_offline",
+        "expected_state": "TIER_0_PROBE_DIVERGENCE",
+        "actual_state": "TIER_0_PROBE_DIVERGENCE",
+        "emergency_interlock": false,
+        "maintenance_ticket": true,
+        "voting_mode": "1oo2_degraded_safe",
+        "active_trips": [],
+        "suspect_probe": "probe_b",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "single_surviving_probe_critical_drop",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": true,
+        "voting_mode": "1oo2_surviving_probe_drop",
+        "active_trips": [
+          "single_surviving_probe_critical"
+        ],
+        "suspect_probe": "probe_b",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "dual_probe_total_loss_fail_safe",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": true,
+        "voting_mode": "0oo2_dual_probe_loss",
+        "active_trips": [
+          "dual_probe_offline"
+        ],
+        "suspect_probe": "both_probes",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "pump_current_drop_hardwired_trip",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": false,
+        "voting_mode": "hardwired_trip",
+        "active_trips": [
+          "pump_current_drop"
+        ],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "flow_switch_open_hardwired_trip",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": false,
+        "voting_mode": "hardwired_trip",
+        "active_trips": [
+          "flow_switch_open"
+        ],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "lox_pressure_drop_hardwired_trip",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": false,
+        "voting_mode": "hardwired_trip",
+        "active_trips": [
+          "lox_pressure_drop"
+        ],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "aerator_power_loss_hardwired_trip",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": false,
+        "voting_mode": "hardwired_trip",
+        "active_trips": [
+          "aerator_power_loss"
+        ],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "maintenance_switch_suppresses_probe_lift",
+        "expected_state": "MAINTENANCE_OVERRIDE",
+        "actual_state": "MAINTENANCE_OVERRIDE",
+        "emergency_interlock": false,
+        "maintenance_ticket": true,
+        "voting_mode": "maintenance_switch",
+        "active_trips": [],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "hardwired_trip_overrides_maintenance_switch",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": false,
+        "voting_mode": "hardwired_trip",
+        "active_trips": [
+          "flow_switch_open"
+        ],
+        "suspect_probe": null,
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      }
+    ],
+    "latency_benchmark": {
+      "n_ticks": 50000,
+      "total_elapsed_ms": 59.504,
+      "mean_ms_per_tick": 0.001116,
+      "p50_ms_per_tick": 0.001125,
+      "p95_ms_per_tick": 0.001292,
+      "p99_ms_per_tick": 0.001542,
+      "max_ms_per_tick": 0.146166,
+      "target_ms_per_tick": 1.0,
+      "passed_under_1ms_p99": true
+    },
+    "overall_passed": true
   },
   "production_readiness_gaps": [
     {

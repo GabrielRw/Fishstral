@@ -781,11 +781,22 @@ def _build_safety_supervisor_payload(results_dir: Path, exported_utc: str) -> di
         if ablation_block.get(flag) is not False:
             raise ValueError(f"iot_ops_ablation_summary.json must declare {flag}: false")
 
+    plc_path = results_dir / "plc_interlock_verification.json"
+    plc_verification = _load_json(plc_path)
+    if plc_verification and plc_verification.get("is_offline_hardware_emulation") is not True:
+        raise ValueError(
+            "plc_interlock_verification.json must declare is_offline_hardware_emulation: true"
+        )
+
     return {
         "status": "ok",
         "experiment": "EXP-014",
         "companion_experiment": "EXP-013",
+        "plc_experiment": "EXP-015",
         "is_offline_replay": True,
+        "is_offline_hardware_emulation": bool(
+            plc_verification.get("is_offline_hardware_emulation", False)
+        ),
         "is_synthetic": False,
         "oxygen_reconstructed": False,
         "exported_utc": exported_utc,
@@ -793,6 +804,7 @@ def _build_safety_supervisor_payload(results_dir: Path, exported_utc: str) -> di
         "incidents": incidents,
         "incident_count": len(incidents),
         "iot_ops_ablation": ablation,
+        "plc_interlock_verification": plc_verification or None,
         "production_readiness_gaps": summary.get("production_readiness_gaps") or [],
     }
 

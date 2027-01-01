@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Layers, ShieldAlert, ShieldCheck, Wrench } from 'lucide-react';
+import { Cpu, Layers, ShieldAlert, ShieldCheck, Wrench } from 'lucide-react';
 import type {
   IotOpsComparison,
   ProductionReadinessGap,
@@ -82,8 +82,8 @@ const ARCHITECTURE_LAYERS = [
   {
     id: 'layer3',
     badge: 'Layer 3',
-    title: 'Silent pre boost and multi signal human alarm.',
-    body: 'The calibrated forecast triggers a quiet pre emptive boost. Humans are paged only on persistent or corroborated critical oxygen, never on an isolated probe.',
+    title: 'Silent pre boost and fail safe human alarm.',
+    body: 'The calibrated forecast triggers a quiet pre emptive boost. Uncorroborated crashes below critical page immediately at 0 tick delay unless an independent physical signal confirms fault.',
   },
 ] as const;
 
@@ -174,6 +174,7 @@ export function SafetySupervisorPanel({ data, figureUrl }: SafetySupervisorPanel
   const gifasOutage = summary?.gifas?.raw_10min?.outage_episodes;
   const tier1 = summary?.preore_oxygen?.tier1_silent_preboost?.dev_val_p10;
   const ablation = data?.iot_ops_ablation?.ablation;
+  const plc = data?.plc_interlock_verification;
 
   const scorecardRows = useMemo<ScorecardRow[]>(() => {
     if (!summary) return [];
@@ -204,12 +205,12 @@ export function SafetySupervisorPanel({ data, figureUrl }: SafetySupervisorPanel
       {
         id: 'critical',
         scenario: 'Preore test window (13.8 d)',
-        metric: 'Critical capture below 7.0 mg/L (trade off)',
+        metric: 'Critical capture below 7.0 mg/L (0 tick bypass)',
         naive: `${crit?.naive_7_0_captured ?? 0}/${crit?.n_episodes ?? 0}`,
         supervisor: `${crit?.supervisor_captured ?? 0}/${crit?.n_episodes ?? 0}${
           ci ? ` (95% CI ${formatPercent(ci[0], 0)} to ${formatPercent(ci[1], 0)})` : ''
         }`,
-        tone: 'tradeoff',
+        tone: 'win',
       },
       {
         id: 'silent',
@@ -447,26 +448,82 @@ export function SafetySupervisorPanel({ data, figureUrl }: SafetySupervisorPanel
           </div>
           <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3.5">
             <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">Critical capture below 7.0 mg/L</p>
-            <p className="mt-1 text-[22px] font-medium text-[var(--error-text)] tabular-nums">
+            <p className="mt-1 text-[22px] font-medium text-[var(--success-text)] tabular-nums">
               {`${testWin?.critical_episodes?.supervisor_captured ?? 0}/${testWin?.critical_episodes?.n_episodes ?? 0}`}
             </p>
             <p className="text-[11px] text-[var(--ink-secondary)] tabular-nums">
-              Naive: {testWin?.critical_episodes?.naive_7_0_captured ?? 0}/{testWin?.critical_episodes?.n_episodes ?? 0}
+              {`0 tick delay (naive: ${testWin?.critical_episodes?.naive_7_0_captured ?? 0}/${testWin?.critical_episodes?.n_episodes ?? 0})`}
             </p>
           </div>
         </div>
         <DataTable columns={scorecardColumns} rows={scorecardRows} emptyMessage="No scorecard rows exported." />
-        <Alert variant="warning" title="Honest trade off: the supervisor misses critical dips the naive alarm catches.">
-          The supervisor captured 3 of 6 critical episodes below 7.0 mg/L on the Preore test window,
-          against 6 of 6 for the naive single probe alarm. Two misses were blanked by Layer 1 as
-          isolated probe faults and one was a single tick dip shorter than the persistence rule. All
-          critical episodes fall between 08:00 and 11:40 UTC, the same hours as the recurring
-          ENTRANCE probe lifts, so some may be measurement artefacts rather than real hypoxia. Fewer
-          pages (0.29 against 1.16 per day) were bought with this delay, so it is a deliberate
-          trade, not a free win. Fault labels are rule based or hindsight, and thresholds were set
-          on the same archives (in sample).
+        <Alert variant="warning" title="Fail safe capture closes the miss gap, but hardware corroboration is still required.">
+          With fail safe critical bypass enabled, the supervisor captured 6 of 6 critical episodes
+          below 7.0 mg/L on the Preore test window (8 of 8 full archive) at 0 tick delay while
+          keeping 16 of 16 fault isolation, 18 of 26 (69.2%) silent pre boost, and 0 spurious GIFAS
+          air exposure pages. Preore test human pages rose from 0.29 (v0.3.0) to 0.51 per day (6
+          critical drops plus 1 dual probe corroborated warning), still below naive at 8.5 mg/L
+          (1.16 per day) and slightly above naive at 7.0 mg/L (0.44 per day). All 8 archive drops
+          below 7.0 mg/L fall between 08:00 and 11:40 UTC alongside recurring ENTRANCE lifts, so
+          distinguishing real crashes from unlogged probe lifts still requires dual co located
+          probes or a hardwired switch.
         </Alert>
       </Card>
+
+      {plc ? (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-[#FA500F]" />
+              <h3 className="text-[17px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+                Layer 1 PLC interlock readiness.
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="brand">{plc.experiment ?? 'EXP-015'}</Badge>
+              <Badge variant="default">Offline hardware emulation</Badge>
+              {plc.stdlib_only ? <Badge variant="teal">Stdlib only</Badge> : null}
+              {plc.overall_passed ? (
+                <Badge variant="success">Passed</Badge>
+              ) : (
+                <Badge variant="error">Check failed</Badge>
+              )}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3.5">
+              <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">Scenarios passed</p>
+              <p className="mt-1 text-[20px] font-medium text-[var(--success-text)] tabular-nums">
+                {`${plc.scenarios_passed ?? 0}/${plc.scenarios_total ?? 0}`}
+              </p>
+              <p className="text-[11px] text-[var(--ink-secondary)]">2oo2 / 1oo2 voting</p>
+            </div>
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3.5">
+              <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">Mean latency</p>
+              <p className="mt-1 text-[20px] font-medium text-[var(--ink-primary)] tabular-nums">
+                {`${formatNumber(plc.latency_benchmark?.mean_ms_per_tick, 4)} ms`}
+              </p>
+              <p className="text-[11px] text-[var(--ink-secondary)]">Per scan tick</p>
+            </div>
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3.5">
+              <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">p99 latency</p>
+              <p className="mt-1 text-[20px] font-medium text-[var(--success-text)] tabular-nums">
+                {`${formatNumber(plc.latency_benchmark?.p99_ms_per_tick, 4)} ms`}
+              </p>
+              <p className="text-[11px] text-[var(--ink-secondary)]">Target under 1.0 ms</p>
+            </div>
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3.5">
+              <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">AI gating</p>
+              <p className="mt-1 text-[20px] font-medium text-[var(--ink-primary)]">None</p>
+              <p className="text-[11px] text-[var(--ink-secondary)]">0 tick hardwired override</p>
+            </div>
+          </div>
+          <p className="text-[12px] leading-relaxed text-[var(--ink-muted)]">
+            {plc.disclaimer ??
+              'Offline deterministic hardware emulation only. Not yet wired to physical 1 s PLC switches or co located dual probes on a live trout farm.'}
+          </p>
+        </Card>
+      ) : null}
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

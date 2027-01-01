@@ -1107,8 +1107,8 @@ def synthetic_logic_checks() -> dict[str, Any]:
     f3["maintenance"] = np.r_[np.zeros(30), np.ones(30)]
     sup3 = CausalSafetySupervisor(cfg)
     o3 = sup3.run_frame(f3)
-    # A jump to a critical level is first treated as a possible glitch (step guard), so the page
-    # comes on the third low tick. A gradual decline pages on the second critical tick.
+    # With fail_safe_critical_bypass=True, uncorroborated jumps and dips below critical page on
+    # the first low tick (0 tick delay) unless an independent physical signal confirms fault.
     f4 = frame(n)
     f4["EXIT-ODO"] = nz(np.r_[np.full(30, 9.0), np.full(30, 6.0)])
     o4 = CausalSafetySupervisor(cfg).run_frame(f4)
@@ -1119,12 +1119,17 @@ def synthetic_logic_checks() -> dict[str, Any]:
     first4b = (
         int(np.flatnonzero(o4b["page_human"].to_numpy())[0]) if o4b["page_human"].any() else -1
     )
-    # Single tick dip is suppressed.
+    # Single tick uncorroborated dip below critical pages immediately under fail safe bypass.
     f5 = frame(n)
     vals = np.full(n, 9.0)
     vals[40] = 5.0
     f5["EXIT-ODO"] = nz(vals)
     o5 = CausalSafetySupervisor(cfg).run_frame(f5)
+    # Opting out of bypass restores legacy persistence behavior.
+    o5_legacy = CausalSafetySupervisor(replace(cfg, fail_safe_critical_bypass=False)).run_frame(f5)
+    # Secondary co located probe staying safe suppresses single probe crash.
+    cfg_coloc = replace(cfg, secondary_colocated_probe="ENTRANCE-ODO")
+    o5_coloc = CausalSafetySupervisor(cfg_coloc).run_frame(f5)
     return {
         "synthetic": True,
         "note": "synthetic traces exercise paths that no real archive covers (pump signal, co located probes); not counted in any real metric",
@@ -1133,9 +1138,13 @@ def synthetic_logic_checks() -> dict[str, Any]:
         "two_healthy_probes_below_warn_page": bool(o2["page_human"].any()),
         "maintenance_flag_suppresses_critical_page": not bool(o3["page_human"].any()),
         "maintenance_flag_opens_ticket": any(t.kind == MAINTENANCE_LOCKOUT for t in sup3.tickets),
-        "jump_to_critical_pages_on_third_low_tick": first4 == 32,
-        "gradual_decline_pages_on_second_critical_tick": first4b == 31,
-        "single_tick_dip_suppressed": not bool(o5["page_human"].any()),
+        "jump_to_critical_pages_on_first_low_tick": first4 == 30,
+        "gradual_decline_pages_on_first_critical_tick": first4b == 30,
+        "uncorroborated_single_tick_dip_pages_immediately": bool(o5["page_human"].iloc[40]),
+        "legacy_no_bypass_suppresses_single_tick_dip": not bool(o5_legacy["page_human"].any()),
+        "colocated_safe_probe_suppresses_single_probe_crash": not bool(
+            o5_coloc["page_human"].any()
+        ),
     }
 
 
@@ -1216,7 +1225,7 @@ def render_scorecard(summary: dict[str, Any], path: Path) -> None:
             b.get_x() + b.get_width() / 2, v + 1, f"{v:.0f}%", ha="center", va="bottom", fontsize=10
         )
     ax.set_title(
-        f"Critical incident capture below 7.0 mg/L\n({n_s} of {n_c} test episodes, delayed by persistence)",
+        f"Critical incident capture below 7.0 mg/L\n({n_s} of {n_c} test episodes, 0 tick fail safe bypass)",
         fontsize=11,
     )
     ax.set_ylabel("percent of episodes paged")
@@ -1474,8 +1483,9 @@ def write_report(summary: dict[str, Any], path: Path) -> None:
     )
     a("")
     a(
-        "Tier 2 pages a human only on a healthy DO probe and only on consensus: critical breach persisting at least 2 consecutive ticks, "
-        "or two healthy probes both below the warn level, or pump closed plus falling DO. The naive baseline pages whenever one raw reading is below a threshold."
+        "Tier 2 pages a human on consensus (critical breach persisting at least 2 consecutive ticks, two healthy probes both below the warn level, or pump closed plus falling DO). "
+        "With fail safe critical bypass enabled (default since v0.4.0), an uncorroborated downward crash below the critical threshold pages immediately at 0 tick delay unless an independent physical signal confirms fault or out of water (salinity below 25 PSU, explicit maintenance lockout, confirmed depth loss, or a healthy secondary co located DO probe staying safe). "
+        "The naive baseline pages whenever one raw reading is below a threshold."
     )
     a("")
     a("## 2. Headline before versus after (measured)")
@@ -1514,7 +1524,9 @@ def write_report(summary: dict[str, Any], path: Path) -> None:
     )
     a("")
     a(
-        "Honest reading: the supervisor removes the nuisance pages that come from probe artefacts and faults, and it adds a silent first response, but it pays for that with paging delay and it misses critical episodes shorter than its persistence rule. Details follow."
+        "Honest reading: with fail safe critical bypass enabled, the supervisor captures all 6 of 6 Preore test critical episodes below 7.0 mg/L (8 of 8 full archive) at 0 tick delay while keeping 16 of 16 fault isolation, 18 of 26 (69.2%) silent pre boost, and 0 spurious GIFAS air exposure pages. "
+        "Preore test human pages rise from 0.29 (v0.3.0) to 0.51 per day (6 critical episodes plus 1 dual probe corroborated warning), still well below naive below 8.5 mg/L (1.16 per day) and slightly above naive below 7.0 mg/L (0.44 per day). "
+        "Caveat: all 8 full archive drops below 7.0 mg/L fall between 08:00 and 11:40 UTC alongside recurring ENTRANCE lift tickets, so distinguishing real hypoxia crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch."
     )
     a("")
     a("## 3. Experiment a: Preore real multi sensor faults (20 minute ticks)")
@@ -1590,8 +1602,8 @@ def write_report(summary: dict[str, Any], path: Path) -> None:
         )
     a("")
     a(
-        "Important: these critical episodes are defined only by a threshold on the same probe. All of them fall between 08:00 and 11:40 UTC, the same hours as the recurring ENTRANCE probe lift events, "
-        "so some may be measurement artefacts rather than real hypoxia. There is no independent welfare ground truth, so capture rate here is agreement with a threshold rule, not with fish outcomes."
+        "Important: these critical episodes are defined only by a threshold on the same probe. All 8 archive drops below 7.0 mg/L fall between 08:00 and 11:40 UTC alongside recurring ENTRANCE lift tickets, "
+        "so distinguishing real crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch. There is no independent welfare ground truth, so capture rate here is agreement with a threshold rule, not with fish outcomes."
     )
     a("")
     a("Tier 1 silent preboost (test window, T1_28M_CQR alpha 0.320):")
@@ -1877,7 +1889,7 @@ def run(iot_ops: Path | None) -> dict[str, Any]:
         "Fault labels are hindsight or rule based (EXIT NO3 drift: centred median rule; air exposure: salinity below 25 PSU, the archive builder's own rule). Only outage labels are objective.",
         "Only one real drift episode, one real probe death, and one documented air exposure event with full sensors exist. Episode level recall has wide uncertainty.",
         "Critical oxygen episodes are threshold defined on the same probe. They may include measurement artefacts. No operator confirmed welfare ground truth.",
-        "The supervisor pays a paging delay (persistence rule) and misses critical episodes shorter than the persistence rule unless another consensus path fires.",
+        "With fail_safe_critical_bypass=True (default since v0.4.0), uncorroborated single probe crashes below critical page at 0 tick delay (6 of 6 Preore test, 8 of 8 full archive) unless confirmed by an independent physical signal; distinguishing real crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch.",
         "The pump closed plus falling DO path and co located dual probe corroboration are not exercised by any real archive (synthetic unit checks only).",
         "Preore ENTRANCE and EXIT probes are not co located, so inlet to outlet differences are not separable from drift except at catastrophic scale.",
         "The Tier 1 forecast at origin t is read from a precomputed prediction file. Its causality is inherited from the upstream pipeline.",
@@ -1897,6 +1909,7 @@ def run(iot_ops: Path | None) -> dict[str, Any]:
                 "critical_mg_l": cfg.critical,
                 "warn_mg_l": cfg.warn,
                 "critical_ticks": cfg.critical_ticks,
+                "fail_safe_critical_bypass": cfg.fail_safe_critical_bypass,
                 "tier1_threshold_mg_l": cfg.tier1_threshold,
                 "forecast": "T1_28M_CQR alpha 0.320 at val budget 1.5 false alerts per day",
                 "pairs": [p.__dict__ for p in cfg.pairs],
