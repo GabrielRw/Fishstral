@@ -1,4 +1,29 @@
-# Fishstral: Dual Track Architecture
+# Fishstral
+
+## What is Fishstral? (The short version)
+
+Fishstral is an open source project built with Mistral AI tools that helps trout farms avoid sudden low oxygen emergencies before fish get hurt. It pairs water sensor forecasts with simple cameras so farmers get early warnings and spot behavior changes that water probes cannot see.
+
+## The problem on a real fish farm
+
+On a trout farm, thousands of fish swim inside long, narrow concrete channels of flowing water called raceways. Just like people in a crowded room need fresh air, fish breathe dissolved oxygen in the water. When a pump slows down, water warms up on a hot afternoon, or fish eat a big meal and breathe harder, oxygen levels can drop fast enough to stress or kill fish in under an hour.
+
+## Our first idea (and what real data honestly taught us)
+
+At first, we wondered if watching how deep fish swim could warn farmers about oxygen drops an hour early. When we tested that idea on real Norwegian salmon logs and Italian trout logs, watching fish swimming depth barely changed the forecast error (`+0.02%` oxygen saturation, basically a tie). Adding a second water probe right where fresh water enters the channel helped far more.
+
+## How Fishstral works today (Two simple jobs)
+
+Instead of forcing one tool to do everything, Fishstral splits the problem into two clear jobs:
+
+1. **Job 1: Early oxygen warnings from water probes.** Probes measure oxygen and water temperature every `5` to `20` minutes, and Mistral's `Timestral` model forecasts the next `20` to `60` minutes so farmers have a head start to open oxygen valves. If a sensor glitches or drops out for a few hours, `timestral-ops` can also fill in missing past readings afterwards for clean farm records (strictly for past logs, never for live guessing).
+2. **Job 2: Simple cameras for what probes cannot see.** A water probe only measures one tiny spot and cannot tell if fish suddenly stopped eating or if something dangerous entered the channel. Watching how the whole group of fish moves at `25` frames per second (without needing to track every single fish) tells feeding excitement apart from loss of appetite (`91.7%` accuracy in our test) and spots sudden group panic or crowding near the water entrance.
+
+## What is real versus what comes next
+
+Every chart and number in this repository comes from real public fish farm datasets, not made up data. You can explore the results in the included local web app using **Simple mode** (quick summary and main forecast chart) or **Advanced mode** (every model, statistical test, and camera experiment). The next step is a safe, passive trial on a real French trout farm running quietly alongside existing farm alarms before anyone relies on it to control valves.
+
+## Technical Summary: Dual Track Architecture
 
 Fishstral separates what water quality probes forecast best from what cameras detect best across five real aquaculture sensor tables and three standalone camera benchmarks, culminating in a passive pilot protocol for a French rainbow trout raceway farm.
 
