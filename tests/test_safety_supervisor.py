@@ -15,10 +15,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from src.api.server import app
-from src.safety.benchmark_safety import load_preore_frame
+from src.safety.benchmark_safety import load_iot_ops, load_preore_frame
 from src.safety.supervisor import (
     CausalSafetySupervisor,
     freshwater_raceway_config,
+    tank_config,
     verify_causal_invariance,
 )
 
@@ -30,16 +31,34 @@ WEB_FIGURES_DIR = REPO_ROOT / "web" / "public" / "figures"
 
 def test_causal_invariance_of_safety_supervisor() -> None:
     """Decisions at ticks <= t must not change when rows strictly after t are mutated."""
-    frame = load_preore_frame().iloc[:400].copy()
+    iot_frame, maint, _ = load_iot_ops(DATA_DIR / "iot_1min_ops.parquet")
+    iot_slice = iot_frame.iloc[:400].copy()
+    if maint is not None:
+        iot_slice["maintenance"] = maint.iloc[:400].to_numpy(dtype=bool)
+    iot_res = verify_causal_invariance(
+        iot_slice,
+        lambda: CausalSafetySupervisor(tank_config()),
+        cut_indices=[80, 160, 280, 350],
+        seed=42,
+    )
+    assert iot_res["passed"] is True
+    assert iot_res["max_state_diff"] == 0
+    assert iot_res["max_decision_diff"] == 0
+    assert iot_res["max_truncation_diff"] == 0
 
-    def make_sup() -> CausalSafetySupervisor:
-        return CausalSafetySupervisor(freshwater_raceway_config())
-
-    res = verify_causal_invariance(frame, make_sup, cut_indices=[80, 160, 280, 350], seed=42)
-    assert res["passed"] is True
-    assert res["max_state_diff"] == 0
-    assert res["max_decision_diff"] == 0
-    assert res["max_truncation_diff"] == 0
+    preore_raw = DATA_DIR / "raw" / "preore" / "extracted" / "PREORE_FEM_ENTRANCE-ODO.csv"
+    if preore_raw.is_file():
+        preore_slice = load_preore_frame().iloc[:400].copy()
+        res = verify_causal_invariance(
+            preore_slice,
+            lambda: CausalSafetySupervisor(freshwater_raceway_config()),
+            cut_indices=[80, 160, 280, 350],
+            seed=42,
+        )
+        assert res["passed"] is True
+        assert res["max_state_diff"] == 0
+        assert res["max_decision_diff"] == 0
+        assert res["max_truncation_diff"] == 0
 
 
 def test_safety_supervisor_summary_real_fault_isolation_and_honesty() -> None:
