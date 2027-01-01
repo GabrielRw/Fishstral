@@ -32,12 +32,13 @@ Fishstral separates what water quality probes forecast best from what cameras de
 
 Why Fishstral pivoted away from using fish depth to reduce routine 1 hour oxygen MAE: on the GIFAS marine salmon archive, adding sonar depth shifted 1 hour MAE by only `+0.0184 pct_sat` (`Timestral 5M`, inconclusive) and `+0.0169 pct_sat` (`Timestral 28M`, inconclusive), suffered `37.9` percent day versus night missingness, and missed abrupt `3+ mg/L` operational shocks that strike trout raceways.
 
-## Data Sources and Provenance (7 Manifests, 705 Entries)
+## Data Sources and Provenance (8 Manifests, 708 Entries)
 
-All archives are kept strictly separated by domain. Raw downloads remain inside gitignored `data/raw/` with MD5 and SHA256 hashes recorded across seven manifests totaling `705` entries (`web/public/data/provenance.json`):
+All archives are kept strictly separated by domain. Raw downloads remain inside gitignored `data/raw/` with MD5 and SHA256 hashes recorded across eight manifests totaling `708` entries (`web/public/data/provenance.json`):
 
 * **Preore 20 min raceway (`PREORE_20M`, `highfreq` plus `trout` manifests)**: Preore Campaign 3 (Zenodo `10.5281/zenodo.5907365`, license `cc-by-4.0`), `4,954` contiguous 20 minute ticks (`mg/L`), industrial optical probe. Higher resolution source behind the Campaign 3 slice of hourly Preore (not an independent farm relative to hourly Preore). Exit `NO3` drifted up to `3,994.88 mg/L` and is strictly excluded.
 * **Oman low cost IoT 5 min pond (`OMAN_IOT_5M`, `highfreq` manifest, 5 entries)**: Nile tilapia segment S3 (`10.3390/s26134242`, license `cc-by-4.0`), `515` contiguous 5 minute windows (`mg/L`, `42.92` hours), analog galvanic probe (`MAD sigma 0.583 mg/L`, `4.9x` Preore). Operational flag columns are identically zero and excluded.
+* **Oman raw 1 min telemetry and operator logs (`iot_raw_ops` manifest, 3 entries)**: `20,874` real 1 min rows (`is_synthetic: false`, `oxygen_reconstructed: false`, `10.3390/s26134242`, license `cc-by-4.0`) paired with `40` operator logged events for `EXP-013`.
 * **Preore 1 h raceway (`trout` manifest, 29 entries)**: Three campaigns of Italian rainbow trout raceway water logs (`10.5281/zenodo.5907365`, `3,275` observed hours, `mg/L`), no sonar or video.
 * **GIFAS sea cage (`gifas` manifest, 54 entries)**: Norwegian Atlantic salmon dissolved oxygen (`pct_sat`) paired with hydroacoustic sonar school depth (`10.5281/zenodo.5870744`, license `cc-by-4.0`).
 * **Royer and Pastres subset (`trout` manifest)**: **Strict 696 hour subset of Preore Campaign 1** (`10.5281/zenodo.7309038`, exact UTC match after CEST to UTC conversion, `0.0 mg/L` outlet and inlet oxygen difference, `3.55e-15 C` temperature difference), augmented with daily `VAKI_WEIGHT_g` and `LEO_BIOMASS_kg`. Royer is **not an independent farm**.
@@ -66,6 +67,7 @@ Sixteen models are evaluated on GIFAS and ten sensor only models on Preore 20 mi
 Early warning and **offline proactive aeration trigger replay (`is_offline_replay: true`, NOT closed loop physical validation)**:
 
 * On Preore 20 min at `dev_val_p10` (`9.63 mg/L`, 60 min horizon), `T1_28M` doubles pre onset recall over Persistence (`40.0%`, 10 of 25, versus `20.0%`, 5 of 25) while cutting false alerts nearly in half (`2.11` versus `3.79` per day).
+* **Three layer safety supervisor (`EXP-014`, `reports/safety_supervisor.md`)**: On offline replay across Preore and GIFAS real archives (`causal_invariance` `max_state_diff == 0`), the supervisor isolated **`16/16` real fault episodes** (`0` false NO3 or ODO drift tickets on healthy `ENTRANCE`), achieved **`69.2%` silent preemption with `0` human pages**, and cut Preore test human pages from **`1.16` to `0.29` per day**. Honest limitations: critical capture below `7.0 mg/L` on the Preore test window was **`3/6` vs `6/6` for the naive single probe alarm** (two Layer 1 isolations and one single tick dip; all critical episodes fall in `08:00` to `11:40 UTC` alongside recurring `ENTRANCE` probe lifts). In `EXP-013` (`reports/iot_ops_ablation.md`), manual phone note covariates gave **null or negative lift** (`0` pump shutoffs overlapped live telemetry; `X_res` was worse at `5`, `15`, and `30` min; `T1_5M` max diff `0.0009 mg/L`). Offline replay does **NOT** support `99.9%` recall with `0` false alarms without hardwired `1 s` PLC interlocks and co located dual probes.
 * In offline historical trigger replay on Preore 20 min (`results/aeration_replay.json`, fixed 20 min valve ramp assumption, 26 episodes at `9.63 mg/L`), reactive probing preempts `0.0%`, `T1_28M` median preempts `38.5%` (mean lead `42.0` min, `160` min avoided, `+0.22` h/day overhead, `0.29` false alerts/day), and `T1_28M q10` preempts `100.0%` (`83.1` min lead, `500` min avoided, `+3.95` h/day overhead, `7.77` false alerts/day).
 * **Split CQR and proactive trigger Pareto frontier (`EXP-011`, `reports/conformal_trigger.md`)**: Fitted strictly on embargoed validation (`990` origins, `105` rows dropped, zero test overlap), zero shot `T1_28M_CQR` tightens `80%` and `90%` widths by `5.3%` and `4.5%` and reaches **`57.7%` preemption at `0.73 FA/day`** (`alpha=0.370`) and **`69.2%` at `1.24 FA/day`** (`alpha=0.320`, `53.3 min` mean lead, `320 min` avoided exposure). Pure zero shot `T1_28M` (`0.3457` mean test MAE) beats the `val` weighted `AquaPatch` blend (`0.3635`) on untouched test because `AquaPatch` used `val` for early stopping.
 * **Abrupt shock limit**: Severe daytime operational shocks below `7.0 mg/L` scored **`0.0%` pre onset recall** across every model even at 20 minute cadence (0 of 6 episodes on Preore 20 min; 0 of 7 on hourly Preore and Royer).
@@ -96,11 +98,11 @@ src/data/                   GIFAS, trout, and high frequency acquisition and aud
 src/forecast/               Causal models, run_benchmark, aeration_replay, and event_classifier
 src/eval/                   Splits, metrics, bootstrap, multi_dataset, imputation_benchmark, export_web_data
 src/vision/                 BoostCompTrack, YOLOv8n/ByteTrack, feeding_benchmark, feeding_timestral, continuous_anomaly
-src/api/server.py           FastAPI backend serving 5 datasets, replay, conformal trigger, Track 2, YOLO v2, timestral_ops, and 26 PNGs
+src/api/server.py           FastAPI backend serving 5 datasets, replay, conformal trigger, Track 2, YOLO v2, timestral_ops, and 29 PNGs
 tests/                      62 pytest checks across schema, embargo, invariance, Dual Track, vision, timestral_ops, conformal, and YOLO v2
-data/                       7 manifests (705 entries total), normalized parquets, synthetic fixture
+data/                       8 manifests (708 entries total), normalized parquets, synthetic fixture
 results/                    Metrics CSVs, predictions parquets, replay, conformal, feeding, anomaly, YOLO v2, and timestral_ops JSONs
-reports/                    16 Markdown reports plus 26 PNG figures in reports/figures/
+reports/                    18 Markdown reports plus 29 PNG figures in reports/figures/
 web/                        React, Vite, Tailwind, and Mistral UI Kit Dual Track studio
 ```
 
@@ -167,8 +169,8 @@ cd web && npx tsc --noEmit && npm run build
 Studio features:
 * Persistent 5 dataset selector (`Preore 20 min`, `IoT 5 min`, `Preore 1 h`, `GIFAS sea cage`, `Royer subset`) with track/cadence tags and an explicit Royer non independence badge.
 * Simple mode Dual Track Summary Strip answering both Track 1 oxygen control and Track 2 camera intelligence at a glance, plus a compact live `Timestral Ops benchmarks.` outcome strip and a minute and hour horizon `ForecastChart`.
-* Advanced mode across four tabs: `Track 1: Oxygen lab` (including the badged `Offline replay` aeration trigger card, `Split CQR and proactive trigger frontier.` card, `Timestral Ops pre onset event classifier.` card, and `Offline retrospective only` probe gap imputation card), `Track 2: Camera lab` (UFFIA feeding appetite, `Temporal feeding with Timestral Ops.` with separated telecine shortcut audit table, BoostCompTrack 40 s continuous anomaly safety net with `Offline stress test` table, `Multi source YOLOv8n v2 progression.`, and YOLOv8n v1 detector benchmark), `Data audit` (site figures plus searchable 705 row 7 group provenance manifest), and `Dual track pilot` (G1 to G11 readiness gates, pinned SHAs, CLI commands, and rendered Decision Memo).
-* Calibrated Light and Dark themes with `localStorage` persistence. All `26` PNG figures in `web/public/figures/` load via `/api/figures/`, and `/api/conformal-trigger`, `/api/yolo-v2`, and `/api/timestral-ops` serve the latest ROI and `timestral-ops` bundles.
+* Advanced mode across four tabs: `Track 1: Oxygen lab` (including the badged `Offline replay` aeration trigger card, `Split CQR and proactive trigger frontier.` card, `3 layer safety supervisor architecture.` and `Oman 1 min operational covariate ablation.` panel, `Timestral Ops pre onset event classifier.` card, and `Offline retrospective only` probe gap imputation card), `Track 2: Camera lab` (UFFIA feeding appetite, `Temporal feeding with Timestral Ops.` with separated telecine shortcut audit table, BoostCompTrack 40 s continuous anomaly safety net with `Offline stress test` table, `Multi source YOLOv8n v2 progression.`, and YOLOv8n v1 detector benchmark), `Data audit` (site figures plus searchable 708 row 8 group provenance manifest), and `Dual track pilot` (G1 to G11 readiness gates, production readiness gap checklist, pinned SHAs, CLI commands, and rendered Decision Memo).
+* Calibrated Light and Dark themes with `localStorage` persistence. All `29` PNG figures in `web/public/figures/` load via `/api/figures/`, and `/api/safety-supervisor`, `/api/conformal-trigger`, `/api/yolo-v2`, and `/api/timestral-ops` serve the latest ROI and `timestral-ops` bundles.
 
 ## Reports and Protocol
 
@@ -193,7 +195,7 @@ Studio features:
 
 * [CONTRIBUTING.md](CONTRIBUTING.md) (branch naming, Conventional Commits, pull request workflow, local hooks, and causality rules)
 * [CHANGELOG.md](CHANGELOG.md) (release history and scientific findings for `v0.1.0`, `v0.1.1`, and `v0.2.0`)
-* [experiments/README.md](experiments/README.md) (index of all 12 verified experiments backed by [experiments/registry.yaml](experiments/registry.yaml))
+* [experiments/README.md](experiments/README.md) (index of all 14 verified experiments backed by [experiments/registry.yaml](experiments/registry.yaml))
 * [docs/decisions/README.md](docs/decisions/README.md) (Architecture Decision Records covering the Dual Track pivot and selective `timestral-ops` adoption)
 * [.github/workflows/ci.yml](.github/workflows/ci.yml) and [.github/workflows/release.yml](.github/workflows/release.yml) (automated Python, web, and release checks)
 * [scripts/setup_github_repo.sh](scripts/setup_github_repo.sh) (opt in bootstrap helper for creating the remote repository and applying [.github/ruleset-main.json](.github/ruleset-main.json))

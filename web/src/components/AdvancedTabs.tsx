@@ -32,6 +32,7 @@ import type {
   VisionData,
   ConformalTriggerData,
   YoloV2Data,
+  SafetySupervisorData,
 } from '../lib/types';
 import {
   formatBytes,
@@ -75,6 +76,7 @@ import { Track2CameraPanel } from './Track2CameraPanel';
 import { PilotProtocolPanel } from './PilotProtocolPanel';
 import { EventClassifierCard, ImputationBenchmarkCard } from './TimestralOpsPanels';
 import { ConformalTriggerCard } from './RoiUpgradesPanels';
+import { ProductionReadinessChecklist, SafetySupervisorPanel } from './SafetySupervisorPanel';
 
 export interface AdvancedControlsState {
   showQuantiles: boolean;
@@ -93,6 +95,7 @@ export interface AdvancedTabsProps {
   timestralOps: TimestralOpsData | null;
   conformalTrigger: ConformalTriggerData | null;
   yoloV2: YoloV2Data | null;
+  safetySupervisor: SafetySupervisorData | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;
@@ -117,6 +120,7 @@ const MANIFEST_GROUPS: ManifestGroupKey[] = [
   'highfreq',
   'feeding',
   'continuous_video',
+  'iot_raw_ops',
 ];
 
 function verdictBadgeVariant(verdict: string | null | undefined) {
@@ -135,6 +139,7 @@ function manifestBadgeVariant(group: ManifestGroupKey | string) {
   if (group === 'highfreq') return 'blue' as const;
   if (group === 'feeding') return 'olive' as const;
   if (group === 'continuous_video') return 'dark' as const;
+  if (group === 'iot_raw_ops') return 'teal' as const;
   return 'default' as const;
 }
 
@@ -337,6 +342,7 @@ export function AdvancedTabs({
   timestralOps,
   conformalTrigger,
   yoloV2,
+  safetySupervisor,
   pilotProtocol,
   summary,
   metrics,
@@ -546,6 +552,7 @@ export function AdvancedTabs({
       { group: 'highfreq', rows: provenance?.highfreq_manifest ?? [] },
       { group: 'feeding', rows: provenance?.feeding_manifest ?? [] },
       { group: 'continuous_video', rows: provenance?.continuous_video_manifest ?? [] },
+      { group: 'iot_raw_ops', rows: provenance?.iot_raw_ops_manifest ?? [] },
     ];
     for (const src of sources) {
       src.rows.forEach((item, idx) => {
@@ -1093,6 +1100,8 @@ export function AdvancedTabs({
 
           <ConformalTriggerCard data={conformalTrigger} figureUrl={figureUrl} />
 
+          <SafetySupervisorPanel data={safetySupervisor} figureUrl={figureUrl} />
+
           <EventClassifierCard
             data={timestralOps?.event_classifier ?? null}
             figureUrl={figureUrl}
@@ -1427,6 +1436,14 @@ export function AdvancedTabs({
       {activeTab === 'pilot' ? (
         <div className="space-y-6">
           <PilotProtocolPanel protocol={pilotProtocol} />
+
+          <ProductionReadinessChecklist
+            gaps={
+              safetySupervisor?.production_readiness_gaps ??
+              safetySupervisor?.summary?.production_readiness_gaps ??
+              []
+            }
+          />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="space-y-4">

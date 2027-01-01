@@ -18,6 +18,8 @@ The canonical machine readable record lives in [registry.yaml](registry.yaml) an
 | `EXP-010` | Bidirectional retrospective probe gap imputation | Cross cutting | `offline_retrospective` | Wins `6/6` slices over linear and forward only; `5M bidir` recommended CPU default (`~0.09` to `0.12 s/block`) |
 | `EXP-011` | Preore 20 min split CQR and trigger Pareto frontier | Track 1 | `offline_replay` | `T1_28M_CQR`: `69.2%` preemption at `1.24 FA/day` (`alpha=0.32`); pure zero shot `T1_28M` beats `AquaPatch` blend |
 | `EXP-012` | Multi source `YOLOv8n v2` plus `ByteTrack` benchmark | Track 2 | `verified` | `290` frames / `5,160` boxes, `0` `TS_train` leaks; `61.9%` recall (`+19.9 pp`), `-45.6%` MAE vs `v1`, precision `-9.9 pp` |
+| `EXP-013` | Oman 1 min raw telemetry operational covariate ablation | Track 1 | `verified` | Null/negative manual ops lift (`0` pump shutoffs overlapped telemetry; `X_res` worse at 5, 15, 30 min; `T1_5M` max diff `0.0009 mg/L`) |
+| `EXP-014` | Causal three layer safety supervisor real fault benchmark | Track 1 | `verified` | `16/16` faults isolated, `69.2%` silent preemption (`0` pages), `0.29` vs `1.16` pages/day, `0` false drift tickets; honest `3/6` vs `6/6` critical `< 7.0 mg/L` trade off |
 
 ## Schema Rules for Adding New Runs
 

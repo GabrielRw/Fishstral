@@ -572,3 +572,96 @@ experiments:
       - reports/figures/yolo_v2_progression.png
       - reports/figures/yolo_v2_ts_annotated.png
       - web/public/data/yolo_v2.json
+
+  - id: EXP-013
+    title: "Oman 1 min raw telemetry operational covariate ablation"
+    track: track1
+    status: verified
+    model_versions:
+      foundation_model: "mistralai/Timestral-5M (bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f)"
+      baselines: "Persistence (P), Residual XGBoost (X_res)"
+    dataset:
+      name: "Oman IoT tilapia raw 1 min stream with operator logs (segment 7)"
+      source: "10.3390/s26134242 (cc-by-4.0)"
+      split: "11,360 rows chronological 60/20/20 (6,816 train, 2,272 val, 2,272 test); 20,874 total 1 min rows"
+      caveats:
+        - "Zero pump closed, maintenance, or aerator incident windows overlapped the live telemetry segment."
+        - "Only 1 feeding window and 19 water change windows fell in the test split."
+        - "Null or negative finding for manual phone note logs, not proof that automated PLC events never matter."
+    seed: 42
+    key_metrics:
+      total_1min_rows: 20874
+      observed_1min_rows: 15519
+      segment_rows: 11360
+      test_rows: 2272
+      manifest_rows: 3
+      pump_closed_windows_overlap: 0
+      test_feeding_windows: 1
+      test_water_change_windows: 19
+      x_res_sensor_mae_15m: 0.6316
+      x_res_with_ops_mae_15m: 0.6661
+      x_res_diff_15m_sensor_minus_ops: -0.0345
+      t1_5m_sensor_mae_15m: 0.6339
+      t1_5m_with_ops_mae_15m: 0.6337
+      t1_5m_max_abs_diff: 0.0009
+      is_synthetic: false
+      oxygen_reconstructed: false
+    verdict: "No supported operational lift. XGBoost with manual ops covariates was significantly worse at 5, 15, and 30 min due to out of range recency features, and Timestral 5M differences were indistinguishable from zero (max 0.0009 mg/L). Automated PLC signals are required."
+    reproduction_command: ".venv/bin/python -m src.data.acquire_iot_raw_ops"
+    artifacts:
+      - src/data/acquire_iot_raw_ops.py
+      - data/iot_1min_ops.parquet
+      - data/iot_raw_manifest.csv
+      - results/iot_ops_ablation_summary.json
+      - reports/iot_ops_ablation.md
+      - reports/figures/iot_ops_events.png
+
+  - id: EXP-014
+    title: "Causal three layer safety supervisor real fault benchmark"
+    track: track1
+    status: verified
+    model_versions:
+      supervisor: "CausalSafetySupervisor (Layer 1 health and dual probe drift, Layer 2 ops covariates, Layer 3 silent pre boost and multi signal human alarm)"
+      forecast_prior: "T1_28M_CQR alpha 0.320 at val budget 1.5 FA/day (9.63 mg/L)"
+    dataset:
+      name: "Preore 20 min raceway, GIFAS 10 min marine cage, GIFAS hourly, Oman 5 min and 1 min tanks"
+      source: "Real archives across Preore, GIFAS, and Oman IoT (offline replay)"
+      split: "Preore 13.8 d test window and 68.8 d full window; GIFAS 134.1 d raw 10 min; Oman 32.1 d and 14.5 d"
+      caveats:
+        - "Offline replay only; not closed loop physical validation."
+        - "Layer 1 thresholds were chosen after inspecting the same archives (in sample); no held out farm exists."
+        - "Supervisor captured 3 of 6 critical episodes below 7.0 mg/L vs 6 of 6 naive on Preore test; all critical episodes fall in 08:00 to 11:40 UTC alongside recurring ENTRANCE probe lifts."
+        - "99.9 percent recall with 0 false alarms is NOT supported offline without hardwired 1 s PLC interlocks and co located dual probes."
+    seed: 42
+    key_metrics:
+      fault_episodes_total: 16
+      fault_episodes_isolated: 16
+      fault_isolation_episode_recall: 1.0
+      naive_fault_isolation_recall: 0.0
+      preore_test_human_pages_per_day_supervisor: 0.2906
+      preore_test_human_pages_per_day_naive_8_5: 1.1625
+      preore_test_human_pages_per_day_naive_7_0: 0.4359
+      preore_test_critical_capture_supervisor: 3
+      preore_test_critical_capture_naive: 6
+      preore_test_critical_episodes: 6
+      silent_preemption_rate_supervisor: 0.6923
+      human_pages_from_tier1: 0
+      gifas_spurious_pages_inside_faults_naive: 1
+      gifas_spurious_pages_inside_faults_supervisor: 0
+      false_drift_tickets_on_entrance: 0
+      odo_pair_false_drift_tickets: 0
+      causal_invariance_max_state_diff: 0
+      incident_rows: 57
+      is_offline_replay: true
+    verdict: "Isolated 16 of 16 real fault episodes (0 false NO3 or ODO drift tickets on healthy ENTRANCE), cut Preore test human pages from 1.16 to 0.29 per day, and achieved 69.2 pct silent preemption with 0 human pages, while honestly trading off 3 of 6 vs 6 of 6 critical capture below 7.0 mg/L. Physical 1 s PLC interlocks and co located dual probes remain mandatory before autonomy claims."
+    reproduction_command: ".venv/bin/python -m src.safety.benchmark_safety --iot-ops data/iot_1min_ops.parquet"
+    artifacts:
+      - src/safety/sensor_health.py
+      - src/safety/supervisor.py
+      - src/safety/benchmark_safety.py
+      - results/safety_supervisor_summary.json
+      - results/safety_incidents.csv
+      - reports/safety_supervisor.md
+      - reports/figures/safety_layers_benchmark.png
+      - reports/figures/fault_isolation_timeline.png
+      - web/public/data/safety_supervisor.json

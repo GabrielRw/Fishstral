@@ -1,0 +1,1303 @@
+{
+  "build": {
+    "raw_audit": {
+      "offline_rows_raw": 41663,
+      "live_rows_raw": 102670,
+      "offline_out_of_order_rows": 23,
+      "offline_duplicate_timestamps": 541,
+      "live_duplicate_timestamps": 0,
+      "live_long_gap_seconds": 72031.769199,
+      "live_main_segment_start_local": "2026-04-02 10:30:27.864451",
+      "offline_rows_used": 38080,
+      "offline_rows_excluded_after_live_segment_start": 3042,
+      "offline_rows_concurrent_with_live_main_segment": 2300,
+      "rows_dropped_zero_do": 2,
+      "rows_used_total": 140748,
+      "first_reading_local": "2026-03-26 19:56:13.394171",
+      "last_reading_local": "2026-04-10 07:49:34.631639",
+      "first_reading_utc": "2026-03-26T15:56:13.394171+00:00",
+      "last_reading_utc": "2026-04-10T03:49:34.631639+00:00"
+    },
+    "segments": [
+      {
+        "segment_id": 0,
+        "start_utc": "2026-03-26T15:57:00+00:00",
+        "end_utc": "2026-03-26T23:19:00+00:00",
+        "rows": 443,
+        "observed_rows": 443,
+        "hours": 7.383,
+        "feeding_windows": 0,
+        "water_change_windows": 0,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0,
+        "contains_real_event": false
+      },
+      {
+        "segment_id": 1,
+        "start_utc": "2026-03-27T01:34:00+00:00",
+        "end_utc": "2026-03-27T13:14:00+00:00",
+        "rows": 701,
+        "observed_rows": 697,
+        "hours": 11.683,
+        "feeding_windows": 1,
+        "water_change_windows": 0,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0,
+        "contains_real_event": true
+      },
+      {
+        "segment_id": 2,
+        "start_utc": "2026-03-28T08:53:00+00:00",
+        "end_utc": "2026-03-30T03:42:00+00:00",
+        "rows": 2570,
+        "observed_rows": 2567,
+        "hours": 42.833,
+        "feeding_windows": 0,
+        "water_change_windows": 0,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0,
+        "contains_real_event": false
+      },
+      {
+        "segment_id": 3,
+        "start_utc": "2026-03-30T04:15:00+00:00",
+        "end_utc": "2026-03-30T04:42:00+00:00",
+        "rows": 28,
+        "observed_rows": 26,
+        "hours": 0.467,
+        "feeding_windows": 0,
+        "water_change_windows": 0,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0,
+        "contains_real_event": false
+      },
+      {
+        "segment_id": 4,
+        "start_utc": "2026-03-31T06:02:00+00:00",
+        "end_utc": "2026-03-31T06:36:00+00:00",
+        "rows": 35,
+        "observed_rows": 30,
+        "hours": 0.583,
+        "feeding_windows": 0,
+        "water_change_windows": 0,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0,
+        "contains_real_event": false
+      },
+      {
+        "segment_id": 5,
+        "start_utc": "2026-04-01T09:58:00+00:00",
+        "end_utc": "2026-04-01T10:30:00+00:00",
+        "rows": 33,
+        "observed_rows": 33,
+        "hours": 0.55,
+        "feeding_windows": 0,
+        "water_change_windows": 0,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0,
+        "contains_real_event": false
+      },
+      {
+        "segment_id": 6,
+        "start_utc": "2026-04-01T14:12:00+00:00",
+        "end_utc": "2026-04-01T20:19:00+00:00",
+        "rows": 368,
+        "observed_rows": 368,
+        "hours": 6.133,
+        "feeding_windows": 0,
+        "water_change_windows": 0,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0,
+        "contains_real_event": true
+      },
+      {
+        "segment_id": 7,
+        "start_utc": "2026-04-02T06:31:00+00:00",
+        "end_utc": "2026-04-10T03:50:00+00:00",
+        "rows": 11360,
+        "observed_rows": 11355,
+        "hours": 189.333,
+        "feeding_windows": 6,
+        "water_change_windows": 82,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0,
+        "contains_real_event": true
+      }
+    ],
+    "main_segment_id": 7,
+    "event_overlap_summary": {
+      "total_events": 40,
+      "by_class": {
+        "feeding": {
+          "total": 12,
+          "overlapping_telemetry": 7,
+          "in_ablation_segment": 6
+        },
+        "water_change": {
+          "total": 9,
+          "overlapping_telemetry": 4,
+          "in_ablation_segment": 4
+        },
+        "pump_closed": {
+          "total": 2,
+          "overlapping_telemetry": 0,
+          "in_ablation_segment": 0
+        },
+        "pump_opened": {
+          "total": 2,
+          "overlapping_telemetry": 2,
+          "in_ablation_segment": 2
+        },
+        "maintenance": {
+          "total": 1,
+          "overlapping_telemetry": 0,
+          "in_ablation_segment": 0
+        },
+        "aerator_incident": {
+          "total": 2,
+          "overlapping_telemetry": 0,
+          "in_ablation_segment": 0
+        },
+        "fish_weight": {
+          "total": 3,
+          "overlapping_telemetry": 0,
+          "in_ablation_segment": 0
+        },
+        "other": {
+          "total": 9,
+          "overlapping_telemetry": 4,
+          "in_ablation_segment": 0
+        }
+      },
+      "overlapping_telemetry_total": 17,
+      "in_ablation_segment_total": 12
+    },
+    "event_overlap_table": [
+      {
+        "id": 1,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-03-25T07:22:00+00:00",
+        "end_utc": "2026-03-25T07:22:00+00:00",
+        "logged_utc": "2026-03-25T07:22:57+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 2,
+        "event_class": "water_change",
+        "event": "Water Change: 50%",
+        "start_utc": "2026-03-25T07:24:00+00:00",
+        "end_utc": "2026-03-25T07:24:00+00:00",
+        "logged_utc": "2026-03-25T07:24:37+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 3,
+        "event_class": "water_change",
+        "event": "Water Change: 34%",
+        "start_utc": "2026-03-25T11:31:00+00:00",
+        "end_utc": "2026-03-25T11:31:00+00:00",
+        "logged_utc": "2026-03-25T11:31:51+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 4,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-03-25T11:35:00+00:00",
+        "end_utc": "2026-03-25T11:36:00+00:00",
+        "logged_utc": "2026-03-25T11:36:36+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 5,
+        "event_class": "pump_closed",
+        "event": "Actuator: Pump Closed",
+        "start_utc": "2026-03-25T11:59:00+00:00",
+        "end_utc": "2026-03-25T13:16:00+00:00",
+        "logged_utc": "2026-03-25T13:16:14+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 6,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-03-25T15:50:00+00:00",
+        "end_utc": "2026-03-25T15:50:00+00:00",
+        "logged_utc": "2026-03-25T15:50:44+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 7,
+        "event_class": "fish_weight",
+        "event": "Fish Weight: 5 fish, avg 36.2g",
+        "start_utc": "2026-03-25T18:03:00+00:00",
+        "end_utc": "2026-03-25T18:03:00+00:00",
+        "logged_utc": "2026-03-25T18:03:51+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 8,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-03-25T18:06:00+00:00",
+        "end_utc": "2026-03-25T18:09:00+00:00",
+        "logged_utc": "2026-03-25T18:09:39+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 9,
+        "event_class": "maintenance",
+        "event": "Maintenance",
+        "start_utc": "2026-03-25T18:19:00+00:00",
+        "end_utc": "2026-03-25T18:36:00+00:00",
+        "logged_utc": "2026-03-25T18:36:58+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 10,
+        "event_class": "fish_weight",
+        "event": "Fish Weight: No data",
+        "start_utc": "2026-03-25T18:37:00+00:00",
+        "end_utc": "2026-03-25T18:37:00+00:00",
+        "logged_utc": "2026-03-25T18:37:12+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 11,
+        "event_class": "fish_weight",
+        "event": "Fish Weight: 6 fish, avg 111.0g",
+        "start_utc": "2026-03-25T18:45:00+00:00",
+        "end_utc": "2026-03-25T18:45:00+00:00",
+        "logged_utc": "2026-03-25T18:45:05+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 12,
+        "event_class": "water_change",
+        "event": "Water Change: 50%",
+        "start_utc": "2026-03-25T18:45:00+00:00",
+        "end_utc": "2026-03-25T19:15:00+00:00",
+        "logged_utc": "2026-03-25T19:15:37+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 13,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-03-26T07:43:00+00:00",
+        "end_utc": "2026-03-26T07:44:00+00:00",
+        "logged_utc": "2026-03-26T07:44:33+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 14,
+        "event_class": "pump_closed",
+        "event": "Actuator: Pump Closed",
+        "start_utc": "2026-03-26T08:29:00+00:00",
+        "end_utc": "2026-03-26T10:10:00+00:00",
+        "logged_utc": "2026-03-26T10:10:18+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 15,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-03-26T13:47:00+00:00",
+        "end_utc": "2026-03-26T13:47:00+00:00",
+        "logged_utc": "2026-03-26T13:47:22+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 16,
+        "event_class": "aerator_incident",
+        "event": "Other",
+        "start_utc": "2026-03-27T01:08:00+00:00",
+        "end_utc": "2026-03-27T01:08:00+00:00",
+        "logged_utc": "2026-03-27T01:08:06+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 17,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-03-27T06:51:00+00:00",
+        "end_utc": "2026-03-27T06:51:00+00:00",
+        "logged_utc": "2026-03-27T06:51:42+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          1
+        ],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 18,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-03-27T11:24:00+00:00",
+        "end_utc": "2026-03-27T17:46:00+00:00",
+        "logged_utc": "2026-03-27T17:46:14+00:00",
+        "raw_readings_inside": 927,
+        "observed_1min_windows_inside": 106,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          1
+        ],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 19,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-03-27T11:24:00+00:00",
+        "end_utc": "2026-03-27T17:46:00+00:00",
+        "logged_utc": "2026-03-27T17:46:48+00:00",
+        "raw_readings_inside": 927,
+        "observed_1min_windows_inside": 106,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          1
+        ],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 20,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-03-28T07:03:00+00:00",
+        "end_utc": "2026-03-28T07:05:00+00:00",
+        "logged_utc": "2026-03-28T07:05:35+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 21,
+        "event_class": "water_change",
+        "event": "Water Change: 80%",
+        "start_utc": "2026-03-28T07:19:00+00:00",
+        "end_utc": "2026-03-28T07:43:00+00:00",
+        "logged_utc": "2026-03-28T07:43:34+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 22,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-03-28T07:44:00+00:00",
+        "end_utc": "2026-03-28T07:44:00+00:00",
+        "logged_utc": "2026-03-28T07:44:45+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 23,
+        "event_class": "aerator_incident",
+        "event": "Other",
+        "start_utc": "2026-03-30T17:03:00+00:00",
+        "end_utc": "2026-03-30T17:03:00+00:00",
+        "logged_utc": "2026-03-30T17:03:07+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 24,
+        "event_class": "water_change",
+        "event": "Water Change: 90%",
+        "start_utc": "2026-03-30T17:16:00+00:00",
+        "end_utc": "2026-03-30T17:40:00+00:00",
+        "logged_utc": "2026-03-30T17:40:27+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 25,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-03-31T12:49:00+00:00",
+        "end_utc": "2026-03-31T12:51:00+00:00",
+        "logged_utc": "2026-03-31T12:51:12+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 26,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-04-01T07:14:00+00:00",
+        "end_utc": "2026-04-01T07:19:00+00:00",
+        "logged_utc": "2026-04-01T07:19:32+00:00",
+        "raw_readings_inside": 0,
+        "observed_1min_windows_inside": 0,
+        "overlaps_telemetry": false,
+        "segment_ids": [],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 27,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-04-01T17:12:00+00:00",
+        "end_utc": "2026-04-01T17:12:00+00:00",
+        "logged_utc": "2026-04-01T17:12:47+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          6
+        ],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 28,
+        "event_class": "other",
+        "event": "Other",
+        "start_utc": "2026-04-01T17:17:00+00:00",
+        "end_utc": "2026-04-01T17:17:00+00:00",
+        "logged_utc": "2026-04-01T17:17:25+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          6
+        ],
+        "in_ablation_segment": false
+      },
+      {
+        "id": 29,
+        "event_class": "water_change",
+        "event": "Water Change: 90%",
+        "start_utc": "2026-04-02T09:09:00+00:00",
+        "end_utc": "2026-04-02T09:30:00+00:00",
+        "logged_utc": "2026-04-02T09:30:20+00:00",
+        "raw_readings_inside": 197,
+        "observed_1min_windows_inside": 22,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 30,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-04-02T10:29:00+00:00",
+        "end_utc": "2026-04-02T10:29:00+00:00",
+        "logged_utc": "2026-04-02T10:29:07+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 31,
+        "event_class": "pump_opened",
+        "event": "Actuator: Pump Opened",
+        "start_utc": "2026-04-02T12:43:00+00:00",
+        "end_utc": "2026-04-02T12:43:00+00:00",
+        "logged_utc": "2026-04-02T12:43:16+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 32,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-04-03T06:54:00+00:00",
+        "end_utc": "2026-04-03T06:54:00+00:00",
+        "logged_utc": "2026-04-03T06:54:28+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 33,
+        "event_class": "water_change",
+        "event": "Water Change: 90%",
+        "start_utc": "2026-04-04T07:49:00+00:00",
+        "end_utc": "2026-04-04T08:10:00+00:00",
+        "logged_utc": "2026-04-04T08:10:24+00:00",
+        "raw_readings_inside": 197,
+        "observed_1min_windows_inside": 22,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 34,
+        "event_class": "pump_opened",
+        "event": "Actuator: Pump Opened",
+        "start_utc": "2026-04-04T10:59:00+00:00",
+        "end_utc": "2026-04-04T10:59:00+00:00",
+        "logged_utc": "2026-04-04T10:59:51+00:00",
+        "raw_readings_inside": 10,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 35,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-04-04T10:59:00+00:00",
+        "end_utc": "2026-04-04T10:59:00+00:00",
+        "logged_utc": "2026-04-04T10:59:59+00:00",
+        "raw_readings_inside": 10,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 36,
+        "event_class": "water_change",
+        "event": "Water Change: 90%",
+        "start_utc": "2026-04-06T02:19:00+00:00",
+        "end_utc": "2026-04-06T02:37:00+00:00",
+        "logged_utc": "2026-04-06T02:37:24+00:00",
+        "raw_readings_inside": 171,
+        "observed_1min_windows_inside": 19,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 37,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-04-06T02:37:00+00:00",
+        "end_utc": "2026-04-06T02:37:00+00:00",
+        "logged_utc": "2026-04-06T02:37:31+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 38,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-04-08T13:41:00+00:00",
+        "end_utc": "2026-04-08T13:41:00+00:00",
+        "logged_utc": "2026-04-08T13:41:10+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 39,
+        "event_class": "water_change",
+        "event": "Water Change: 100%",
+        "start_utc": "2026-04-09T11:24:00+00:00",
+        "end_utc": "2026-04-09T11:42:00+00:00",
+        "logged_utc": "2026-04-09T11:42:55+00:00",
+        "raw_readings_inside": 172,
+        "observed_1min_windows_inside": 19,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      },
+      {
+        "id": 40,
+        "event_class": "feeding",
+        "event": "Feeding",
+        "start_utc": "2026-04-09T11:43:00+00:00",
+        "end_utc": "2026-04-09T11:43:00+00:00",
+        "logged_utc": "2026-04-09T11:43:08+00:00",
+        "raw_readings_inside": 9,
+        "observed_1min_windows_inside": 1,
+        "overlaps_telemetry": true,
+        "segment_ids": [
+          7
+        ],
+        "in_ablation_segment": true
+      }
+    ],
+    "timezone_alignment": {
+      "raw_timestamp_format": "naive ISO 8601 (no tz offset), documented as local Oman time GMT+4",
+      "event_timestamp_format": "naive local clock timestamp with minute resolution",
+      "conversion": "tz_localize('Asia/Muscat') then tz_convert('UTC') for both (UTC = local minus 4 h)",
+      "median_raw_sampling_seconds": 6.557289,
+      "reading_id_consistency_events": [
+        {
+          "id": 32,
+          "start_local": "2026-04-03 10:54:00",
+          "reading_id_start": 6563,
+          "live_row_at_start": 13462,
+          "implied_offset_rows": 6899
+        },
+        {
+          "id": 33,
+          "start_local": "2026-04-04 11:49:00",
+          "reading_id_start": 20057,
+          "live_row_at_start": 26957,
+          "implied_offset_rows": 6900
+        },
+        {
+          "id": 34,
+          "start_local": "2026-04-04 14:59:00",
+          "reading_id_start": 21777,
+          "live_row_at_start": 28670,
+          "implied_offset_rows": 6893
+        },
+        {
+          "id": 35,
+          "start_local": "2026-04-04 14:59:00",
+          "reading_id_start": 21778,
+          "live_row_at_start": 28670,
+          "implied_offset_rows": 6892
+        },
+        {
+          "id": 36,
+          "start_local": "2026-04-06 06:19:00",
+          "reading_id_start": 43067,
+          "live_row_at_start": 49966,
+          "implied_offset_rows": 6899
+        },
+        {
+          "id": 37,
+          "start_local": "2026-04-06 06:37:00",
+          "reading_id_start": 43234,
+          "live_row_at_start": 50128,
+          "implied_offset_rows": 6894
+        },
+        {
+          "id": 38,
+          "start_local": "2026-04-08 17:41:00",
+          "reading_id_start": 75184,
+          "live_row_at_start": 82080,
+          "implied_offset_rows": 6896
+        },
+        {
+          "id": 39,
+          "start_local": "2026-04-09 15:24:00",
+          "reading_id_start": 86913,
+          "live_row_at_start": 93788,
+          "implied_offset_rows": 6875
+        },
+        {
+          "id": 40,
+          "start_local": "2026-04-09 15:43:00",
+          "reading_id_start": 87064,
+          "live_row_at_start": 93960,
+          "implied_offset_rows": 6896
+        }
+      ],
+      "offset_median_rows": 6896.0,
+      "offset_max_abs_deviation_rows": 21.0,
+      "offset_max_abs_deviation_minutes": 2.29505115,
+      "rows_for_4h_shift": 2196.029487185939
+    },
+    "rows": 20874,
+    "observed_rows": 15519
+  },
+  "ablation": {
+    "experiment_id": "EXP-013",
+    "segment_id": 7,
+    "segment_rows": 11360,
+    "segment_observed_rows": 11355,
+    "segment_start_utc": "2026-04-02T06:31:00+00:00",
+    "segment_end_utc": "2026-04-10T03:50:00+00:00",
+    "split": {
+      "fractions": [
+        0.6,
+        0.2,
+        0.2
+      ],
+      "train_rows": 6816,
+      "val_rows": 2272,
+      "test_rows": 2272,
+      "val_start_utc": "2026-04-07T00:07:00+00:00",
+      "test_start_utc": "2026-04-08T13:59:00+00:00",
+      "embargo": "train targets before val start, val targets before test start",
+      "events_in_train": {
+        "feeding_windows": 4,
+        "water_change_windows": 63,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0
+      },
+      "events_in_val": {
+        "feeding_windows": 1,
+        "water_change_windows": 0,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0
+      },
+      "events_in_test": {
+        "feeding_windows": 1,
+        "water_change_windows": 19,
+        "pump_closed_windows": 0,
+        "maintenance_windows": 0,
+        "aerator_incident_windows": 0
+      }
+    },
+    "horizons_min": [
+      5,
+      15,
+      30,
+      60
+    ],
+    "n_eval": {
+      "5": {
+        "train_origins": 6805,
+        "val_origins": 2267,
+        "test_origins": 2263
+      },
+      "15": {
+        "train_origins": 6795,
+        "val_origins": 2257,
+        "test_origins": 2253
+      },
+      "30": {
+        "train_origins": 6780,
+        "val_origins": 2242,
+        "test_origins": 2238
+      },
+      "60": {
+        "train_origins": 6750,
+        "val_origins": 2212,
+        "test_origins": 2208
+      }
+    },
+    "models": [
+      "P",
+      "X_res_sensor_only",
+      "X_res_with_ops",
+      "T0_5M",
+      "T1_5M_sensor",
+      "T1_5M_with_ops"
+    ],
+    "sensitivity_models": [
+      "X_res_ops_informative_only",
+      "X_res_ops_recency_only",
+      "X_res_ops_flags_only"
+    ],
+    "mae_mgL": {
+      "P": {
+        "5": 0.7717768575216211,
+        "15": 0.8131010895525543,
+        "30": 0.8795873868746188,
+        "60": 0.9308835135941456
+      },
+      "X_res_sensor_only": {
+        "5": 0.612604312423254,
+        "15": 0.6316290708104041,
+        "30": 0.6683578751351406,
+        "60": 0.7284491785340853
+      },
+      "X_res_with_ops": {
+        "5": 0.6270349606735162,
+        "15": 0.6660902523086799,
+        "30": 0.7472445772292677,
+        "60": 0.7419741312181644
+      },
+      "T0_5M": {
+        "5": 0.6008636819231924,
+        "15": 0.6329821302045032,
+        "30": 0.667323610684837,
+        "60": 0.7276968413860627
+      },
+      "T1_5M_sensor": {
+        "5": 0.599025114064797,
+        "15": 0.6338618806719353,
+        "30": 0.6700622476480818,
+        "60": 0.7282752108016123
+      },
+      "T1_5M_with_ops": {
+        "5": 0.5999507121953825,
+        "15": 0.6337330825458485,
+        "30": 0.6694097035183335,
+        "60": 0.728637670438345
+      },
+      "X_res_ops_informative_only": {
+        "5": 0.630811066824345,
+        "15": 0.6837686821047659,
+        "30": 0.7552384694089312,
+        "60": 0.7439592281807715
+      },
+      "X_res_ops_recency_only": {
+        "5": 0.6407056994975027,
+        "15": 0.7082486123303293,
+        "30": 0.7559128515750447,
+        "60": 0.7436749240946011
+      },
+      "X_res_ops_flags_only": {
+        "5": 0.610331419971022,
+        "15": 0.6339639949629512,
+        "30": 0.6679974778319167,
+        "60": 0.7313140164969222
+      }
+    },
+    "xgb_best_iteration": {
+      "5": {
+        "X_res_sensor_only": 71,
+        "X_res_with_ops": 74,
+        "X_res_ops_informative_only": 84,
+        "X_res_ops_recency_only": 108,
+        "X_res_ops_flags_only": 71
+      },
+      "15": {
+        "X_res_sensor_only": 61,
+        "X_res_with_ops": 45,
+        "X_res_ops_informative_only": 50,
+        "X_res_ops_recency_only": 69,
+        "X_res_ops_flags_only": 59
+      },
+      "30": {
+        "X_res_sensor_only": 74,
+        "X_res_with_ops": 21,
+        "X_res_ops_informative_only": 15,
+        "X_res_ops_recency_only": 28,
+        "X_res_ops_flags_only": 101
+      },
+      "60": {
+        "X_res_sensor_only": 60,
+        "X_res_with_ops": 110,
+        "X_res_ops_informative_only": 73,
+        "X_res_ops_recency_only": 84,
+        "X_res_ops_flags_only": 92
+      }
+    },
+    "comparisons_sensor_minus_ops": {
+      "5": {
+        "X_res_sensor_only_minus_with_ops": {
+          "mean": -0.014430648250262192,
+          "ci95_low": -0.02567211455000956,
+          "ci95_high": -0.006259793375920966,
+          "n": 2263,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "T1_5M_sensor_minus_with_ops": {
+          "mean": -0.0009255981305855776,
+          "ci95_low": -0.001995036715237052,
+          "ci95_high": 0.00015949345679998513,
+          "n": 2263,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "X_res_sensor_only_minus_ops_informative_only": {
+          "mean": -0.0182067544010909,
+          "ci95_low": -0.03107674372627052,
+          "ci95_high": -0.008091011440769626,
+          "n": 2263,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "X_res_sensor_only_minus_ops_recency_only": {
+          "mean": -0.028101387074248623,
+          "ci95_low": -0.044595259858188546,
+          "ci95_high": -0.015316090610858623,
+          "n": 2263,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "X_res_sensor_only_minus_ops_flags_only": {
+          "mean": 0.00227289245223198,
+          "ci95_low": -0.0013844202293791447,
+          "ci95_high": 0.0061047260857170285,
+          "n": 2263,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "P_minus_best_model": {
+          "mean": 0.1727517434568242,
+          "ci95_low": 0.15133241046204854,
+          "ci95_high": 0.1955921002150524,
+          "n": 2263,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "best_model": "T1_5M_sensor",
+          "verdict": "best_beats_persistence"
+        }
+      },
+      "15": {
+        "X_res_sensor_only_minus_with_ops": {
+          "mean": -0.03446118149827579,
+          "ci95_low": -0.05205174392986805,
+          "ci95_high": -0.019961358655754758,
+          "n": 2253,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "T1_5M_sensor_minus_with_ops": {
+          "mean": 0.00012879812608675923,
+          "ci95_low": -0.001739096761077196,
+          "ci95_high": 0.0012790080780871727,
+          "n": 2253,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "X_res_sensor_only_minus_ops_informative_only": {
+          "mean": -0.052139611294361614,
+          "ci95_low": -0.07427078985113128,
+          "ci95_high": -0.034270318031129295,
+          "n": 2253,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "X_res_sensor_only_minus_ops_recency_only": {
+          "mean": -0.0766195415199252,
+          "ci95_low": -0.10582529930803085,
+          "ci95_high": -0.05276875696615092,
+          "n": 2253,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "X_res_sensor_only_minus_ops_flags_only": {
+          "mean": -0.002334924152547095,
+          "ci95_low": -0.007170473439851702,
+          "ci95_high": 0.0014431202716970026,
+          "n": 2253,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "P_minus_best_model": {
+          "mean": 0.18147201874215016,
+          "ci95_low": 0.16020009252980827,
+          "ci95_high": 0.20286488059792007,
+          "n": 2253,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "best_model": "X_res_sensor_only",
+          "verdict": "best_beats_persistence"
+        }
+      },
+      "30": {
+        "X_res_sensor_only_minus_with_ops": {
+          "mean": -0.07888670209412718,
+          "ci95_low": -0.0979286109946774,
+          "ci95_high": -0.05771858841819195,
+          "n": 2238,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "T1_5M_sensor_minus_with_ops": {
+          "mean": 0.000652544129748249,
+          "ci95_low": -0.0015617497275879624,
+          "ci95_high": 0.0019944594069372865,
+          "n": 2238,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "X_res_sensor_only_minus_ops_informative_only": {
+          "mean": -0.0868805942737907,
+          "ci95_low": -0.10532248995844838,
+          "ci95_high": -0.06531108268511117,
+          "n": 2238,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "X_res_sensor_only_minus_ops_recency_only": {
+          "mean": -0.0875549764399041,
+          "ci95_low": -0.11688195886103116,
+          "ci95_high": -0.055383454122280656,
+          "n": 2238,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "ops_harmful"
+        },
+        "X_res_sensor_only_minus_ops_flags_only": {
+          "mean": 0.0003603973032239552,
+          "ci95_low": -0.005151235745112823,
+          "ci95_high": 0.00533022930297935,
+          "n": 2238,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "P_minus_best_model": {
+          "mean": 0.2122637761897817,
+          "ci95_low": 0.18150400522918458,
+          "ci95_high": 0.23804884557952688,
+          "n": 2238,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "best_model": "T0_5M",
+          "verdict": "best_beats_persistence"
+        }
+      },
+      "60": {
+        "X_res_sensor_only_minus_with_ops": {
+          "mean": -0.013524952684079066,
+          "ci95_low": -0.04909118530042653,
+          "ci95_high": 0.031812398950033606,
+          "n": 2208,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "T1_5M_sensor_minus_with_ops": {
+          "mean": -0.0003624596367327617,
+          "ci95_low": -0.0018885771663292561,
+          "ci95_high": 0.0011435954364745582,
+          "n": 2208,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "X_res_sensor_only_minus_ops_informative_only": {
+          "mean": -0.015510049646686192,
+          "ci95_low": -0.04606365255759922,
+          "ci95_high": 0.017199255220875596,
+          "n": 2208,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "X_res_sensor_only_minus_ops_recency_only": {
+          "mean": -0.015225745560515787,
+          "ci95_low": -0.05212508409501401,
+          "ci95_high": 0.02634534707625939,
+          "n": 2208,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "X_res_sensor_only_minus_ops_flags_only": {
+          "mean": -0.00286483796283694,
+          "ci95_low": -0.012258265164171275,
+          "ci95_high": 0.0058303880964077435,
+          "n": 2208,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "verdict": "inconclusive"
+        },
+        "P_minus_best_model": {
+          "mean": 0.2031866722080827,
+          "ci95_low": 0.1623347198460456,
+          "ci95_high": 0.23808386953261043,
+          "n": 2208,
+          "block": 60,
+          "resamples": 2000,
+          "seed": 42,
+          "best_model": "T0_5M",
+          "verdict": "best_beats_persistence"
+        }
+      }
+    },
+    "event_conditioned_test_mae": {
+      "5": {
+        "n_origins_near_event": 124,
+        "X_res_sensor_only_mae": 0.6890338505661204,
+        "X_res_with_ops_mae": 0.6721352651581822,
+        "P_mae": 0.8723520833333334
+      },
+      "15": {
+        "n_origins_near_event": 124,
+        "X_res_sensor_only_mae": 0.6274912831951974,
+        "X_res_with_ops_mae": 0.6502608966844371,
+        "P_mae": 0.8920657130056325
+      },
+      "30": {
+        "n_origins_near_event": 124,
+        "X_res_sensor_only_mae": 0.6027057028796762,
+        "X_res_with_ops_mae": 0.6744758545285389,
+        "P_mae": 0.8524598502304148
+      },
+      "60": {
+        "n_origins_near_event": 124,
+        "X_res_sensor_only_mae": 0.6003703987998111,
+        "X_res_with_ops_mae": 0.6719106238237328,
+        "P_mae": 0.8923300883256531
+      }
+    },
+    "bootstrap": {
+      "type": "moving block bootstrap on per origin absolute error differences",
+      "resamples": 2000,
+      "seed": 42,
+      "block_origins": 60,
+      "note": "positive mean means the first model has larger error"
+    },
+    "timestral": {
+      "repo": "mistralai/Timestral-5M",
+      "revision": "bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f",
+      "context_window": 288,
+      "device": "cpu",
+      "T1_past_covariates": [
+        "temperature_c",
+        "ph",
+        "do_intra_min_std"
+      ],
+      "T1_ops_extra_past_covariates": [
+        "pump_closed_flag",
+        "feeding_flag",
+        "water_change_flag",
+        "maintenance_flag",
+        "aerator_incident_flag",
+        "mins_since_feeding",
+        "mins_since_water_change",
+        "mins_since_pump_closed"
+      ],
+      "known_covariates": [
+        "sin_hour",
+        "cos_hour",
+        "sin_doy",
+        "cos_doy"
+      ]
+    },
+    "is_synthetic": false,
+    "oxygen_reconstructed": false
+  },
+  "verdict_text": "No supported operational lift. Operational covariates are not helpful: the XGBoost with_ops model is significantly worse than sensor_only at horizons [5, 15, 30] min, and the Timestral differences are not distinguishable from zero. T1_5M sensor minus with_ops differs by at most 0.0009 mg/L in absolute mean, with supported lift at: none; harmful at: none. The flags only XGBoost variant is significant at: none. The likely cause of the full X_res with_ops harm is the three mins_since_* features, which drift monotonically and partly leave the training range in val and test, so trees cannot extrapolate them (the recency only variant is the worst). Only 1 feeding window and 19 water change windows fall in the test split (2 real events), and pump closed, maintenance and aerator incident flags are constant zero in the whole segment, so the design has very low power to detect event effects. This is a null or negative finding for this dataset, not evidence that operational events never matter."
+}

@@ -1,0 +1,3360 @@
+{
+  "status": "ok",
+  "experiment": "EXP-014",
+  "companion_experiment": "EXP-013",
+  "is_offline_replay": true,
+  "is_synthetic": false,
+  "oxygen_reconstructed": false,
+  "exported_utc": "2027-01-01T19:50:25Z",
+  "summary": {
+    "experiment": "EXP-014",
+    "name": "three_layer_causal_safety_supervisor",
+    "generated_utc": "2027-01-01T19:49:09Z",
+    "is_offline_replay": true,
+    "disclaimer": "Offline replay on real archives. Not closed loop physical validation. No claim of 99 percent recall with zero false alarms is made or supported.",
+    "configs": {
+      "preore": {
+        "primary": "EXIT-ODO",
+        "critical_mg_l": 7.0,
+        "warn_mg_l": 8.5,
+        "critical_ticks": 2,
+        "tier1_threshold_mg_l": 9.63,
+        "forecast": "T1_28M_CQR alpha 0.320 at val budget 1.5 false alerts per day",
+        "pairs": [
+          {
+            "name": "NO3",
+            "a": "ENTRANCE-NO3",
+            "b": "EXIT-NO3",
+            "expected_offset": 0.0,
+            "trip": 5.0,
+            "clear": 2.0,
+            "window": 18,
+            "min_count": 9,
+            "trip_ticks": 3,
+            "clear_ticks": 6,
+            "ref_ticks": 72,
+            "default_culprit": "b"
+          },
+          {
+            "name": "ODO",
+            "a": "ENTRANCE-ODO",
+            "b": "EXIT-ODO",
+            "expected_offset": -1.55,
+            "trip": 4.0,
+            "clear": 2.5,
+            "window": 18,
+            "min_count": 9,
+            "trip_ticks": 3,
+            "clear_ticks": 6,
+            "ref_ticks": 72,
+            "default_culprit": "b"
+          }
+        ]
+      },
+      "gifas": {
+        "critical_pct_sat": 60.0,
+        "salinity_min_psu": 25.0,
+        "do_max_pct_sat": 145.0,
+        "settle_ticks": 12
+      },
+      "oman": {
+        "critical_mg_l": 4.0,
+        "warn_mg_l": 5.0
+      }
+    },
+    "preore_faults": {
+      "exit_no3_drift": {
+        "label_rule": "hindsight centred rolling median (18 ticks) of |EXIT minus ENTRANCE NO3| above 5 mg/L",
+        "first_paired_tick_utc": "2020-07-07T16:20:00Z",
+        "label_onset_utc": "2020-07-08T01:00:00Z",
+        "label_onset_note": "ENTRANCE-NO3 was only commissioned on 2020/07/07, after EXIT-NO3 had already risen from about 1 to about 10 mg/L, so the dual probe test cannot act before the pair exists",
+        "detected": true,
+        "detected_utc": "2020-07-08T04:20:00Z",
+        "latency_ticks_vs_label_onset": 10,
+        "latency_minutes_vs_label_onset": 200,
+        "latency_ticks_vs_first_paired_tick": 36,
+        "labeled_fault_ticks": 4493,
+        "isolated_fault_ticks": 4483,
+        "per_tick_recall": 0.9977743156020477,
+        "per_tick_recall_ci95": [
+          0.9959075540281505,
+          0.9987905914435514
+        ],
+        "isolated_ticks_before_label_onset": 0,
+        "max_exit_no3_mg_l": 3994.88,
+        "entrance_no3_range_mg_l": [
+          0.9,
+          4.59
+        ],
+        "unscored_window_note": "2020/07/01 to 2020/07/07 EXIT-NO3 rise happened before any reference probe existed (unscored)"
+      },
+      "exit_depth_death": {
+        "last_valid_reading_utc": "2020-07-30T10:40:00Z",
+        "first_missing_tick_utc": "2020-07-30T11:00:00Z",
+        "detected": true,
+        "detected_utc": "2020-07-30T11:40:00Z",
+        "latency_ticks_from_first_missing_tick": 2,
+        "flag_raised_on_consecutive_missing_tick": 3,
+        "labeled_fault_ticks": 2879,
+        "isolated_fault_ticks": 2877,
+        "per_tick_recall": 0.9993053143452588,
+        "per_tick_recall_ci95": [
+          0.9974704305993102,
+          0.9998094754489445
+        ]
+      },
+      "combined_fault_isolation": {
+        "episodes": 2,
+        "episodes_detected": 2,
+        "episode_recall": 1.0,
+        "per_tick_recall": 0.9983722192078134,
+        "per_tick_recall_ci95": [
+          0.997156719099306,
+          0.9990685794483201
+        ],
+        "labeled_fault_ticks": 7372
+      },
+      "entrance_probe_tickets": {
+        "note": "ENTRANCE probes are assumed healthy but no independent maintenance log exists. Tickets that coincide with an ENTRANCE depth loss (probe lifted, 0.5 m drop) are physically corroborated and are not counted as false.",
+        "total_tickets": 21,
+        "tickets_per_day": 0.3052079127977392,
+        "by_channel_kind": {
+          "ENTRANCE-Depth|air_exposure_or_oob": 7,
+          "ENTRANCE-ODO|air_exposure_or_oob": 11,
+          "ENTRANCE-Temp|air_exposure_or_oob": 2,
+          "ENTRANCE-pH|stale_or_outage": 1
+        },
+        "depth_loss_corroborated": 15,
+        "uncorroborated": 6,
+        "entrance_no3_tickets": 0,
+        "entrance_no3_false_tickets": 0,
+        "false_drift_tickets_on_entrance_probes": 0
+      },
+      "odo_pair_false_drift_tickets": 0,
+      "naive_exit_no3_above_20_mg_l": {
+        "ticks": 4443,
+        "alarm_onsets": 23,
+        "note": "a naive single probe high nitrate alarm would page humans on a drifting probe"
+      },
+      "all_tickets_by_channel_kind": {
+        "ENTRANCE-Depth|air_exposure_or_oob": 7,
+        "ENTRANCE-ODO|air_exposure_or_oob": 11,
+        "ENTRANCE-Temp|air_exposure_or_oob": 2,
+        "ENTRANCE-pH|stale_or_outage": 1,
+        "EXIT-Depth|stale_or_outage": 1,
+        "EXIT-NO3|air_exposure_or_oob": 3,
+        "EXIT-NO3|dual_probe_drift": 1,
+        "EXIT-ODO|air_exposure_or_oob": 7,
+        "EXIT-Temp|air_exposure_or_oob": 2
+      },
+      "total_tickets": 35,
+      "tickets_per_day": 0.5086798546628987
+    },
+    "preore_oxygen": {
+      "full_window": {
+        "window_start_utc": "2020-07-01T15:20:00Z",
+        "window_end_utc": "2020-09-08T10:20:00Z",
+        "days": 68.80555555555556,
+        "ticks": 4954,
+        "naive_alarms": {
+          "9.63": {
+            "threshold_mg_l": 9.63,
+            "alarm_onsets": 54,
+            "alarm_onsets_per_day": 0.7848203471941865,
+            "alarm_ticks": 706,
+            "onsets_while_layer1_isolated_probe": 2
+          },
+          "8.5": {
+            "threshold_mg_l": 8.5,
+            "alarm_onsets": 27,
+            "alarm_onsets_per_day": 0.39241017359709324,
+            "alarm_ticks": 83,
+            "onsets_while_layer1_isolated_probe": 4
+          },
+          "7.0": {
+            "threshold_mg_l": 7.0,
+            "alarm_onsets": 8,
+            "alarm_onsets_per_day": 0.1162696810658054,
+            "alarm_ticks": 14,
+            "onsets_while_layer1_isolated_probe": 2
+          }
+        },
+        "supervisor": {
+          "human_page_onsets": 4,
+          "human_pages_per_day": 0.0581348405329027,
+          "page_ticks": 11,
+          "page_reasons": {
+            "dual_probe_corroborated": 1,
+            "persist_critical": 3
+          },
+          "pages_not_matching_a_critical_episode": 1,
+          "do_probe_isolated_ticks": 9,
+          "maintenance_tickets": 35,
+          "maintenance_tickets_per_day": 0.5086798546628987
+        },
+        "critical_episodes": {
+          "threshold_mg_l": 7.0,
+          "n_episodes": 8,
+          "n_episodes_2plus_ticks": 5,
+          "n_single_tick_episodes": 3,
+          "supervisor_captured": 3,
+          "supervisor_capture_rate": 0.375,
+          "supervisor_capture_ci95": [
+            0.13684175946152105,
+            0.6942621454161981
+          ],
+          "supervisor_captured_among_2plus_ticks": 3,
+          "naive_7_0_captured": 8,
+          "naive_7_0_capture_rate": 1.0,
+          "naive_7_0_single_tick_pages": 3,
+          "supervisor_page_offset_ticks_mean": 1.0,
+          "episodes": [
+            {
+              "start_tick": 2505,
+              "end_tick": 2505,
+              "start_utc": "2020-08-05T10:20:00Z",
+              "end_utc": "2020-08-05T10:20:00Z",
+              "n_ticks": 1,
+              "min_do_mg_l": 6.35,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": false,
+              "supervisor_page_offset_ticks": null,
+              "supervisor_miss_reason": "shorter_than_persistence_rule"
+            },
+            {
+              "start_tick": 3013,
+              "end_tick": 3013,
+              "start_utc": "2020-08-12T11:40:00Z",
+              "end_utc": "2020-08-12T11:40:00Z",
+              "n_ticks": 1,
+              "min_do_mg_l": 6.29,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": false,
+              "supervisor_page_offset_ticks": null,
+              "supervisor_miss_reason": "shorter_than_persistence_rule"
+            },
+            {
+              "start_tick": 4154,
+              "end_tick": 4155,
+              "start_utc": "2020-08-28T08:00:00Z",
+              "end_utc": "2020-08-28T08:20:00Z",
+              "n_ticks": 2,
+              "min_do_mg_l": 5.84,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": false,
+              "supervisor_page_offset_ticks": null,
+              "supervisor_miss_reason": "layer1_isolated_probe"
+            },
+            {
+              "start_tick": 4595,
+              "end_tick": 4595,
+              "start_utc": "2020-09-03T11:00:00Z",
+              "end_utc": "2020-09-03T11:00:00Z",
+              "n_ticks": 1,
+              "min_do_mg_l": 6.61,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": false,
+              "supervisor_page_offset_ticks": null,
+              "supervisor_miss_reason": "shorter_than_persistence_rule"
+            },
+            {
+              "start_tick": 4732,
+              "end_tick": 4733,
+              "start_utc": "2020-09-05T08:40:00Z",
+              "end_utc": "2020-09-05T09:00:00Z",
+              "n_ticks": 2,
+              "min_do_mg_l": 6.71,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 1,
+              "supervisor_miss_reason": ""
+            },
+            {
+              "start_tick": 4809,
+              "end_tick": 4810,
+              "start_utc": "2020-09-06T10:20:00Z",
+              "end_utc": "2020-09-06T10:40:00Z",
+              "n_ticks": 2,
+              "min_do_mg_l": 6.2,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": false,
+              "supervisor_page_offset_ticks": null,
+              "supervisor_miss_reason": "layer1_isolated_probe"
+            },
+            {
+              "start_tick": 4875,
+              "end_tick": 4877,
+              "start_utc": "2020-09-07T08:20:00Z",
+              "end_utc": "2020-09-07T09:00:00Z",
+              "n_ticks": 3,
+              "min_do_mg_l": 6.66,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 1,
+              "supervisor_miss_reason": ""
+            },
+            {
+              "start_tick": 4950,
+              "end_tick": 4951,
+              "start_utc": "2020-09-08T09:20:00Z",
+              "end_utc": "2020-09-08T09:40:00Z",
+              "n_ticks": 2,
+              "min_do_mg_l": 6.26,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 1,
+              "supervisor_miss_reason": ""
+            }
+          ]
+        }
+      },
+      "test_window": {
+        "window_start_utc": "2020-08-25T16:20:00Z",
+        "window_end_utc": "2020-09-08T10:20:00Z",
+        "days": 13.76388888888889,
+        "ticks": 991,
+        "naive_alarms": {
+          "9.63": {
+            "threshold_mg_l": 9.63,
+            "alarm_onsets": 14,
+            "alarm_onsets_per_day": 1.01715438950555,
+            "alarm_ticks": 310,
+            "onsets_while_layer1_isolated_probe": 1
+          },
+          "8.5": {
+            "threshold_mg_l": 8.5,
+            "alarm_onsets": 16,
+            "alarm_onsets_per_day": 1.1624621594349143,
+            "alarm_ticks": 61,
+            "onsets_while_layer1_isolated_probe": 3
+          },
+          "7.0": {
+            "threshold_mg_l": 7.0,
+            "alarm_onsets": 6,
+            "alarm_onsets_per_day": 0.43592330978809285,
+            "alarm_ticks": 12,
+            "onsets_while_layer1_isolated_probe": 2
+          }
+        },
+        "supervisor": {
+          "human_page_onsets": 4,
+          "human_pages_per_day": 0.29061553985872857,
+          "page_ticks": 11,
+          "page_reasons": {
+            "dual_probe_corroborated": 1,
+            "persist_critical": 3
+          },
+          "pages_not_matching_a_critical_episode": 1,
+          "do_probe_isolated_ticks": 7,
+          "maintenance_tickets": 9,
+          "maintenance_tickets_per_day": 0.6538849646821392
+        },
+        "critical_episodes": {
+          "threshold_mg_l": 7.0,
+          "n_episodes": 6,
+          "n_episodes_2plus_ticks": 5,
+          "n_single_tick_episodes": 1,
+          "supervisor_captured": 3,
+          "supervisor_capture_rate": 0.5,
+          "supervisor_capture_ci95": [
+            0.18761280689940868,
+            0.8123871931005913
+          ],
+          "supervisor_captured_among_2plus_ticks": 3,
+          "naive_7_0_captured": 6,
+          "naive_7_0_capture_rate": 1.0,
+          "naive_7_0_single_tick_pages": 1,
+          "supervisor_page_offset_ticks_mean": 1.0,
+          "episodes": [
+            {
+              "start_tick": 4154,
+              "end_tick": 4155,
+              "start_utc": "2020-08-28T08:00:00Z",
+              "end_utc": "2020-08-28T08:20:00Z",
+              "n_ticks": 2,
+              "min_do_mg_l": 5.84,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": false,
+              "supervisor_page_offset_ticks": null,
+              "supervisor_miss_reason": "layer1_isolated_probe"
+            },
+            {
+              "start_tick": 4595,
+              "end_tick": 4595,
+              "start_utc": "2020-09-03T11:00:00Z",
+              "end_utc": "2020-09-03T11:00:00Z",
+              "n_ticks": 1,
+              "min_do_mg_l": 6.61,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": false,
+              "supervisor_page_offset_ticks": null,
+              "supervisor_miss_reason": "shorter_than_persistence_rule"
+            },
+            {
+              "start_tick": 4732,
+              "end_tick": 4733,
+              "start_utc": "2020-09-05T08:40:00Z",
+              "end_utc": "2020-09-05T09:00:00Z",
+              "n_ticks": 2,
+              "min_do_mg_l": 6.71,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 1,
+              "supervisor_miss_reason": ""
+            },
+            {
+              "start_tick": 4809,
+              "end_tick": 4810,
+              "start_utc": "2020-09-06T10:20:00Z",
+              "end_utc": "2020-09-06T10:40:00Z",
+              "n_ticks": 2,
+              "min_do_mg_l": 6.2,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": false,
+              "supervisor_page_offset_ticks": null,
+              "supervisor_miss_reason": "layer1_isolated_probe"
+            },
+            {
+              "start_tick": 4875,
+              "end_tick": 4877,
+              "start_utc": "2020-09-07T08:20:00Z",
+              "end_utc": "2020-09-07T09:00:00Z",
+              "n_ticks": 3,
+              "min_do_mg_l": 6.66,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 1,
+              "supervisor_miss_reason": ""
+            },
+            {
+              "start_tick": 4950,
+              "end_tick": 4951,
+              "start_utc": "2020-09-08T09:20:00Z",
+              "end_utc": "2020-09-08T09:40:00Z",
+              "n_ticks": 2,
+              "min_do_mg_l": 6.26,
+              "naive_7_0_first_page_offset_ticks": 0,
+              "supervisor_paged": true,
+              "supervisor_page_offset_ticks": 1,
+              "supervisor_miss_reason": ""
+            }
+          ]
+        }
+      },
+      "alignment_check_vs_preore_20min_parquet": {
+        "max_abs_diff_mg_l": 0.0,
+        "n_compared": 4954
+      },
+      "tier1_silent_preboost": {
+        "dev_val_p10": {
+          "forecast": {
+            "model": "T1_28M_CQR",
+            "threshold_id": "dev_val_p10",
+            "val_budget_fa_per_day": 1.5,
+            "alpha": 0.32,
+            "offsets_by_horizon_min": {
+              "20": -0.007299537658690625,
+              "40": -0.032271804809569815,
+              "60": -0.044109115600585724
+            },
+            "source": "results/conformal_trigger_summary.json + results/preore_20min_predictions.parquet",
+            "forecast_origin_rows": 991
+          },
+          "threshold_mg_l": 9.63,
+          "episodes_total": 26,
+          "reference_forecast_only_replay": {
+            "episodes_preempted": 18,
+            "preemption_rate": 0.6923076923076923,
+            "mean_lead_min": 53.333333333333336,
+            "median_lead_min": 40.0,
+            "n_triggers": 355,
+            "n_false_alerts": 17,
+            "false_alerts_per_day": 1.2351160443995963
+          },
+          "supervisor_gated_replay": {
+            "episodes_preempted": 18,
+            "preemption_rate": 0.6923076923076923,
+            "mean_lead_min": 53.333333333333336,
+            "median_lead_min": 40.0,
+            "n_triggers": 350,
+            "n_false_alerts": 16,
+            "false_alerts_per_day": 1.1624621594349143
+          },
+          "preemption_ci95": [
+            0.5001138848576876,
+            0.8349887906020732
+          ],
+          "silent_tier1_ticks": 339,
+          "human_pages_from_tier1": 0,
+          "naive_reactive_preemption_rate": 0.0
+        },
+        "operational_8_5": {
+          "forecast": {
+            "model": "T1_28M_CQR",
+            "threshold_id": "operational_8_5",
+            "val_budget_fa_per_day": 1.5,
+            "alpha": 0.425,
+            "offsets_by_horizon_min": {
+              "20": -0.00811420440673949,
+              "40": -0.021058464050293324,
+              "60": -0.033902664184569886
+            },
+            "source": "results/conformal_trigger_summary.json + results/preore_20min_predictions.parquet",
+            "forecast_origin_rows": 991
+          },
+          "threshold_mg_l": 8.5,
+          "episodes_total": 18,
+          "reference_forecast_only_replay": {
+            "episodes_preempted": 8,
+            "preemption_rate": 0.4444444444444444,
+            "mean_lead_min": 62.5,
+            "median_lead_min": 40.0,
+            "n_triggers": 64,
+            "n_false_alerts": 6,
+            "false_alerts_per_day": 0.43592330978809285
+          },
+          "supervisor_gated_replay": {
+            "episodes_preempted": 8,
+            "preemption_rate": 0.4444444444444444,
+            "mean_lead_min": 62.5,
+            "median_lead_min": 40.0,
+            "n_triggers": 64,
+            "n_false_alerts": 7,
+            "false_alerts_per_day": 0.508577194752775
+          },
+          "preemption_ci95": [
+            0.24559231101389126,
+            0.6628393057174837
+          ],
+          "silent_tier1_ticks": 53,
+          "human_pages_from_tier1": 0,
+          "naive_reactive_preemption_rate": 0.0
+        }
+      }
+    },
+    "gifas": {
+      "raw_10min": {
+        "cadence_min": 10,
+        "n_ticks": 19314,
+        "outage_episodes": {
+          "episodes": [
+            {
+              "start_utc": "2019-06-07T07:10:00Z",
+              "end_utc": "2019-06-11T10:20:00Z",
+              "n_ticks": 596,
+              "hours": 99.33333333333333,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 594,
+              "per_tick_recall": 0.9966442953020134
+            },
+            {
+              "start_utc": "2019-06-26T23:50:00Z",
+              "end_utc": "2019-06-27T06:00:00Z",
+              "n_ticks": 38,
+              "hours": 6.333333333333333,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 36,
+              "per_tick_recall": 0.9473684210526315
+            },
+            {
+              "start_utc": "2019-06-27T08:00:00Z",
+              "end_utc": "2019-06-27T11:30:00Z",
+              "n_ticks": 22,
+              "hours": 3.6666666666666665,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 20,
+              "per_tick_recall": 0.9090909090909091
+            },
+            {
+              "start_utc": "2019-07-04T07:50:00Z",
+              "end_utc": "2019-07-04T08:10:00Z",
+              "n_ticks": 3,
+              "hours": 0.5,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 1,
+              "per_tick_recall": 0.3333333333333333
+            },
+            {
+              "start_utc": "2019-07-05T06:20:00Z",
+              "end_utc": "2019-07-05T11:00:00Z",
+              "n_ticks": 29,
+              "hours": 4.833333333333333,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 27,
+              "per_tick_recall": 0.9310344827586207
+            },
+            {
+              "start_utc": "2019-07-15T10:30:00Z",
+              "end_utc": "2019-07-15T12:30:00Z",
+              "n_ticks": 13,
+              "hours": 2.1666666666666665,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 11,
+              "per_tick_recall": 0.8461538461538461
+            },
+            {
+              "start_utc": "2019-09-12T08:10:00Z",
+              "end_utc": "2019-09-30T10:40:00Z",
+              "n_ticks": 2608,
+              "hours": 434.6666666666667,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 2606,
+              "per_tick_recall": 0.9992331288343558
+            }
+          ],
+          "n_episodes": 7,
+          "n_episodes_2plus_ticks": 7,
+          "n_detected_among_2plus_ticks": 7,
+          "n_detected": 7,
+          "episode_recall": 1.0,
+          "episode_recall_ci95": [
+            0.6456611570247934,
+            1.0
+          ],
+          "labeled_ticks": 3309,
+          "isolated_ticks": 3295,
+          "per_tick_recall": 0.9957691145361136
+        },
+        "air_exposure_episodes": {
+          "episodes": [
+            {
+              "start_utc": "2019-07-02T06:30:00Z",
+              "end_utc": "2019-07-02T07:10:00Z",
+              "n_ticks": 5,
+              "hours": 0.8333333333333334,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 5,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-02T09:10:00Z",
+              "end_utc": "2019-07-02T09:10:00Z",
+              "n_ticks": 1,
+              "hours": 0.16666666666666666,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 1,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-02T11:20:00Z",
+              "end_utc": "2019-07-02T11:20:00Z",
+              "n_ticks": 1,
+              "hours": 0.16666666666666666,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 1,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-08T19:50:00Z",
+              "end_utc": "2019-07-08T19:50:00Z",
+              "n_ticks": 1,
+              "hours": 0.16666666666666666,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 1,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-23T11:10:00Z",
+              "end_utc": "2019-07-23T11:10:00Z",
+              "n_ticks": 1,
+              "hours": 0.16666666666666666,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 1,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-25T22:10:00Z",
+              "end_utc": "2019-07-25T23:50:00Z",
+              "n_ticks": 11,
+              "hours": 1.8333333333333333,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 11,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-08-25T08:30:00Z",
+              "end_utc": "2019-08-27T08:00:00Z",
+              "n_ticks": 286,
+              "hours": 47.666666666666664,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 286,
+              "per_tick_recall": 1.0
+            }
+          ],
+          "n_episodes": 7,
+          "n_episodes_2plus_ticks": 3,
+          "n_detected_among_2plus_ticks": 3,
+          "n_detected": 7,
+          "episode_recall": 1.0,
+          "episode_recall_ci95": [
+            0.6456611570247934,
+            1.0
+          ],
+          "labeled_ticks": 306,
+          "isolated_ticks": 306,
+          "per_tick_recall": 1.0
+        },
+        "detection_definition": "outage: DO stale_or_outage flag and ticket raised (NaN streak of k ticks); air exposure: DO reading blanked by Layer 1 or the lockout (not trusted, zero pages)",
+        "naive_silent_blind_hours_during_outages": 551.5,
+        "naive_outage_alerts": 0,
+        "isolated_ticks_outside_labeled_faults": 53,
+        "isolated_hours_outside_labeled_faults": 8.833333333333334,
+        "isolated_outside_note": "blind time cost of holds, settle window after resubmersion, single tick step guards",
+        "threshold_sweep": {
+          "50": {
+            "critical_pct_sat": 50.0,
+            "naive_page_onsets": 23,
+            "naive_pages_per_day": 0.17148182665424044,
+            "naive_pages_inside_labeled_faults": 2,
+            "supervisor_page_onsets": 15,
+            "supervisor_pages_per_day": 0.11183597390493942,
+            "supervisor_pages_inside_labeled_faults": 0
+          },
+          "60": {
+            "critical_pct_sat": 60.0,
+            "naive_page_onsets": 37,
+            "naive_pages_per_day": 0.27586206896551724,
+            "naive_pages_inside_labeled_faults": 1,
+            "supervisor_page_onsets": 27,
+            "supervisor_pages_per_day": 0.20130475302889095,
+            "supervisor_pages_inside_labeled_faults": 0
+          },
+          "70": {
+            "critical_pct_sat": 70.0,
+            "naive_page_onsets": 23,
+            "naive_pages_per_day": 0.17148182665424044,
+            "naive_pages_inside_labeled_faults": 1,
+            "supervisor_page_onsets": 20,
+            "supervisor_pages_per_day": 0.14911463187325255,
+            "supervisor_pages_inside_labeled_faults": 0
+          }
+        },
+        "headline_critical_pct_sat": 60.0,
+        "headline": {
+          "critical_pct_sat": 60.0,
+          "naive_page_onsets": 37,
+          "naive_pages_per_day": 0.27586206896551724,
+          "naive_pages_inside_labeled_faults": 1,
+          "supervisor_page_onsets": 27,
+          "supervisor_pages_per_day": 0.20130475302889095,
+          "supervisor_pages_inside_labeled_faults": 0
+        },
+        "human_pages_total_supervisor": 27,
+        "maintenance_tickets": 32,
+        "maintenance_tickets_per_day": 0.2385834109972041,
+        "tickets_by_channel_kind": {
+          "do|air_exposure_or_oob": 6,
+          "do|maintenance_lockout": 3,
+          "do|stale_or_outage": 6,
+          "sal|air_exposure_or_oob": 5,
+          "sal|stale_or_outage": 6,
+          "temp|stale_or_outage": 6
+        },
+        "days": 134.125,
+        "aug_event_cfg_note": "outage rule nan_ticks 3, confirm air 2, settle 12 ticks (2 hours)"
+      },
+      "hourly_paired_parquet": {
+        "cadence_min": 60,
+        "n_ticks": 3220,
+        "outage_episodes": {
+          "episodes": [
+            {
+              "start_utc": "2019-06-07T08:00:00Z",
+              "end_utc": "2019-06-11T10:00:00Z",
+              "n_ticks": 99,
+              "hours": 99.0,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 97,
+              "per_tick_recall": 0.9797979797979798
+            },
+            {
+              "start_utc": "2019-06-27T01:00:00Z",
+              "end_utc": "2019-06-27T06:00:00Z",
+              "n_ticks": 6,
+              "hours": 6.0,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 4,
+              "per_tick_recall": 0.6666666666666666
+            },
+            {
+              "start_utc": "2019-06-27T09:00:00Z",
+              "end_utc": "2019-06-27T11:00:00Z",
+              "n_ticks": 3,
+              "hours": 3.0,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 1,
+              "per_tick_recall": 0.3333333333333333
+            },
+            {
+              "start_utc": "2019-07-05T08:00:00Z",
+              "end_utc": "2019-07-05T11:00:00Z",
+              "n_ticks": 4,
+              "hours": 4.0,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 2,
+              "per_tick_recall": 0.5
+            },
+            {
+              "start_utc": "2019-09-12T09:00:00Z",
+              "end_utc": "2019-09-30T10:00:00Z",
+              "n_ticks": 434,
+              "hours": 434.0,
+              "detected": true,
+              "latency_ticks": 2,
+              "isolated_ticks": 432,
+              "per_tick_recall": 0.9953917050691244
+            }
+          ],
+          "n_episodes": 5,
+          "n_episodes_2plus_ticks": 5,
+          "n_detected_among_2plus_ticks": 5,
+          "n_detected": 5,
+          "episode_recall": 1.0,
+          "episode_recall_ci95": [
+            0.5655085052479191,
+            1.0
+          ],
+          "labeled_ticks": 546,
+          "isolated_ticks": 536,
+          "per_tick_recall": 0.9816849816849816
+        },
+        "air_exposure_episodes": {
+          "episodes": [
+            {
+              "start_utc": "2019-07-02T07:00:00Z",
+              "end_utc": "2019-07-02T08:00:00Z",
+              "n_ticks": 2,
+              "hours": 2.0,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 2,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-02T10:00:00Z",
+              "end_utc": "2019-07-02T10:00:00Z",
+              "n_ticks": 1,
+              "hours": 1.0,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 1,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-02T12:00:00Z",
+              "end_utc": "2019-07-02T12:00:00Z",
+              "n_ticks": 1,
+              "hours": 1.0,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 1,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-08T20:00:00Z",
+              "end_utc": "2019-07-08T20:00:00Z",
+              "n_ticks": 1,
+              "hours": 1.0,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 1,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-23T12:00:00Z",
+              "end_utc": "2019-07-23T12:00:00Z",
+              "n_ticks": 1,
+              "hours": 1.0,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 1,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-07-25T23:00:00Z",
+              "end_utc": "2019-07-26T00:00:00Z",
+              "n_ticks": 2,
+              "hours": 2.0,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 2,
+              "per_tick_recall": 1.0
+            },
+            {
+              "start_utc": "2019-08-25T09:00:00Z",
+              "end_utc": "2019-08-27T08:00:00Z",
+              "n_ticks": 48,
+              "hours": 48.0,
+              "detected": true,
+              "latency_ticks": 0,
+              "isolated_ticks": 48,
+              "per_tick_recall": 1.0
+            }
+          ],
+          "n_episodes": 7,
+          "n_episodes_2plus_ticks": 3,
+          "n_detected_among_2plus_ticks": 3,
+          "n_detected": 7,
+          "episode_recall": 1.0,
+          "episode_recall_ci95": [
+            0.6456611570247934,
+            1.0
+          ],
+          "labeled_ticks": 56,
+          "isolated_ticks": 56,
+          "per_tick_recall": 1.0
+        },
+        "detection_definition": "outage: DO stale_or_outage flag and ticket raised (NaN streak of k ticks); air exposure: DO reading blanked by Layer 1 or the lockout (not trusted, zero pages)",
+        "naive_silent_blind_hours_during_outages": 546.0,
+        "naive_outage_alerts": 0,
+        "isolated_ticks_outside_labeled_faults": 16,
+        "isolated_hours_outside_labeled_faults": 16.0,
+        "isolated_outside_note": "blind time cost of holds, settle window after resubmersion, single tick step guards",
+        "threshold_sweep": {
+          "50": {
+            "critical_pct_sat": 50.0,
+            "naive_page_onsets": 10,
+            "naive_pages_per_day": 0.07453416149068323,
+            "naive_pages_inside_labeled_faults": 1,
+            "supervisor_page_onsets": 7,
+            "supervisor_pages_per_day": 0.052173913043478265,
+            "supervisor_pages_inside_labeled_faults": 0
+          },
+          "60": {
+            "critical_pct_sat": 60.0,
+            "naive_page_onsets": 16,
+            "naive_pages_per_day": 0.11925465838509318,
+            "naive_pages_inside_labeled_faults": 0,
+            "supervisor_page_onsets": 9,
+            "supervisor_pages_per_day": 0.06708074534161491,
+            "supervisor_pages_inside_labeled_faults": 0
+          },
+          "70": {
+            "critical_pct_sat": 70.0,
+            "naive_page_onsets": 15,
+            "naive_pages_per_day": 0.11180124223602485,
+            "naive_pages_inside_labeled_faults": 0,
+            "supervisor_page_onsets": 15,
+            "supervisor_pages_per_day": 0.11180124223602485,
+            "supervisor_pages_inside_labeled_faults": 0
+          }
+        },
+        "headline_critical_pct_sat": 60.0,
+        "headline": {
+          "critical_pct_sat": 60.0,
+          "naive_page_onsets": 16,
+          "naive_pages_per_day": 0.11925465838509318,
+          "naive_pages_inside_labeled_faults": 0,
+          "supervisor_page_onsets": 9,
+          "supervisor_pages_per_day": 0.06708074534161491,
+          "supervisor_pages_inside_labeled_faults": 0
+        },
+        "human_pages_total_supervisor": 9,
+        "maintenance_tickets": 21,
+        "maintenance_tickets_per_day": 0.1565217391304348,
+        "tickets_by_channel_kind": {
+          "do|air_exposure_or_oob": 1,
+          "do|maintenance_lockout": 3,
+          "do|stale_or_outage": 4,
+          "sal|air_exposure_or_oob": 5,
+          "sal|stale_or_outage": 4,
+          "temp|stale_or_outage": 4
+        },
+        "days": 134.16666666666666,
+        "paired_parquet_missing_oxygen_run_hours": [
+          99,
+          6,
+          3,
+          4,
+          434
+        ]
+      },
+      "aug_event": {
+        "window_utc": [
+          "2019-08-25T08:00:00Z",
+          "2019-08-27T12:50:00Z"
+        ],
+        "min_raw_salinity_psu": 0.007684888,
+        "max_raw_do_pct_sat": 166.1511,
+        "air_exposure_first_tick_utc": "2019-08-25T08:30:00Z",
+        "air_exposure_last_tick_utc": "2019-08-27T08:00:00Z",
+        "air_exposure_hours": 47.666666666666664,
+        "supervisor_first_isolation_utc": "2019-08-25T08:30:00Z",
+        "lockout_confirmed_latency_ticks": 1,
+        "supervisor_first_isolation_latency_ticks": 0,
+        "naive_60_pct_page_onsets_in_window": 1,
+        "naive_60_pct_alarm_ticks_in_window": 29,
+        "supervisor_human_pages_in_window": 0,
+        "supervisor_isolated_ticks_in_window": 297,
+        "supervisor_tier0_state_ticks_in_window": 298
+      }
+    },
+    "oman": {
+      "dataset": "oman_tilapia_raw_5min",
+      "ticks": 9245,
+      "cadence_min": 5.0,
+      "days": 32.10069444444444,
+      "window_utc": [
+        "2026-03-26T20:00:00Z",
+        "2026-04-27T22:20:00Z"
+      ],
+      "outage_episodes": 8,
+      "outage_episodes_isolated": 8,
+      "outage_ticks": 6114,
+      "outage_ticks_isolated": 6098,
+      "explicit_maintenance_ticks": 50,
+      "supervisor_human_page_onsets": 1,
+      "supervisor_human_pages_per_day": 0.031151974040021634,
+      "maintenance_tickets": 33,
+      "maintenance_tickets_per_day": 1.0280151433207139,
+      "do_min_mg_l": 2.4068636363636364,
+      "naive_alarms": {
+        "4": {
+          "threshold_mg_l": 4.0,
+          "alarm_onsets": 1,
+          "alarm_onsets_per_day": 0.031151974040021634,
+          "onsets_inside_logged_maintenance_or_water_change": 0
+        },
+        "5": {
+          "threshold_mg_l": 5.0,
+          "alarm_onsets": 4,
+          "alarm_onsets_per_day": 0.12460789616008654,
+          "onsets_inside_logged_maintenance_or_water_change": 0
+        }
+      },
+      "supervisor_pages_inside_logged_maintenance": 0,
+      "lockout_ticks": 50,
+      "pump_closed_ticks": 0,
+      "supervisor_pages_from_pump_path": 0,
+      "pump_closed_consensus_path": "NOT exercised: no pump closed ticks are aligned with the logged readings (the logged pump closed events predate the raw logging start)",
+      "naive_alarms_keys": [
+        "4",
+        "5"
+      ],
+      "event_log": {
+        "n_events": 40,
+        "events_inside_raw_window": 25,
+        "event_types": {
+          "Feeding": 12,
+          "Other": 11,
+          "Water Change": 9,
+          "Actuator": 4,
+          "Fish Weight": 3,
+          "Maintenance": 1
+        },
+        "pump_events_inside_raw_window": 2
+      }
+    },
+    "iot_ops": {
+      "dataset": "iot_1min_ops",
+      "ticks": 20874,
+      "cadence_min": 1.0,
+      "days": 14.495833333333334,
+      "window_utc": [
+        "2026-03-26T15:57:00Z",
+        "2026-04-10T03:50:00Z"
+      ],
+      "outage_episodes": 7,
+      "outage_episodes_isolated": 7,
+      "outage_ticks": 5336,
+      "outage_ticks_isolated": 5238,
+      "explicit_maintenance_ticks": 132,
+      "supervisor_human_page_onsets": 0,
+      "supervisor_human_pages_per_day": 0.0,
+      "maintenance_tickets": 24,
+      "maintenance_tickets_per_day": 1.6556481747628629,
+      "do_min_mg_l": 4.163111111111111,
+      "naive_alarms": {
+        "4": {
+          "threshold_mg_l": 4.0,
+          "alarm_onsets": 0,
+          "alarm_onsets_per_day": 0.0,
+          "onsets_inside_logged_maintenance_or_water_change": 0
+        },
+        "5": {
+          "threshold_mg_l": 5.0,
+          "alarm_onsets": 6,
+          "alarm_onsets_per_day": 0.4139120436907157,
+          "onsets_inside_logged_maintenance_or_water_change": 0
+        }
+      },
+      "supervisor_pages_inside_logged_maintenance": 0,
+      "lockout_ticks": 132,
+      "pump_closed_ticks": 0,
+      "supervisor_pages_from_pump_path": 0,
+      "pump_closed_consensus_path": "NOT exercised: no pump closed ticks are aligned with the logged readings (the logged pump closed events predate the raw logging start)",
+      "naive_alarms_keys": [
+        "4",
+        "5"
+      ],
+      "status": "evaluated",
+      "source": "data/iot_1min_ops.parquet"
+    },
+    "headline_before_after": {
+      "fault_episodes_total": 16,
+      "fault_episodes_isolated": 16,
+      "fault_isolation_episode_recall": 1.0,
+      "fault_isolation_episode_recall_ci95": [
+        0.8063865817272802,
+        1.0
+      ],
+      "naive_fault_isolation_recall": 0.0,
+      "human_pages_per_day_test_naive_8_5": 1.1624621594349143,
+      "human_pages_per_day_test_naive_7_0": 0.43592330978809285,
+      "human_pages_per_day_test_supervisor": 0.29061553985872857,
+      "silent_preemption_rate_supervisor": 0.6923076923076923,
+      "silent_preemption_rate_naive": 0.0,
+      "critical_capture_supervisor_test": 0.5,
+      "critical_capture_naive_test": 1.0,
+      "gifas_spurious_pages_inside_faults_naive": 1,
+      "gifas_spurious_pages_inside_faults_supervisor": 0
+    },
+    "causal_invariance": {
+      "preore_20min_with_forecast": {
+        "n_cuts": 10,
+        "cut_indices": [
+          284,
+          1122,
+          1493,
+          2867,
+          3099,
+          3391,
+          3843,
+          4129,
+          4444,
+          4679
+        ],
+        "n_frame_rows": 4954,
+        "n_compared_decision_cells": 264249,
+        "max_state_diff": 0,
+        "max_decision_diff": 0,
+        "max_truncation_diff": 0,
+        "passed": true
+      },
+      "gifas_raw_10min_aug_sep_2019": {
+        "n_cuts": 6,
+        "cut_indices": [
+          693,
+          721,
+          2664,
+          3146,
+          3207,
+          4247
+        ],
+        "n_frame_rows": 5328,
+        "n_compared_decision_cells": 132156,
+        "max_state_diff": 0,
+        "max_decision_diff": 0,
+        "max_truncation_diff": 0,
+        "passed": true
+      },
+      "max_state_diff": 0,
+      "passed": true
+    },
+    "synthetic_logic_checks": {
+      "synthetic": true,
+      "note": "synthetic traces exercise paths that no real archive covers (pump signal, co located probes); not counted in any real metric",
+      "pump_closed_plus_falling_do_pages_at_7_9_mg_l": true,
+      "same_trace_without_pump_signal_pages": false,
+      "two_healthy_probes_below_warn_page": true,
+      "maintenance_flag_suppresses_critical_page": true,
+      "maintenance_flag_opens_ticket": true,
+      "jump_to_critical_pages_on_third_low_tick": true,
+      "gradual_decline_pages_on_second_critical_tick": true,
+      "single_tick_dip_suppressed": true
+    },
+    "production_readiness_gaps": [
+      {
+        "item": "Layer 1 causal sensor health (outage, flatline, range, step, depth loss, air exposure)",
+        "verified_offline": true,
+        "evidence": "EXP-014 replays on Preore, GIFAS and Oman; causal invariance check max_state_diff 0",
+        "blocks_99_9_percent_zero_false_alarm_autonomy": false,
+        "still_required": "parameters were set after inspecting these archives (in sample); needs a held out farm"
+      },
+      {
+        "item": "Dual probe drift detection",
+        "verified_offline": true,
+        "evidence": "Preore EXIT NO3 drift versus ENTRANCE NO3 (one real drift episode)",
+        "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+        "still_required": "co located dual probes at the SAME outlet; Preore pairs sit at different points so natural inlet to outlet differences are not separable from drift"
+      },
+      {
+        "item": "Tier 1 silent preboost from calibrated forecast",
+        "verified_offline": true,
+        "evidence": "T1_28M_CQR alpha 0.320 replay on 26 real test episodes",
+        "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+        "still_required": "live closed loop valve and LOX feedback to measure real avoided exposure; offline replay assumes a fixed 20 minute ramp"
+      },
+      {
+        "item": "Tier 2 actuator or pump closed plus falling DO consensus",
+        "verified_offline": false,
+        "evidence": "only synthetic traces; no aligned pump state in any real archive",
+        "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+        "still_required": "hardwired 1 second flow switch and pump current transducer wired to the PLC"
+      },
+      {
+        "item": "Independent physical interlocks",
+        "verified_offline": false,
+        "evidence": "none available in the archives",
+        "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+        "still_required": "hardwired 1 second PLC interlocks: flow switch, pump current, LOX tank pressure"
+      },
+      {
+        "item": "Live closed loop valve feedback",
+        "verified_offline": false,
+        "evidence": "replay assumes commanded boost takes effect after a fixed ramp",
+        "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+        "still_required": "valve position and LOX flow feedback into the supervisor"
+      },
+      {
+        "item": "Multi farm and multi season validation",
+        "verified_offline": false,
+        "evidence": "Preore covers about 10 weeks of one summer, GIFAS one cage, Oman one tank",
+        "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+        "still_required": "several farms and at least one full seasonal cycle with operator labelled incidents"
+      },
+      {
+        "item": "Ground truth for hypoxia incidents",
+        "verified_offline": false,
+        "evidence": "critical incidents are defined by a threshold on the same probe, not by fish welfare outcome",
+        "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+        "still_required": "operator confirmed incident log and independent reference DO measurements"
+      }
+    ],
+    "honesty_notes": [
+      "Offline replay only. No closed loop actuation was measured.",
+      "Layer 1 thresholds were chosen after inspecting the same archives, so detection results are in sample. No held out farm exists.",
+      "Fault labels are hindsight or rule based (EXIT NO3 drift: centred median rule; air exposure: salinity below 25 PSU, the archive builder's own rule). Only outage labels are objective.",
+      "Only one real drift episode, one real probe death, and one documented air exposure event with full sensors exist. Episode level recall has wide uncertainty.",
+      "Critical oxygen episodes are threshold defined on the same probe. They may include measurement artefacts. No operator confirmed welfare ground truth.",
+      "The supervisor pays a paging delay (persistence rule) and misses critical episodes shorter than the persistence rule unless another consensus path fires.",
+      "The pump closed plus falling DO path and co located dual probe corroboration are not exercised by any real archive (synthetic unit checks only).",
+      "Preore ENTRANCE and EXIT probes are not co located, so inlet to outlet differences are not separable from drift except at catastrophic scale.",
+      "The Tier 1 forecast at origin t is read from a precomputed prediction file. Its causality is inherited from the upstream pipeline."
+    ],
+    "runtime_seconds": 4.209033012390137
+  },
+  "incidents": [
+    {
+      "dataset": "preore_20min",
+      "incident_type": "exit_no3_catastrophic_drift",
+      "channel": "EXIT-NO3",
+      "start_utc": "2020-07-08T01:00:00Z",
+      "end_utc": "2020-09-08T10:20:00Z",
+      "n_ticks": 4493,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 10.0,
+      "notes": "label is hindsight; naive single probe alarm has no fault concept"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "exit_depth_probe_death",
+      "channel": "EXIT-Depth",
+      "start_utc": "2020-07-30T11:00:00Z",
+      "end_utc": "2020-09-08T10:20:00Z",
+      "n_ticks": 2879,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "heartbeat loss while EXIT-ODO kept reporting"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-07-07T16:40:00Z",
+      "end_utc": "2020-07-07T17:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-pH",
+      "start_utc": "2020-07-08T01:40:00Z",
+      "end_utc": "2020-07-08T02:40:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "stale_or_outage; depth_loss_corroborated=False; flatline>=12"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-07-08T10:20:00Z",
+      "end_utc": "2020-07-08T10:40:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Depth",
+      "start_utc": "2020-07-08T10:20:00Z",
+      "end_utc": "2020-07-08T11:20:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.119)"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-07-14T13:00:00Z",
+      "end_utc": "2020-07-14T13:20:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Depth",
+      "start_utc": "2020-07-14T13:00:00Z",
+      "end_utc": "2020-07-14T14:00:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.122)"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-07-21T13:40:00Z",
+      "end_utc": "2020-07-21T14:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Depth",
+      "start_utc": "2020-07-21T13:40:00Z",
+      "end_utc": "2020-07-21T14:40:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.109)"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-07-22T10:20:00Z",
+      "end_utc": "2020-07-22T10:40:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Depth",
+      "start_utc": "2020-07-22T10:20:00Z",
+      "end_utc": "2020-07-22T11:20:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.101)"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-07-29T07:20:00Z",
+      "end_utc": "2020-07-29T08:40:00Z",
+      "n_ticks": 2,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Depth",
+      "start_utc": "2020-07-29T07:20:00Z",
+      "end_utc": "2020-07-29T09:00:00Z",
+      "n_ticks": 5,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.140)"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Temp",
+      "start_utc": "2020-07-29T08:20:00Z",
+      "end_utc": "2020-07-29T08:40:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>4.0"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-07-30T10:40:00Z",
+      "end_utc": "2020-07-30T11:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Temp",
+      "start_utc": "2020-07-30T10:40:00Z",
+      "end_utc": "2020-07-30T11:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; step>4.0"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Depth",
+      "start_utc": "2020-07-30T10:40:00Z",
+      "end_utc": "2020-07-30T11:40:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.136)"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-08-04T03:40:00Z",
+      "end_utc": "2020-08-04T04:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-08-22T11:40:00Z",
+      "end_utc": "2020-08-22T12:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-Depth",
+      "start_utc": "2020-08-25T17:00:00Z",
+      "end_utc": "2020-08-25T18:00:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=True; depth_loss(ref=-0.148)"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-08-31T00:20:00Z",
+      "end_utc": "2020-08-31T13:20:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "entrance_probe_ticket",
+      "channel": "ENTRANCE-ODO",
+      "start_utc": "2020-09-03T10:00:00Z",
+      "end_utc": "2020-09-03T10:20:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "air_exposure_or_oob; depth_loss_corroborated=False; step>2.5"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "critical_do_episode_lt_7_0",
+      "channel": "EXIT-ODO",
+      "start_utc": "2020-08-05T10:20:00Z",
+      "end_utc": "2020-08-05T10:20:00Z",
+      "n_ticks": 1,
+      "naive_detected": true,
+      "supervisor_detected": false,
+      "supervisor_page": false,
+      "latency_ticks": null,
+      "notes": "min 6.35 mg/L; miss reason: shorter_than_persistence_rule"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "critical_do_episode_lt_7_0",
+      "channel": "EXIT-ODO",
+      "start_utc": "2020-08-12T11:40:00Z",
+      "end_utc": "2020-08-12T11:40:00Z",
+      "n_ticks": 1,
+      "naive_detected": true,
+      "supervisor_detected": false,
+      "supervisor_page": false,
+      "latency_ticks": null,
+      "notes": "min 6.29 mg/L; miss reason: shorter_than_persistence_rule"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "critical_do_episode_lt_7_0",
+      "channel": "EXIT-ODO",
+      "start_utc": "2020-08-28T08:00:00Z",
+      "end_utc": "2020-08-28T08:20:00Z",
+      "n_ticks": 2,
+      "naive_detected": true,
+      "supervisor_detected": false,
+      "supervisor_page": false,
+      "latency_ticks": null,
+      "notes": "min 5.84 mg/L; miss reason: layer1_isolated_probe"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "critical_do_episode_lt_7_0",
+      "channel": "EXIT-ODO",
+      "start_utc": "2020-09-03T11:00:00Z",
+      "end_utc": "2020-09-03T11:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": true,
+      "supervisor_detected": false,
+      "supervisor_page": false,
+      "latency_ticks": null,
+      "notes": "min 6.61 mg/L; miss reason: shorter_than_persistence_rule"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "critical_do_episode_lt_7_0",
+      "channel": "EXIT-ODO",
+      "start_utc": "2020-09-05T08:40:00Z",
+      "end_utc": "2020-09-05T09:00:00Z",
+      "n_ticks": 2,
+      "naive_detected": true,
+      "supervisor_detected": true,
+      "supervisor_page": true,
+      "latency_ticks": 1.0,
+      "notes": "min 6.71 mg/L; miss reason: n/a"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "critical_do_episode_lt_7_0",
+      "channel": "EXIT-ODO",
+      "start_utc": "2020-09-06T10:20:00Z",
+      "end_utc": "2020-09-06T10:40:00Z",
+      "n_ticks": 2,
+      "naive_detected": true,
+      "supervisor_detected": false,
+      "supervisor_page": false,
+      "latency_ticks": null,
+      "notes": "min 6.20 mg/L; miss reason: layer1_isolated_probe"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "critical_do_episode_lt_7_0",
+      "channel": "EXIT-ODO",
+      "start_utc": "2020-09-07T08:20:00Z",
+      "end_utc": "2020-09-07T09:00:00Z",
+      "n_ticks": 3,
+      "naive_detected": true,
+      "supervisor_detected": true,
+      "supervisor_page": true,
+      "latency_ticks": 1.0,
+      "notes": "min 6.66 mg/L; miss reason: n/a"
+    },
+    {
+      "dataset": "preore_20min",
+      "incident_type": "critical_do_episode_lt_7_0",
+      "channel": "EXIT-ODO",
+      "start_utc": "2020-09-08T09:20:00Z",
+      "end_utc": "2020-09-08T09:40:00Z",
+      "n_ticks": 2,
+      "naive_detected": true,
+      "supervisor_detected": true,
+      "supervisor_page": true,
+      "latency_ticks": 1.0,
+      "notes": "min 6.26 mg/L; miss reason: n/a"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-06-07T07:10:00Z",
+      "end_utc": "2019-06-11T10:20:00Z",
+      "n_ticks": 596,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "594/596 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-06-26T23:50:00Z",
+      "end_utc": "2019-06-27T06:00:00Z",
+      "n_ticks": 38,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "36/38 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-06-27T08:00:00Z",
+      "end_utc": "2019-06-27T11:30:00Z",
+      "n_ticks": 22,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "20/22 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-07-04T07:50:00Z",
+      "end_utc": "2019-07-04T08:10:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "1/3 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-07-05T06:20:00Z",
+      "end_utc": "2019-07-05T11:00:00Z",
+      "n_ticks": 29,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "27/29 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-07-15T10:30:00Z",
+      "end_utc": "2019-07-15T12:30:00Z",
+      "n_ticks": 13,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "11/13 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-09-12T08:10:00Z",
+      "end_utc": "2019-09-30T10:40:00Z",
+      "n_ticks": 2608,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "2606/2608 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-02T06:30:00Z",
+      "end_utc": "2019-07-02T07:10:00Z",
+      "n_ticks": 5,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "5/5 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-02T09:10:00Z",
+      "end_utc": "2019-07-02T09:10:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "1/1 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-02T11:20:00Z",
+      "end_utc": "2019-07-02T11:20:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "1/1 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-08T19:50:00Z",
+      "end_utc": "2019-07-08T19:50:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "1/1 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-23T11:10:00Z",
+      "end_utc": "2019-07-23T11:10:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "1/1 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-25T22:10:00Z",
+      "end_utc": "2019-07-25T23:50:00Z",
+      "n_ticks": 11,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "11/11 ticks isolated"
+    },
+    {
+      "dataset": "gifas_raw_10min",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-08-25T08:30:00Z",
+      "end_utc": "2019-08-27T08:00:00Z",
+      "n_ticks": 286,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "286/286 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-06-07T08:00:00Z",
+      "end_utc": "2019-06-11T10:00:00Z",
+      "n_ticks": 99,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "97/99 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-06-27T01:00:00Z",
+      "end_utc": "2019-06-27T06:00:00Z",
+      "n_ticks": 6,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "4/6 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-06-27T09:00:00Z",
+      "end_utc": "2019-06-27T11:00:00Z",
+      "n_ticks": 3,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "1/3 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-07-05T08:00:00Z",
+      "end_utc": "2019-07-05T11:00:00Z",
+      "n_ticks": 4,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "2/4 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "sensor_outage_nan_streak",
+      "channel": "do",
+      "start_utc": "2019-09-12T09:00:00Z",
+      "end_utc": "2019-09-30T10:00:00Z",
+      "n_ticks": 434,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 2.0,
+      "notes": "432/434 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-02T07:00:00Z",
+      "end_utc": "2019-07-02T08:00:00Z",
+      "n_ticks": 2,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "2/2 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-02T10:00:00Z",
+      "end_utc": "2019-07-02T10:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "1/1 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-02T12:00:00Z",
+      "end_utc": "2019-07-02T12:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "1/1 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-08T20:00:00Z",
+      "end_utc": "2019-07-08T20:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "1/1 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-23T12:00:00Z",
+      "end_utc": "2019-07-23T12:00:00Z",
+      "n_ticks": 1,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "1/1 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-07-25T23:00:00Z",
+      "end_utc": "2019-07-26T00:00:00Z",
+      "n_ticks": 2,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "2/2 ticks isolated"
+    },
+    {
+      "dataset": "gifas_paired_parquet_hourly",
+      "incident_type": "air_exposure_salinity_lt_25",
+      "channel": "do",
+      "start_utc": "2019-08-25T09:00:00Z",
+      "end_utc": "2019-08-27T08:00:00Z",
+      "n_ticks": 48,
+      "naive_detected": false,
+      "supervisor_detected": true,
+      "supervisor_page": false,
+      "latency_ticks": 0.0,
+      "notes": "48/48 ticks isolated"
+    }
+  ],
+  "incident_count": 57,
+  "iot_ops_ablation": {
+    "build": {
+      "raw_audit": {
+        "offline_rows_raw": 41663,
+        "live_rows_raw": 102670,
+        "offline_out_of_order_rows": 23,
+        "offline_duplicate_timestamps": 541,
+        "live_duplicate_timestamps": 0,
+        "live_long_gap_seconds": 72031.769199,
+        "live_main_segment_start_local": "2026-04-02 10:30:27.864451",
+        "offline_rows_used": 38080,
+        "offline_rows_excluded_after_live_segment_start": 3042,
+        "offline_rows_concurrent_with_live_main_segment": 2300,
+        "rows_dropped_zero_do": 2,
+        "rows_used_total": 140748,
+        "first_reading_local": "2026-03-26 19:56:13.394171",
+        "last_reading_local": "2026-04-10 07:49:34.631639",
+        "first_reading_utc": "2026-03-26T15:56:13.394171+00:00",
+        "last_reading_utc": "2026-04-10T03:49:34.631639+00:00"
+      },
+      "segments": [
+        {
+          "segment_id": 0,
+          "start_utc": "2026-03-26T15:57:00+00:00",
+          "end_utc": "2026-03-26T23:19:00+00:00",
+          "rows": 443,
+          "observed_rows": 443,
+          "hours": 7.383,
+          "feeding_windows": 0,
+          "water_change_windows": 0,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0,
+          "contains_real_event": false
+        },
+        {
+          "segment_id": 1,
+          "start_utc": "2026-03-27T01:34:00+00:00",
+          "end_utc": "2026-03-27T13:14:00+00:00",
+          "rows": 701,
+          "observed_rows": 697,
+          "hours": 11.683,
+          "feeding_windows": 1,
+          "water_change_windows": 0,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0,
+          "contains_real_event": true
+        },
+        {
+          "segment_id": 2,
+          "start_utc": "2026-03-28T08:53:00+00:00",
+          "end_utc": "2026-03-30T03:42:00+00:00",
+          "rows": 2570,
+          "observed_rows": 2567,
+          "hours": 42.833,
+          "feeding_windows": 0,
+          "water_change_windows": 0,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0,
+          "contains_real_event": false
+        },
+        {
+          "segment_id": 3,
+          "start_utc": "2026-03-30T04:15:00+00:00",
+          "end_utc": "2026-03-30T04:42:00+00:00",
+          "rows": 28,
+          "observed_rows": 26,
+          "hours": 0.467,
+          "feeding_windows": 0,
+          "water_change_windows": 0,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0,
+          "contains_real_event": false
+        },
+        {
+          "segment_id": 4,
+          "start_utc": "2026-03-31T06:02:00+00:00",
+          "end_utc": "2026-03-31T06:36:00+00:00",
+          "rows": 35,
+          "observed_rows": 30,
+          "hours": 0.583,
+          "feeding_windows": 0,
+          "water_change_windows": 0,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0,
+          "contains_real_event": false
+        },
+        {
+          "segment_id": 5,
+          "start_utc": "2026-04-01T09:58:00+00:00",
+          "end_utc": "2026-04-01T10:30:00+00:00",
+          "rows": 33,
+          "observed_rows": 33,
+          "hours": 0.55,
+          "feeding_windows": 0,
+          "water_change_windows": 0,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0,
+          "contains_real_event": false
+        },
+        {
+          "segment_id": 6,
+          "start_utc": "2026-04-01T14:12:00+00:00",
+          "end_utc": "2026-04-01T20:19:00+00:00",
+          "rows": 368,
+          "observed_rows": 368,
+          "hours": 6.133,
+          "feeding_windows": 0,
+          "water_change_windows": 0,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0,
+          "contains_real_event": true
+        },
+        {
+          "segment_id": 7,
+          "start_utc": "2026-04-02T06:31:00+00:00",
+          "end_utc": "2026-04-10T03:50:00+00:00",
+          "rows": 11360,
+          "observed_rows": 11355,
+          "hours": 189.333,
+          "feeding_windows": 6,
+          "water_change_windows": 82,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0,
+          "contains_real_event": true
+        }
+      ],
+      "main_segment_id": 7,
+      "event_overlap_summary": {
+        "total_events": 40,
+        "by_class": {
+          "feeding": {
+            "total": 12,
+            "overlapping_telemetry": 7,
+            "in_ablation_segment": 6
+          },
+          "water_change": {
+            "total": 9,
+            "overlapping_telemetry": 4,
+            "in_ablation_segment": 4
+          },
+          "pump_closed": {
+            "total": 2,
+            "overlapping_telemetry": 0,
+            "in_ablation_segment": 0
+          },
+          "pump_opened": {
+            "total": 2,
+            "overlapping_telemetry": 2,
+            "in_ablation_segment": 2
+          },
+          "maintenance": {
+            "total": 1,
+            "overlapping_telemetry": 0,
+            "in_ablation_segment": 0
+          },
+          "aerator_incident": {
+            "total": 2,
+            "overlapping_telemetry": 0,
+            "in_ablation_segment": 0
+          },
+          "fish_weight": {
+            "total": 3,
+            "overlapping_telemetry": 0,
+            "in_ablation_segment": 0
+          },
+          "other": {
+            "total": 9,
+            "overlapping_telemetry": 4,
+            "in_ablation_segment": 0
+          }
+        },
+        "overlapping_telemetry_total": 17,
+        "in_ablation_segment_total": 12
+      },
+      "event_overlap_table": [
+        {
+          "id": 1,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-03-25T07:22:00+00:00",
+          "end_utc": "2026-03-25T07:22:00+00:00",
+          "logged_utc": "2026-03-25T07:22:57+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 2,
+          "event_class": "water_change",
+          "event": "Water Change: 50%",
+          "start_utc": "2026-03-25T07:24:00+00:00",
+          "end_utc": "2026-03-25T07:24:00+00:00",
+          "logged_utc": "2026-03-25T07:24:37+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 3,
+          "event_class": "water_change",
+          "event": "Water Change: 34%",
+          "start_utc": "2026-03-25T11:31:00+00:00",
+          "end_utc": "2026-03-25T11:31:00+00:00",
+          "logged_utc": "2026-03-25T11:31:51+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 4,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-03-25T11:35:00+00:00",
+          "end_utc": "2026-03-25T11:36:00+00:00",
+          "logged_utc": "2026-03-25T11:36:36+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 5,
+          "event_class": "pump_closed",
+          "event": "Actuator: Pump Closed",
+          "start_utc": "2026-03-25T11:59:00+00:00",
+          "end_utc": "2026-03-25T13:16:00+00:00",
+          "logged_utc": "2026-03-25T13:16:14+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 6,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-03-25T15:50:00+00:00",
+          "end_utc": "2026-03-25T15:50:00+00:00",
+          "logged_utc": "2026-03-25T15:50:44+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 7,
+          "event_class": "fish_weight",
+          "event": "Fish Weight: 5 fish, avg 36.2g",
+          "start_utc": "2026-03-25T18:03:00+00:00",
+          "end_utc": "2026-03-25T18:03:00+00:00",
+          "logged_utc": "2026-03-25T18:03:51+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 8,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-03-25T18:06:00+00:00",
+          "end_utc": "2026-03-25T18:09:00+00:00",
+          "logged_utc": "2026-03-25T18:09:39+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 9,
+          "event_class": "maintenance",
+          "event": "Maintenance",
+          "start_utc": "2026-03-25T18:19:00+00:00",
+          "end_utc": "2026-03-25T18:36:00+00:00",
+          "logged_utc": "2026-03-25T18:36:58+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 10,
+          "event_class": "fish_weight",
+          "event": "Fish Weight: No data",
+          "start_utc": "2026-03-25T18:37:00+00:00",
+          "end_utc": "2026-03-25T18:37:00+00:00",
+          "logged_utc": "2026-03-25T18:37:12+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 11,
+          "event_class": "fish_weight",
+          "event": "Fish Weight: 6 fish, avg 111.0g",
+          "start_utc": "2026-03-25T18:45:00+00:00",
+          "end_utc": "2026-03-25T18:45:00+00:00",
+          "logged_utc": "2026-03-25T18:45:05+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 12,
+          "event_class": "water_change",
+          "event": "Water Change: 50%",
+          "start_utc": "2026-03-25T18:45:00+00:00",
+          "end_utc": "2026-03-25T19:15:00+00:00",
+          "logged_utc": "2026-03-25T19:15:37+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 13,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-03-26T07:43:00+00:00",
+          "end_utc": "2026-03-26T07:44:00+00:00",
+          "logged_utc": "2026-03-26T07:44:33+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 14,
+          "event_class": "pump_closed",
+          "event": "Actuator: Pump Closed",
+          "start_utc": "2026-03-26T08:29:00+00:00",
+          "end_utc": "2026-03-26T10:10:00+00:00",
+          "logged_utc": "2026-03-26T10:10:18+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 15,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-03-26T13:47:00+00:00",
+          "end_utc": "2026-03-26T13:47:00+00:00",
+          "logged_utc": "2026-03-26T13:47:22+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 16,
+          "event_class": "aerator_incident",
+          "event": "Other",
+          "start_utc": "2026-03-27T01:08:00+00:00",
+          "end_utc": "2026-03-27T01:08:00+00:00",
+          "logged_utc": "2026-03-27T01:08:06+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 17,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-03-27T06:51:00+00:00",
+          "end_utc": "2026-03-27T06:51:00+00:00",
+          "logged_utc": "2026-03-27T06:51:42+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            1
+          ],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 18,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-03-27T11:24:00+00:00",
+          "end_utc": "2026-03-27T17:46:00+00:00",
+          "logged_utc": "2026-03-27T17:46:14+00:00",
+          "raw_readings_inside": 927,
+          "observed_1min_windows_inside": 106,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            1
+          ],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 19,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-03-27T11:24:00+00:00",
+          "end_utc": "2026-03-27T17:46:00+00:00",
+          "logged_utc": "2026-03-27T17:46:48+00:00",
+          "raw_readings_inside": 927,
+          "observed_1min_windows_inside": 106,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            1
+          ],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 20,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-03-28T07:03:00+00:00",
+          "end_utc": "2026-03-28T07:05:00+00:00",
+          "logged_utc": "2026-03-28T07:05:35+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 21,
+          "event_class": "water_change",
+          "event": "Water Change: 80%",
+          "start_utc": "2026-03-28T07:19:00+00:00",
+          "end_utc": "2026-03-28T07:43:00+00:00",
+          "logged_utc": "2026-03-28T07:43:34+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 22,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-03-28T07:44:00+00:00",
+          "end_utc": "2026-03-28T07:44:00+00:00",
+          "logged_utc": "2026-03-28T07:44:45+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 23,
+          "event_class": "aerator_incident",
+          "event": "Other",
+          "start_utc": "2026-03-30T17:03:00+00:00",
+          "end_utc": "2026-03-30T17:03:00+00:00",
+          "logged_utc": "2026-03-30T17:03:07+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 24,
+          "event_class": "water_change",
+          "event": "Water Change: 90%",
+          "start_utc": "2026-03-30T17:16:00+00:00",
+          "end_utc": "2026-03-30T17:40:00+00:00",
+          "logged_utc": "2026-03-30T17:40:27+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 25,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-03-31T12:49:00+00:00",
+          "end_utc": "2026-03-31T12:51:00+00:00",
+          "logged_utc": "2026-03-31T12:51:12+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 26,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-04-01T07:14:00+00:00",
+          "end_utc": "2026-04-01T07:19:00+00:00",
+          "logged_utc": "2026-04-01T07:19:32+00:00",
+          "raw_readings_inside": 0,
+          "observed_1min_windows_inside": 0,
+          "overlaps_telemetry": false,
+          "segment_ids": [],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 27,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-04-01T17:12:00+00:00",
+          "end_utc": "2026-04-01T17:12:00+00:00",
+          "logged_utc": "2026-04-01T17:12:47+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            6
+          ],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 28,
+          "event_class": "other",
+          "event": "Other",
+          "start_utc": "2026-04-01T17:17:00+00:00",
+          "end_utc": "2026-04-01T17:17:00+00:00",
+          "logged_utc": "2026-04-01T17:17:25+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            6
+          ],
+          "in_ablation_segment": false
+        },
+        {
+          "id": 29,
+          "event_class": "water_change",
+          "event": "Water Change: 90%",
+          "start_utc": "2026-04-02T09:09:00+00:00",
+          "end_utc": "2026-04-02T09:30:00+00:00",
+          "logged_utc": "2026-04-02T09:30:20+00:00",
+          "raw_readings_inside": 197,
+          "observed_1min_windows_inside": 22,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 30,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-04-02T10:29:00+00:00",
+          "end_utc": "2026-04-02T10:29:00+00:00",
+          "logged_utc": "2026-04-02T10:29:07+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 31,
+          "event_class": "pump_opened",
+          "event": "Actuator: Pump Opened",
+          "start_utc": "2026-04-02T12:43:00+00:00",
+          "end_utc": "2026-04-02T12:43:00+00:00",
+          "logged_utc": "2026-04-02T12:43:16+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 32,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-04-03T06:54:00+00:00",
+          "end_utc": "2026-04-03T06:54:00+00:00",
+          "logged_utc": "2026-04-03T06:54:28+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 33,
+          "event_class": "water_change",
+          "event": "Water Change: 90%",
+          "start_utc": "2026-04-04T07:49:00+00:00",
+          "end_utc": "2026-04-04T08:10:00+00:00",
+          "logged_utc": "2026-04-04T08:10:24+00:00",
+          "raw_readings_inside": 197,
+          "observed_1min_windows_inside": 22,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 34,
+          "event_class": "pump_opened",
+          "event": "Actuator: Pump Opened",
+          "start_utc": "2026-04-04T10:59:00+00:00",
+          "end_utc": "2026-04-04T10:59:00+00:00",
+          "logged_utc": "2026-04-04T10:59:51+00:00",
+          "raw_readings_inside": 10,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 35,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-04-04T10:59:00+00:00",
+          "end_utc": "2026-04-04T10:59:00+00:00",
+          "logged_utc": "2026-04-04T10:59:59+00:00",
+          "raw_readings_inside": 10,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 36,
+          "event_class": "water_change",
+          "event": "Water Change: 90%",
+          "start_utc": "2026-04-06T02:19:00+00:00",
+          "end_utc": "2026-04-06T02:37:00+00:00",
+          "logged_utc": "2026-04-06T02:37:24+00:00",
+          "raw_readings_inside": 171,
+          "observed_1min_windows_inside": 19,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 37,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-04-06T02:37:00+00:00",
+          "end_utc": "2026-04-06T02:37:00+00:00",
+          "logged_utc": "2026-04-06T02:37:31+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 38,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-04-08T13:41:00+00:00",
+          "end_utc": "2026-04-08T13:41:00+00:00",
+          "logged_utc": "2026-04-08T13:41:10+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 39,
+          "event_class": "water_change",
+          "event": "Water Change: 100%",
+          "start_utc": "2026-04-09T11:24:00+00:00",
+          "end_utc": "2026-04-09T11:42:00+00:00",
+          "logged_utc": "2026-04-09T11:42:55+00:00",
+          "raw_readings_inside": 172,
+          "observed_1min_windows_inside": 19,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        },
+        {
+          "id": 40,
+          "event_class": "feeding",
+          "event": "Feeding",
+          "start_utc": "2026-04-09T11:43:00+00:00",
+          "end_utc": "2026-04-09T11:43:00+00:00",
+          "logged_utc": "2026-04-09T11:43:08+00:00",
+          "raw_readings_inside": 9,
+          "observed_1min_windows_inside": 1,
+          "overlaps_telemetry": true,
+          "segment_ids": [
+            7
+          ],
+          "in_ablation_segment": true
+        }
+      ],
+      "timezone_alignment": {
+        "raw_timestamp_format": "naive ISO 8601 (no tz offset), documented as local Oman time GMT+4",
+        "event_timestamp_format": "naive local clock timestamp with minute resolution",
+        "conversion": "tz_localize('Asia/Muscat') then tz_convert('UTC') for both (UTC = local minus 4 h)",
+        "median_raw_sampling_seconds": 6.557289,
+        "reading_id_consistency_events": [
+          {
+            "id": 32,
+            "start_local": "2026-04-03 10:54:00",
+            "reading_id_start": 6563,
+            "live_row_at_start": 13462,
+            "implied_offset_rows": 6899
+          },
+          {
+            "id": 33,
+            "start_local": "2026-04-04 11:49:00",
+            "reading_id_start": 20057,
+            "live_row_at_start": 26957,
+            "implied_offset_rows": 6900
+          },
+          {
+            "id": 34,
+            "start_local": "2026-04-04 14:59:00",
+            "reading_id_start": 21777,
+            "live_row_at_start": 28670,
+            "implied_offset_rows": 6893
+          },
+          {
+            "id": 35,
+            "start_local": "2026-04-04 14:59:00",
+            "reading_id_start": 21778,
+            "live_row_at_start": 28670,
+            "implied_offset_rows": 6892
+          },
+          {
+            "id": 36,
+            "start_local": "2026-04-06 06:19:00",
+            "reading_id_start": 43067,
+            "live_row_at_start": 49966,
+            "implied_offset_rows": 6899
+          },
+          {
+            "id": 37,
+            "start_local": "2026-04-06 06:37:00",
+            "reading_id_start": 43234,
+            "live_row_at_start": 50128,
+            "implied_offset_rows": 6894
+          },
+          {
+            "id": 38,
+            "start_local": "2026-04-08 17:41:00",
+            "reading_id_start": 75184,
+            "live_row_at_start": 82080,
+            "implied_offset_rows": 6896
+          },
+          {
+            "id": 39,
+            "start_local": "2026-04-09 15:24:00",
+            "reading_id_start": 86913,
+            "live_row_at_start": 93788,
+            "implied_offset_rows": 6875
+          },
+          {
+            "id": 40,
+            "start_local": "2026-04-09 15:43:00",
+            "reading_id_start": 87064,
+            "live_row_at_start": 93960,
+            "implied_offset_rows": 6896
+          }
+        ],
+        "offset_median_rows": 6896.0,
+        "offset_max_abs_deviation_rows": 21.0,
+        "offset_max_abs_deviation_minutes": 2.29505115,
+        "rows_for_4h_shift": 2196.029487185939
+      },
+      "rows": 20874,
+      "observed_rows": 15519
+    },
+    "ablation": {
+      "experiment_id": "EXP-013",
+      "segment_id": 7,
+      "segment_rows": 11360,
+      "segment_observed_rows": 11355,
+      "segment_start_utc": "2026-04-02T06:31:00+00:00",
+      "segment_end_utc": "2026-04-10T03:50:00+00:00",
+      "split": {
+        "fractions": [
+          0.6,
+          0.2,
+          0.2
+        ],
+        "train_rows": 6816,
+        "val_rows": 2272,
+        "test_rows": 2272,
+        "val_start_utc": "2026-04-07T00:07:00+00:00",
+        "test_start_utc": "2026-04-08T13:59:00+00:00",
+        "embargo": "train targets before val start, val targets before test start",
+        "events_in_train": {
+          "feeding_windows": 4,
+          "water_change_windows": 63,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0
+        },
+        "events_in_val": {
+          "feeding_windows": 1,
+          "water_change_windows": 0,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0
+        },
+        "events_in_test": {
+          "feeding_windows": 1,
+          "water_change_windows": 19,
+          "pump_closed_windows": 0,
+          "maintenance_windows": 0,
+          "aerator_incident_windows": 0
+        }
+      },
+      "horizons_min": [
+        5,
+        15,
+        30,
+        60
+      ],
+      "n_eval": {
+        "5": {
+          "train_origins": 6805,
+          "val_origins": 2267,
+          "test_origins": 2263
+        },
+        "15": {
+          "train_origins": 6795,
+          "val_origins": 2257,
+          "test_origins": 2253
+        },
+        "30": {
+          "train_origins": 6780,
+          "val_origins": 2242,
+          "test_origins": 2238
+        },
+        "60": {
+          "train_origins": 6750,
+          "val_origins": 2212,
+          "test_origins": 2208
+        }
+      },
+      "models": [
+        "P",
+        "X_res_sensor_only",
+        "X_res_with_ops",
+        "T0_5M",
+        "T1_5M_sensor",
+        "T1_5M_with_ops"
+      ],
+      "sensitivity_models": [
+        "X_res_ops_informative_only",
+        "X_res_ops_recency_only",
+        "X_res_ops_flags_only"
+      ],
+      "mae_mgL": {
+        "P": {
+          "5": 0.7717768575216211,
+          "15": 0.8131010895525543,
+          "30": 0.8795873868746188,
+          "60": 0.9308835135941456
+        },
+        "X_res_sensor_only": {
+          "5": 0.612604312423254,
+          "15": 0.6316290708104041,
+          "30": 0.6683578751351406,
+          "60": 0.7284491785340853
+        },
+        "X_res_with_ops": {
+          "5": 0.6270349606735162,
+          "15": 0.6660902523086799,
+          "30": 0.7472445772292677,
+          "60": 0.7419741312181644
+        },
+        "T0_5M": {
+          "5": 0.6008636819231924,
+          "15": 0.6329821302045032,
+          "30": 0.667323610684837,
+          "60": 0.7276968413860627
+        },
+        "T1_5M_sensor": {
+          "5": 0.599025114064797,
+          "15": 0.6338618806719353,
+          "30": 0.6700622476480818,
+          "60": 0.7282752108016123
+        },
+        "T1_5M_with_ops": {
+          "5": 0.5999507121953825,
+          "15": 0.6337330825458485,
+          "30": 0.6694097035183335,
+          "60": 0.728637670438345
+        },
+        "X_res_ops_informative_only": {
+          "5": 0.630811066824345,
+          "15": 0.6837686821047659,
+          "30": 0.7552384694089312,
+          "60": 0.7439592281807715
+        },
+        "X_res_ops_recency_only": {
+          "5": 0.6407056994975027,
+          "15": 0.7082486123303293,
+          "30": 0.7559128515750447,
+          "60": 0.7436749240946011
+        },
+        "X_res_ops_flags_only": {
+          "5": 0.610331419971022,
+          "15": 0.6339639949629512,
+          "30": 0.6679974778319167,
+          "60": 0.7313140164969222
+        }
+      },
+      "xgb_best_iteration": {
+        "5": {
+          "X_res_sensor_only": 71,
+          "X_res_with_ops": 74,
+          "X_res_ops_informative_only": 84,
+          "X_res_ops_recency_only": 108,
+          "X_res_ops_flags_only": 71
+        },
+        "15": {
+          "X_res_sensor_only": 61,
+          "X_res_with_ops": 45,
+          "X_res_ops_informative_only": 50,
+          "X_res_ops_recency_only": 69,
+          "X_res_ops_flags_only": 59
+        },
+        "30": {
+          "X_res_sensor_only": 74,
+          "X_res_with_ops": 21,
+          "X_res_ops_informative_only": 15,
+          "X_res_ops_recency_only": 28,
+          "X_res_ops_flags_only": 101
+        },
+        "60": {
+          "X_res_sensor_only": 60,
+          "X_res_with_ops": 110,
+          "X_res_ops_informative_only": 73,
+          "X_res_ops_recency_only": 84,
+          "X_res_ops_flags_only": 92
+        }
+      },
+      "comparisons_sensor_minus_ops": {
+        "5": {
+          "X_res_sensor_only_minus_with_ops": {
+            "mean": -0.014430648250262192,
+            "ci95_low": -0.02567211455000956,
+            "ci95_high": -0.006259793375920966,
+            "n": 2263,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "T1_5M_sensor_minus_with_ops": {
+            "mean": -0.0009255981305855776,
+            "ci95_low": -0.001995036715237052,
+            "ci95_high": 0.00015949345679998513,
+            "n": 2263,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "X_res_sensor_only_minus_ops_informative_only": {
+            "mean": -0.0182067544010909,
+            "ci95_low": -0.03107674372627052,
+            "ci95_high": -0.008091011440769626,
+            "n": 2263,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "X_res_sensor_only_minus_ops_recency_only": {
+            "mean": -0.028101387074248623,
+            "ci95_low": -0.044595259858188546,
+            "ci95_high": -0.015316090610858623,
+            "n": 2263,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "X_res_sensor_only_minus_ops_flags_only": {
+            "mean": 0.00227289245223198,
+            "ci95_low": -0.0013844202293791447,
+            "ci95_high": 0.0061047260857170285,
+            "n": 2263,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "P_minus_best_model": {
+            "mean": 0.1727517434568242,
+            "ci95_low": 0.15133241046204854,
+            "ci95_high": 0.1955921002150524,
+            "n": 2263,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "best_model": "T1_5M_sensor",
+            "verdict": "best_beats_persistence"
+          }
+        },
+        "15": {
+          "X_res_sensor_only_minus_with_ops": {
+            "mean": -0.03446118149827579,
+            "ci95_low": -0.05205174392986805,
+            "ci95_high": -0.019961358655754758,
+            "n": 2253,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "T1_5M_sensor_minus_with_ops": {
+            "mean": 0.00012879812608675923,
+            "ci95_low": -0.001739096761077196,
+            "ci95_high": 0.0012790080780871727,
+            "n": 2253,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "X_res_sensor_only_minus_ops_informative_only": {
+            "mean": -0.052139611294361614,
+            "ci95_low": -0.07427078985113128,
+            "ci95_high": -0.034270318031129295,
+            "n": 2253,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "X_res_sensor_only_minus_ops_recency_only": {
+            "mean": -0.0766195415199252,
+            "ci95_low": -0.10582529930803085,
+            "ci95_high": -0.05276875696615092,
+            "n": 2253,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "X_res_sensor_only_minus_ops_flags_only": {
+            "mean": -0.002334924152547095,
+            "ci95_low": -0.007170473439851702,
+            "ci95_high": 0.0014431202716970026,
+            "n": 2253,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "P_minus_best_model": {
+            "mean": 0.18147201874215016,
+            "ci95_low": 0.16020009252980827,
+            "ci95_high": 0.20286488059792007,
+            "n": 2253,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "best_model": "X_res_sensor_only",
+            "verdict": "best_beats_persistence"
+          }
+        },
+        "30": {
+          "X_res_sensor_only_minus_with_ops": {
+            "mean": -0.07888670209412718,
+            "ci95_low": -0.0979286109946774,
+            "ci95_high": -0.05771858841819195,
+            "n": 2238,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "T1_5M_sensor_minus_with_ops": {
+            "mean": 0.000652544129748249,
+            "ci95_low": -0.0015617497275879624,
+            "ci95_high": 0.0019944594069372865,
+            "n": 2238,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "X_res_sensor_only_minus_ops_informative_only": {
+            "mean": -0.0868805942737907,
+            "ci95_low": -0.10532248995844838,
+            "ci95_high": -0.06531108268511117,
+            "n": 2238,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "X_res_sensor_only_minus_ops_recency_only": {
+            "mean": -0.0875549764399041,
+            "ci95_low": -0.11688195886103116,
+            "ci95_high": -0.055383454122280656,
+            "n": 2238,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "ops_harmful"
+          },
+          "X_res_sensor_only_minus_ops_flags_only": {
+            "mean": 0.0003603973032239552,
+            "ci95_low": -0.005151235745112823,
+            "ci95_high": 0.00533022930297935,
+            "n": 2238,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "P_minus_best_model": {
+            "mean": 0.2122637761897817,
+            "ci95_low": 0.18150400522918458,
+            "ci95_high": 0.23804884557952688,
+            "n": 2238,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "best_model": "T0_5M",
+            "verdict": "best_beats_persistence"
+          }
+        },
+        "60": {
+          "X_res_sensor_only_minus_with_ops": {
+            "mean": -0.013524952684079066,
+            "ci95_low": -0.04909118530042653,
+            "ci95_high": 0.031812398950033606,
+            "n": 2208,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "T1_5M_sensor_minus_with_ops": {
+            "mean": -0.0003624596367327617,
+            "ci95_low": -0.0018885771663292561,
+            "ci95_high": 0.0011435954364745582,
+            "n": 2208,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "X_res_sensor_only_minus_ops_informative_only": {
+            "mean": -0.015510049646686192,
+            "ci95_low": -0.04606365255759922,
+            "ci95_high": 0.017199255220875596,
+            "n": 2208,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "X_res_sensor_only_minus_ops_recency_only": {
+            "mean": -0.015225745560515787,
+            "ci95_low": -0.05212508409501401,
+            "ci95_high": 0.02634534707625939,
+            "n": 2208,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "X_res_sensor_only_minus_ops_flags_only": {
+            "mean": -0.00286483796283694,
+            "ci95_low": -0.012258265164171275,
+            "ci95_high": 0.0058303880964077435,
+            "n": 2208,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "verdict": "inconclusive"
+          },
+          "P_minus_best_model": {
+            "mean": 0.2031866722080827,
+            "ci95_low": 0.1623347198460456,
+            "ci95_high": 0.23808386953261043,
+            "n": 2208,
+            "block": 60,
+            "resamples": 2000,
+            "seed": 42,
+            "best_model": "T0_5M",
+            "verdict": "best_beats_persistence"
+          }
+        }
+      },
+      "event_conditioned_test_mae": {
+        "5": {
+          "n_origins_near_event": 124,
+          "X_res_sensor_only_mae": 0.6890338505661204,
+          "X_res_with_ops_mae": 0.6721352651581822,
+          "P_mae": 0.8723520833333334
+        },
+        "15": {
+          "n_origins_near_event": 124,
+          "X_res_sensor_only_mae": 0.6274912831951974,
+          "X_res_with_ops_mae": 0.6502608966844371,
+          "P_mae": 0.8920657130056325
+        },
+        "30": {
+          "n_origins_near_event": 124,
+          "X_res_sensor_only_mae": 0.6027057028796762,
+          "X_res_with_ops_mae": 0.6744758545285389,
+          "P_mae": 0.8524598502304148
+        },
+        "60": {
+          "n_origins_near_event": 124,
+          "X_res_sensor_only_mae": 0.6003703987998111,
+          "X_res_with_ops_mae": 0.6719106238237328,
+          "P_mae": 0.8923300883256531
+        }
+      },
+      "bootstrap": {
+        "type": "moving block bootstrap on per origin absolute error differences",
+        "resamples": 2000,
+        "seed": 42,
+        "block_origins": 60,
+        "note": "positive mean means the first model has larger error"
+      },
+      "timestral": {
+        "repo": "mistralai/Timestral-5M",
+        "revision": "bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f",
+        "context_window": 288,
+        "device": "cpu",
+        "T1_past_covariates": [
+          "temperature_c",
+          "ph",
+          "do_intra_min_std"
+        ],
+        "T1_ops_extra_past_covariates": [
+          "pump_closed_flag",
+          "feeding_flag",
+          "water_change_flag",
+          "maintenance_flag",
+          "aerator_incident_flag",
+          "mins_since_feeding",
+          "mins_since_water_change",
+          "mins_since_pump_closed"
+        ],
+        "known_covariates": [
+          "sin_hour",
+          "cos_hour",
+          "sin_doy",
+          "cos_doy"
+        ]
+      },
+      "is_synthetic": false,
+      "oxygen_reconstructed": false
+    },
+    "verdict_text": "No supported operational lift. Operational covariates are not helpful: the XGBoost with_ops model is significantly worse than sensor_only at horizons [5, 15, 30] min, and the Timestral differences are not distinguishable from zero. T1_5M sensor minus with_ops differs by at most 0.0009 mg/L in absolute mean, with supported lift at: none; harmful at: none. The flags only XGBoost variant is significant at: none. The likely cause of the full X_res with_ops harm is the three mins_since_* features, which drift monotonically and partly leave the training range in val and test, so trees cannot extrapolate them (the recency only variant is the worst). Only 1 feeding window and 19 water change windows fall in the test split (2 real events), and pump closed, maintenance and aerator incident flags are constant zero in the whole segment, so the design has very low power to detect event effects. This is a null or negative finding for this dataset, not evidence that operational events never matter."
+  },
+  "production_readiness_gaps": [
+    {
+      "item": "Layer 1 causal sensor health (outage, flatline, range, step, depth loss, air exposure)",
+      "verified_offline": true,
+      "evidence": "EXP-014 replays on Preore, GIFAS and Oman; causal invariance check max_state_diff 0",
+      "blocks_99_9_percent_zero_false_alarm_autonomy": false,
+      "still_required": "parameters were set after inspecting these archives (in sample); needs a held out farm"
+    },
+    {
+      "item": "Dual probe drift detection",
+      "verified_offline": true,
+      "evidence": "Preore EXIT NO3 drift versus ENTRANCE NO3 (one real drift episode)",
+      "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+      "still_required": "co located dual probes at the SAME outlet; Preore pairs sit at different points so natural inlet to outlet differences are not separable from drift"
+    },
+    {
+      "item": "Tier 1 silent preboost from calibrated forecast",
+      "verified_offline": true,
+      "evidence": "T1_28M_CQR alpha 0.320 replay on 26 real test episodes",
+      "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+      "still_required": "live closed loop valve and LOX feedback to measure real avoided exposure; offline replay assumes a fixed 20 minute ramp"
+    },
+    {
+      "item": "Tier 2 actuator or pump closed plus falling DO consensus",
+      "verified_offline": false,
+      "evidence": "only synthetic traces; no aligned pump state in any real archive",
+      "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+      "still_required": "hardwired 1 second flow switch and pump current transducer wired to the PLC"
+    },
+    {
+      "item": "Independent physical interlocks",
+      "verified_offline": false,
+      "evidence": "none available in the archives",
+      "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+      "still_required": "hardwired 1 second PLC interlocks: flow switch, pump current, LOX tank pressure"
+    },
+    {
+      "item": "Live closed loop valve feedback",
+      "verified_offline": false,
+      "evidence": "replay assumes commanded boost takes effect after a fixed ramp",
+      "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+      "still_required": "valve position and LOX flow feedback into the supervisor"
+    },
+    {
+      "item": "Multi farm and multi season validation",
+      "verified_offline": false,
+      "evidence": "Preore covers about 10 weeks of one summer, GIFAS one cage, Oman one tank",
+      "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+      "still_required": "several farms and at least one full seasonal cycle with operator labelled incidents"
+    },
+    {
+      "item": "Ground truth for hypoxia incidents",
+      "verified_offline": false,
+      "evidence": "critical incidents are defined by a threshold on the same probe, not by fish welfare outcome",
+      "blocks_99_9_percent_zero_false_alarm_autonomy": true,
+      "still_required": "operator confirmed incident log and independent reference DO measurements"
+    }
+  ]
+}
