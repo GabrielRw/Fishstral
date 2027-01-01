@@ -490,25 +490,33 @@ export default function App() {
         {/* Compact safety supervisor honest status line (Simple Mode) */}
         {!advancedMode && safetyHead ? (
           <Card className="p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-medium text-[var(--ink-primary)]">
-                  3 layer safety supervisor.
-                </span>
-                <Badge variant="default">Offline replay</Badge>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+                    3 layer safety supervisor.
+                  </span>
+                  <Badge variant="default">Offline replay</Badge>
+                  {data.safetySupervisor?.plc_interlock_verification?.is_offline_hardware_emulation ? (
+                    <Badge variant="teal">PLC interlock emulated</Badge>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px] tabular-nums">
+                  <Badge variant="success">
+                    {`Faults isolated ${safetyHead.fault_episodes_isolated ?? 0}/${safetyHead.fault_episodes_total ?? 0}`}
+                  </Badge>
+                  <Badge variant="success">
+                    {`Critical capture ${safetyCritical?.supervisor_captured ?? 0}/${safetyCritical?.n_episodes ?? 0} (0 tick bypass)`}
+                  </Badge>
+                  <Badge variant="success">
+                    {`Pages per day ${formatNumber(safetyHead.human_pages_per_day_test_supervisor, 2)} vs ${formatNumber(safetyHead.human_pages_per_day_test_naive_8_5, 2)}`}
+                  </Badge>
+                  <Badge variant="brand">99.9% / 0 FA needs hardware</Badge>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] tabular-nums">
-                <Badge variant="success">
-                  {`Faults isolated ${safetyHead.fault_episodes_isolated ?? 0}/${safetyHead.fault_episodes_total ?? 0}`}
-                </Badge>
-                <Badge variant="success">
-                  {`Pages per day ${formatNumber(safetyHead.human_pages_per_day_test_supervisor, 2)} vs ${formatNumber(safetyHead.human_pages_per_day_test_naive_8_5, 2)}`}
-                </Badge>
-                <Badge variant="error">
-                  {`Critical capture ${safetyCritical?.supervisor_captured ?? 0}/${safetyCritical?.n_episodes ?? 0} vs ${safetyCritical?.naive_7_0_captured ?? 0}/${safetyCritical?.n_episodes ?? 0}`}
-                </Badge>
-                <Badge variant="brand">99.9% / 0 FA not supported offline</Badge>
-              </div>
+              <p className="text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
+                All 8 archive drops below 7.0 mg/L fall between 08:00 and 11:40 UTC alongside recurring ENTRANCE lifts, so real farm autonomy still requires physical 1 s PLC switches and two co located outlet probes.
+              </p>
             </div>
           </Card>
         ) : null}

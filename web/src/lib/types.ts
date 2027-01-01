@@ -1431,11 +1431,53 @@ export interface IotOpsAblation {
   oxygen_reconstructed?: boolean;
 }
 
+export interface PlcInterlockScenario {
+  scenario: string;
+  expected_state: string;
+  actual_state: string;
+  emergency_interlock: boolean;
+  maintenance_ticket: boolean;
+  voting_mode: string;
+  active_trips: string[];
+  suspect_probe: string | null;
+  delay_ticks: number;
+  ai_gated: boolean;
+  passed: boolean;
+}
+
+export interface PlcInterlockVerification {
+  experiment?: string;
+  name?: string;
+  generated_utc?: string;
+  is_offline_hardware_emulation?: boolean;
+  stdlib_only?: boolean;
+  ai_gated?: boolean;
+  disclaimer?: string;
+  maintenance_switch_semantics?: string;
+  scenarios_total?: number;
+  scenarios_passed?: number;
+  all_scenarios_passed?: boolean;
+  scenarios?: PlcInterlockScenario[];
+  latency_benchmark?: {
+    n_ticks?: number;
+    mean_ms_per_tick?: number;
+    p50_ms_per_tick?: number;
+    p95_ms_per_tick?: number;
+    p99_ms_per_tick?: number;
+    max_ms_per_tick?: number;
+    target_ms_per_tick?: number;
+    passed_under_1ms_p99?: boolean;
+  };
+  overall_passed?: boolean;
+}
+
 export interface SafetySupervisorData {
   status?: string;
   experiment?: string;
   companion_experiment?: string;
+  plc_experiment?: string;
   is_offline_replay?: boolean;
+  is_offline_hardware_emulation?: boolean;
   is_synthetic?: boolean;
   oxygen_reconstructed?: boolean;
   exported_utc?: string;
@@ -1446,6 +1488,7 @@ export interface SafetySupervisorData {
     ablation?: IotOpsAblation;
     verdict_text?: string;
   };
+  plc_interlock_verification?: PlcInterlockVerification | null;
   production_readiness_gaps?: ProductionReadinessGap[];
 }
 

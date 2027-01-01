@@ -35,6 +35,7 @@ import numpy as np
 import pandas as pd
 
 from src.safety.sensor_health import (
+    AIR_EXPOSURE_OR_OOB,
     DUAL_PROBE_DRIFT,
     MAINTENANCE_LOCKOUT,
     ChannelHealth,
@@ -79,6 +80,8 @@ class SupervisorConfig:
     confirm_air_ticks: int = 2
     settle_ticks: int = 12
     ticket_cooldown: int = 36
+    fail_safe_critical_bypass: bool = True
+    secondary_colocated_probe: str | None = None
 
 
 @dataclass(frozen=True)
@@ -188,6 +191,37 @@ class CausalSafetySupervisor:
         )
         do_value = readings.get(cfg.primary)
 
+        step_only_flag = (
+            not primary_health.ok
+            and primary_health.has_value
+            and primary_health.flags == frozenset({AIR_EXPOSURE_OR_OOB})
+            and len(primary_health.reasons) > 0
+            and all(r.startswith("step>") for r in primary_health.reasons)
+        )
+        colocated_safe = False
+        if cfg.secondary_colocated_probe is not None:
+            sec_name = cfg.secondary_colocated_probe
+            sec_val = readings.get(sec_name)
+            colocated_safe = bool(
+                sec_name in health
+                and health[sec_name].ok
+                and sec_name not in culprits
+                and is_finite(sec_val)
+                and sec_val is not None
+                and sec_val >= cfg.critical
+            )
+        independent_fault_confirmed = bool(
+            locked or air_suspect or cfg.primary in culprits or colocated_safe
+        )
+        critical_bypass = bool(
+            cfg.fail_safe_critical_bypass
+            and is_finite(do_value)
+            and do_value is not None
+            and do_value < cfg.critical
+            and not independent_fault_confirmed
+            and (do_valid or step_only_flag)
+        )
+
         tier2 = False
         reason = ""
         if do_valid and do_value is not None:
@@ -211,13 +245,15 @@ class CausalSafetySupervisor:
                 falling = (do_value - self._do_hist[0]) <= -cfg.pump_fall_delta
             pump = bool(pump_closed) and do_value < cfg.warn and falling
             self._do_hist.append(do_value)
-            if persist or corroborated or pump:
+            if persist or corroborated or pump or critical_bypass:
                 tier2 = True
                 self._latched = True
                 self._clear_count = 0
                 reason = (
                     "persist_critical"
                     if persist
+                    else "fail_safe_critical_bypass"
+                    if critical_bypass
                     else "dual_probe_corroborated"
                     if corroborated
                     else "pump_closed_falling_do"
@@ -232,6 +268,13 @@ class CausalSafetySupervisor:
                 else:
                     tier2 = True
                     reason = "latched_until_recovery"
+        elif critical_bypass and do_value is not None:
+            self._crit_count += 1
+            self._do_hist.append(do_value)
+            self._latched = True
+            self._clear_count = 0
+            tier2 = True
+            reason = "fail_safe_critical_bypass"
         else:
             self._crit_count = 0
             self._latched = False
@@ -247,7 +290,9 @@ class CausalSafetySupervisor:
             and forecast_lower < cfg.tier1_threshold
         )
 
-        if not do_valid:
+        if critical_bypass:
+            state = State.TIER_2
+        elif not do_valid:
             state = State.TIER_0
             reason = "do_probe_isolated:" + ",".join(sorted(isolated & {cfg.primary} or isolated))
             if locked:

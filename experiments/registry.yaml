@@ -621,7 +621,7 @@ experiments:
     track: track1
     status: verified
     model_versions:
-      supervisor: "CausalSafetySupervisor (Layer 1 health and dual probe drift, Layer 2 ops covariates, Layer 3 silent pre boost and multi signal human alarm)"
+      supervisor: "CausalSafetySupervisor (Layer 1 health and dual probe drift, Layer 2 ops covariates, Layer 3 silent pre boost and fail safe critical bypass)"
       forecast_prior: "T1_28M_CQR alpha 0.320 at val budget 1.5 FA/day (9.63 mg/L)"
     dataset:
       name: "Preore 20 min raceway, GIFAS 10 min marine cage, GIFAS hourly, Oman 5 min and 1 min tanks"
@@ -630,7 +630,7 @@ experiments:
       caveats:
         - "Offline replay only; not closed loop physical validation."
         - "Layer 1 thresholds were chosen after inspecting the same archives (in sample); no held out farm exists."
-        - "Supervisor captured 3 of 6 critical episodes below 7.0 mg/L vs 6 of 6 naive on Preore test; all critical episodes fall in 08:00 to 11:40 UTC alongside recurring ENTRANCE probe lifts."
+        - "With fail_safe_critical_bypass enabled (v0.4.0), uncorroborated single probe crashes capture 6 of 6 Preore test episodes (8 of 8 full archive) at 0 tick delay; however, all 8 archive drops below 7.0 mg/L fall in 08:00 to 11:40 UTC alongside recurring ENTRANCE lift tickets, so distinguishing real crashes from unlogged probe lifts still requires dual co located probes or a hardwired switch."
         - "99.9 percent recall with 0 false alarms is NOT supported offline without hardwired 1 s PLC interlocks and co located dual probes."
     seed: 42
     key_metrics:
@@ -638,12 +638,17 @@ experiments:
       fault_episodes_isolated: 16
       fault_isolation_episode_recall: 1.0
       naive_fault_isolation_recall: 0.0
-      preore_test_human_pages_per_day_supervisor: 0.2906
+      preore_test_human_pages_per_day_supervisor: 0.5086
+      preore_test_human_pages_per_day_supervisor_v0_3_0_no_bypass: 0.2906
       preore_test_human_pages_per_day_naive_8_5: 1.1625
       preore_test_human_pages_per_day_naive_7_0: 0.4359
-      preore_test_critical_capture_supervisor: 3
+      preore_test_critical_capture_supervisor: 6
+      preore_test_critical_capture_supervisor_v0_3_0_no_bypass: 3
       preore_test_critical_capture_naive: 6
       preore_test_critical_episodes: 6
+      preore_test_critical_page_offset_ticks_mean: 0.0
+      preore_full_critical_capture_supervisor: 8
+      preore_full_critical_episodes: 8
       silent_preemption_rate_supervisor: 0.6923
       human_pages_from_tier1: 0
       gifas_spurious_pages_inside_faults_naive: 1
@@ -653,8 +658,8 @@ experiments:
       causal_invariance_max_state_diff: 0
       incident_rows: 57
       is_offline_replay: true
-    verdict: "Isolated 16 of 16 real fault episodes (0 false NO3 or ODO drift tickets on healthy ENTRANCE), cut Preore test human pages from 1.16 to 0.29 per day, and achieved 69.2 pct silent preemption with 0 human pages, while honestly trading off 3 of 6 vs 6 of 6 critical capture below 7.0 mg/L. Physical 1 s PLC interlocks and co located dual probes remain mandatory before autonomy claims."
-    reproduction_command: ".venv/bin/python -m src.safety.benchmark_safety --iot-ops data/iot_1min_ops.parquet"
+    verdict: "With v0.4.0 fail safe critical bypass, isolated 16 of 16 real fault episodes (0 false NO3 or ODO drift tickets on healthy ENTRANCE), captured 6 of 6 Preore test critical drops below 7.0 mg/L (8 of 8 full archive) at 0 tick delay, achieved 69.2 pct silent preemption with 0 human pages, and held 0 spurious GIFAS air exposure pages. Preore test human pages rose from 0.29 (v0.3.0) to 0.51 per day (still well below naive 8.5 mg/L at 1.16 per day, slightly above naive 7.0 mg/L at 0.44 due to 1 dual probe corroborated warning). Physical 1 s PLC interlocks and co located dual probes remain mandatory before autonomy claims."
+    reproduction_command: ".venv/bin/python -m src.safety.benchmark_safety --iot-ops-parquet data/iot_1min_ops.parquet"
     artifacts:
       - src/safety/sensor_health.py
       - src/safety/supervisor.py
@@ -664,4 +669,39 @@ experiments:
       - reports/safety_supervisor.md
       - reports/figures/safety_layers_benchmark.png
       - reports/figures/fault_isolation_timeline.png
+      - web/public/data/safety_supervisor.json
+
+  - id: EXP-015
+    title: "Layer 1 hardware ready PLC interlock offline emulation and latency check"
+    track: track1
+    status: offline_hardware_emulation
+    model_versions:
+      interlock: "src/safety/plc_interlock.py (Python stdlib only, zero AI gating, 2oo2/1oo2 voting)"
+    dataset:
+      name: "Deterministic 14 scenario synthetic PLC scan suite plus 50,000 tick CPU latency benchmark"
+      source: "Local deterministic synthetic scans in src/safety/plc_interlock.py (no external data)"
+      split: "14 discrete fault, divergence, hardwired trip, and maintenance switch scenarios"
+      caveats:
+        - "Offline hardware emulation only (is_offline_hardware_emulation: true)."
+        - "Not wired to physical 1 s PLC switches, pump current transducers, LOX pressure gauges, or co located dual probes on a live trout farm."
+        - "Production PLC cabinets should enforce automatic timeout or spring return behavior on maintenance_switch_on."
+    seed: 42
+    key_metrics:
+      is_offline_hardware_emulation: true
+      stdlib_only: true
+      ai_gated: false
+      scenarios_total: 14
+      scenarios_passed: 14
+      latency_n_ticks: 50000
+      mean_ms_per_tick: 0.001116
+      p99_ms_per_tick: 0.001542
+      target_ms_per_tick: 1.0
+      passed_under_1ms_p99: true
+      overall_passed: true
+    verdict: "All 14 deterministic 2oo2/1oo2 voting, divergence isolation, hardwired trip override, single surviving probe fail safe, dual probe total loss, and maintenance switch scenarios passed with 0 tick delay and zero AI gating. Measured CPU latency averaged 0.0011 ms/tick (p99 0.0015 ms/tick), well below the 1.0 ms/tick edge budget. Physical farm wiring and live validation remain required."
+    reproduction_command: ".venv/bin/python -m src.safety.plc_interlock"
+    artifacts:
+      - src/safety/plc_interlock.py
+      - results/plc_interlock_verification.json
+      - tests/test_safety_supervisor.py
       - web/public/data/safety_supervisor.json
