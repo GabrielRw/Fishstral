@@ -35,6 +35,7 @@ EXPECTED_MANIFEST_GROUPS = {
     "highfreq",
     "feeding",
     "continuous_video",
+    "iot_raw_ops",
 }
 
 

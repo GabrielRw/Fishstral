@@ -2,6 +2,22 @@
 
 All notable changes to Fishstral are documented in this file. The format follows Keep a Changelog and uses semantic versioning.
 
+## [0.3.0] (2027-01-01)
+
+Real Oman 1 min raw telemetry operational covariate ablation (`EXP-013`) and causal three layer safety supervisor benchmark (`EXP-014`) with honest trade offs and explicit production readiness gaps.
+
+### Added
+
+* Raw Oman 1 min telemetry acquisition and operational covariate ablation (`src/data/acquire_iot_raw_ops.py`, `data/iot_1min_ops.parquet`, `data/iot_raw_manifest.csv`, `reports/iot_ops_ablation.md`).
+* Causal three layer safety supervisor (`src/safety/sensor_health.py`, `src/safety/supervisor.py`, `src/safety/benchmark_safety.py`, `results/safety_supervisor_summary.json`, `results/safety_incidents.csv`, `reports/safety_supervisor.md`) with future mutation causal invariance checks (`max_state_diff == 0`).
+* Export bundle `web/public/data/safety_supervisor.json`, `iot_raw_ops` provenance group (`3` entries, total `708` across `8` groups), `3` new PNG figures (`iot_ops_events.png`, `safety_layers_benchmark.png`, `fault_isolation_timeline.png`, total `29` PNGs), FastAPI route `GET /api/safety-supervisor` and health reporting, and `SafetySupervisorPanel` plus `ProductionReadinessChecklist` inside the React studio.
+* Experiment registry entries `EXP-013` and `EXP-014` (`14` total) and `tests/test_safety_supervisor.py`.
+
+### Scientific Findings
+
+* **Operational covariate ablation (`EXP-013`, null/negative result)**: Zero pump closed, maintenance, or aerator incident windows overlapped the live telemetry segment (`1` feeding and `19` water change windows in test). Residual XGBoost with manual ops covariates was significantly worse at `5`, `15`, and `30` min (`-0.0345 mg/L` at `15` min) due to out of range recency features; `Timestral-5M` differences stayed within `0.0009 mg/L`. Automated PLC signals are required.
+* **Three layer safety supervisor (`EXP-014`, offline replay)**: Isolated `16/16` real fault episodes across Preore and GIFAS (`0` false NO3 or ODO drift tickets on healthy `ENTRANCE`), achieved `69.2%` silent preemption with `0` human pages, and cut Preore test human pages from `1.16` to `0.29` per day. Honest trade off: critical capture below `7.0 mg/L` was `3/6` vs `6/6` for the naive alarm (two Layer 1 isolations and one single tick dip; all critical episodes fall between `08:00` and `11:40 UTC` alongside recurring `ENTRANCE` probe lifts). Offline replay does NOT support `99.9%` recall with `0` false alarms without hardwired `1 s` PLC interlocks and co located dual probes.
+
 ## [0.2.0] (2027-01-01)
 
 High ROI Dual Track upgrade adding split Conformalized Quantile Regression (`CQR`), a validation calibrated proactive trigger Pareto frontier on `PREORE_20M`, and multi source `YOLOv8n v2` plus two stage `ByteTrack` training across six annotated salmon datasets with verified zero `TS_train` leakage.
