@@ -360,10 +360,6 @@ export default function App() {
                     <Badge variant="success">Zero writes</Badge>
                   </div>
 
-                  <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-                    Starts with a 60 day read only shadow trial mirroring OxyGuard, OpenPLC, or Siemens scans (zero actuator writes, zero alarm changes). Full statistical validation targets shown below.
-                  </p>
-
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
                       <p className="text-[17px] font-medium text-[var(--ink-primary)] tabular-nums">
@@ -432,10 +428,6 @@ export default function App() {
                     </div>
                     <Badge variant="new">Shadow only</Badge>
                   </div>
-
-                  <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-                    Offline replay verifies software logic, yet 99.9% autonomy with zero false alarms requires two physical co located outlet probes and 1 s hardwired PLC switches across multiple farms.
-                  </p>
 
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">

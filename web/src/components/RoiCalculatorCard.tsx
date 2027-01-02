@@ -61,16 +61,11 @@ export function RoiCalculatorCard() {
   return (
     <Card className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Calculator className="h-4 w-4 text-[#FA500F]" />
-            <h3 className="text-[18px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
-              Farm ROI estimator (EXP 017 simulation rates).
-            </h3>
-          </div>
-          <p className="text-[13px] text-[var(--ink-secondary)]">
-            Interactive calculator applying verified closed loop simulation savings to your raceway oxygen budget. Adjust inputs to inspect payback ranges before starting a shadow pilot.
-          </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Calculator className="h-4 w-4 text-[#FA500F]" />
+          <h3 className="text-[18px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+            Farm ROI estimator (EXP 017 simulation rates).
+          </h3>
         </div>
         <Badge variant="brand" className="max-w-full whitespace-normal sm:whitespace-nowrap">
           Simulation estimate: verify on site during 60 day shadow pilot
@@ -227,10 +222,7 @@ export function RoiCalculatorCard() {
         zero risk 60 day read only shadow pilot.
       </Alert>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-[12.5px]">
-        <span className="text-[var(--ink-muted)]">
-          Software licensed under Apache 2.0. Hardware safety interlocks remain independent.
-        </span>
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-1 text-[12.5px]">
         <a
           href="https://github.com/GabrielRw/Fishstral/issues/new?template=pilot_inquiry.yml"
           target="_blank"
