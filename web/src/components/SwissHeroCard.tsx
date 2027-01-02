@@ -5,7 +5,6 @@ import { lookupHorizonSeries } from '../lib/format';
 export interface SwissHeroCardProps {
   forecast: ForecastData | null;
   onGoRoi: () => void;
-  onGoLab: () => void;
   earlyLeadMin?: number;
   faultsIsolated?: number;
   faultsTotal?: number;
@@ -33,8 +32,6 @@ interface HeroChartSeries {
 
 const PILOT_INQUIRY_URL =
   'https://github.com/GabrielRw/Fishstral/issues/new?template=pilot_inquiry.yml';
-const PARTNER_BRIEF_URL =
-  'https://github.com/GabrielRw/Fishstral/blob/main/docs/partner_brief_en.md';
 
 const PREFERRED_ORIGIN_TICK = 185;
 const PAST_TICKS = 18;
@@ -237,7 +234,6 @@ function buildHeroChartSeries(forecast: ForecastData | null): HeroChartSeries {
 export function SwissHeroCard({
   forecast,
   onGoRoi,
-  onGoLab,
   earlyLeadMin = 53,
   faultsIsolated = 16,
   faultsTotal = 16,
@@ -337,54 +333,27 @@ export function SwissHeroCard({
             </h1>
 
             <p className="max-w-[540px] text-[15px] leading-[1.52] text-[var(--ink-secondary)]">
-              Plug in read only beside your existing cabinet. Catch biofouling drift early and cut simulated liquid oxygen waste by 6% to 28% without touching emergency valves.
+              Cut liquid oxygen waste by 6%
             </p>
           </div>
 
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={onGoRoi}
-                className="inline-flex items-center justify-center rounded-[8px] border border-[#FA500F] bg-[#FA500F] px-4 py-2.5 text-[14px] font-medium text-white transition-colors hover:border-[#E0450A] hover:bg-[#E0450A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FA500F] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
-              >
-                Estimate my farm ROI
-              </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onGoRoi}
+              className="inline-flex items-center justify-center rounded-[8px] border border-[#FA500F] bg-[#FA500F] px-4 py-2.5 text-[14px] font-medium text-white transition-colors hover:border-[#E0450A] hover:bg-[#E0450A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FA500F] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+            >
+              Estimate my farm ROI
+            </button>
 
-              <a
-                href={PILOT_INQUIRY_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center rounded-[8px] border border-[var(--border-light)] bg-[var(--bg-canvas)] px-4 py-2.5 text-[14px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FA500F] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
-              >
-                Request 60 day shadow pilot
-              </a>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] text-[var(--ink-muted)]">
-              <span className="whitespace-nowrap">Apache 2.0</span>
-              <span aria-hidden="true">·</span>
-              <span className="whitespace-nowrap">Zero valve writes</span>
-              <span aria-hidden="true">·</span>
-              <span className="whitespace-nowrap">18 verified benchmarks</span>
-              <span aria-hidden="true">·</span>
-              <a
-                href={PARTNER_BRIEF_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="whitespace-nowrap font-medium text-[var(--ink-secondary)] underline decoration-[var(--border-light)] underline-offset-2 transition-colors hover:text-[var(--ink-primary)] hover:decoration-[var(--ink-primary)]"
-              >
-                Partner brief (EN / FR)
-              </a>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={onGoLab}
-                className="whitespace-nowrap font-medium text-[var(--ink-secondary)] underline decoration-[var(--border-light)] underline-offset-2 transition-colors hover:text-[var(--ink-primary)] hover:decoration-[var(--ink-primary)]"
-              >
-                Open Technical Lab
-              </button>
-            </div>
+            <a
+              href={PILOT_INQUIRY_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center rounded-[8px] border border-[var(--border-light)] bg-[var(--bg-canvas)] px-4 py-2.5 text-[14px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FA500F] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+            >
+              Request 60 day shadow pilot
+            </a>
           </div>
         </div>
 
