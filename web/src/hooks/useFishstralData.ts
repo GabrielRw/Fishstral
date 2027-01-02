@@ -471,7 +471,11 @@ interface DatasetSlice {
   audit: AuditData | null;
 }
 
-export function useFishstralData(): FishstralBundle {
+export type FishstralDataWithVideos = FishstralBundle & {
+  videoUrl: (filename: string) => string;
+};
+
+export function useFishstralData(): FishstralDataWithVideos {
   const [loading, setLoading] = useState(true);
   const [datasetLoading, setDatasetLoading] = useState(false);
   const [dataSource, setDataSource] = useState<DataSourceMode>('empty');
@@ -731,6 +735,14 @@ export function useFishstralData(): FishstralBundle {
     [dataSource]
   );
 
+  const videoUrl = useCallback(
+    (filename: string) => {
+      if (dataSource === 'api') return `/api/videos/${encodeURIComponent(filename)}`;
+      return `${import.meta.env.BASE_URL}videos/${encodeURIComponent(filename)}`;
+    },
+    [dataSource]
+  );
+
   return {
     loading,
     datasetLoading,
@@ -758,5 +770,6 @@ export function useFishstralData(): FishstralBundle {
     provenance,
     refresh,
     figureUrl,
+    videoUrl,
   };
 }

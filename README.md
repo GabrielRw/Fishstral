@@ -4,7 +4,11 @@
 
 ![Fishstral Dual Track Web Studio running in static export mode](docs/assets/studio_simple.png)
 
+![Fishstral Backtest Replay player showing causal Preore 20 min oxygen forecast cone](docs/assets/studio_backtest.png)
+
 ![EXP-017 closed loop simulation comparing Industrial PID and Fishstral Conformal MPC](docs/assets/mpc_vs_pid_benchmark.png)
+
+The studio also includes an interactive **Backtest** tab that replays 991 real Preore 20 min oxygen ticks alongside a strictly causal Timestral 28M forecast cone, compares simulated Industrial PID versus Fishstral Conformal MPC (`EXP-017`), and plays standalone real fish tracking and feeding clips (`BoostCompTrack` and `UFFIA`) with live synced telemetry.
 
 ## Quickstart for Integrators (Read Only Shadow Mode)
 

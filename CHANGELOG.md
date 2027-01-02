@@ -2,6 +2,28 @@
 
 All notable changes to Fishstral are documented in this file. The format follows Keep a Changelog and uses semantic versioning.
 
+## [0.8.0] (2027-01-02)
+
+Interactive Backtest Replay, visual PID versus Conformal MPC control comparison, and standalone real fish demo videos with live synced telemetry inside the Web Studio and FastAPI backend.
+
+### Added
+
+* Compact web ready real fish demo videos built cleanly by `scripts/build_demo_videos.py` (reusing YOLOv8n and two stage ByteTrack at `5 fps`, `h264`, `yuv420p`, `+faststart`, no audio): `web/public/videos/boostcomptrack_tracked_40s.mp4` (`2.59 MB`, exact `40.0 s`, `824` unique confirmed tracks) and `web/public/videos/uffia_feeding_comparison.mp4` (`0.40 MB`, exact `16.0 s`, side by side strong feeding versus cessation after trimming `4.0 s` intro cards).
+* FastAPI endpoint `GET /api/videos/{name}` in `src/api/server.py` with strict filename regex validation and path traversal protection (`400` invalid name, `404` missing file, `FileResponse` with `video/mp4`), plus cold CI safe tests in `tests/test_demo_videos.py` (`4` passed without `data/raw/`).
+* New `videoUrl(filename)` helper in `web/src/hooks/useFishstralData.ts` routing to `/api/videos/...` in API mode and `${import.meta.env.BASE_URL}videos/...` in static and GitHub Pages builds.
+* New `BacktestReplayView` (`web/src/components/BacktestReplayView.tsx`) mounted under a 4th top level `Backtest` tab (`Overview | Backtest | ROI & Pilot | Technical Lab`, compact `57 px` mobile header with zero horizontal overflow at `390x844`) plus a `Watch Backtest Replay` button on `Overview`:
+  * Animated `Preore 20 min` oxygen backtest player (`991` real ticks, `13.8` days) with Play/Pause, `1x`/`4x`/`12x` speed, scrub slider, dynamic jump pills computed from the loaded series, strictly causal `20`/`40`/`60 min` `Timestral 28M` forecast cone aligned to origin `currentTick + 1`, threshold pills outside the SVG plot area, and side by side reactive versus 3 layer supervisor alert cards with scrollable event feed.
+  * Visual side by side control comparison (`EXP-017`) across 3 scenarios (`nominal_feeding_window`, `positive_fouling_overview`, and `pump_flow_loss_window`) with synchronized oxygen and LOX valve opening SVGs, hover and touch scrub cursor, and exact verified KPI strip.
+  * Standalone real fish video section with `boostcomptrack_tracked_40s.mp4` synced second by second into `track2_camera.json` telemetry (clean baseline plus offline fault injection preview modes for inlet piling and panic burst) and `uffia_feeding_comparison.mp4` (`91.7%` clean `25 fps` accuracy, `0.9922` cessation AUROC).
+* Screenshot `docs/assets/studio_backtest.png` embedded in `README.md`.
+
+### Honest Disclosures
+
+* The real fish demo clips (`BoostCompTrack`, Zenodo `16880877`, and `UFFIA`, Zenodo `11059975`) are standalone recordings never captured at Preore and never fused with Preore oxygen timestamps.
+* `Backtest` live Tier 1 visualization uses raw `T1_28M q10 <= 9.63 mg/L` across `20`, `40`, and `60 min`; `EXP-011` validation calibrated CQR offsets yielded the `EXP-014` `69.2%` silent preemption headline.
+* Closed loop `PID` versus `Conformal MPC` traces remain `EXP-017` simulations (`probe_a_positive_fouling_masked_drop` honestly spends `25.6%` extra LOX versus under dosing `PID` to prevent `7,725 min` below `8.5 mg/L`).
+* Camera inlet piling and panic burst preview modes are explicitly badged as offline fault injection stress tests (`EXP-008`), and `UFFIA` retains its same tank `7 min` caveat.
+
 ## [0.7.0] (2027-01-02)
 
 UX overhaul and simplification release transforming the Web Studio landing experience for 30 second buyer and farmer clarity, elevating ROI and pilot planning to a top level tab, eliminating chart label overlap, and strengthening dark mode and mobile ergonomics.

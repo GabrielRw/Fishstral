@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_DATA_DIR = REPO_ROOT / "web" / "public" / "data"
 WEB_FIGURES_DIR = REPO_ROOT / "web" / "public" / "figures"
+WEB_VIDEOS_DIR = REPO_ROOT / "web" / "public" / "videos"
 RESULTS_DIR = REPO_ROOT / "results"
 REPORTS_DIR = REPO_ROOT / "reports"
 REPORTS_FIGURES_DIR = REPORTS_DIR / "figures"
@@ -25,6 +26,7 @@ DATA_DIR = REPO_ROOT / "data"
 CONFIG_PATH = REPO_ROOT / "configs" / "benchmark.yaml"
 
 SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+\.png$")
+SAFE_VIDEO_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+\.mp4$")
 ALLOWED_DATASETS = {"gifas", "preore", "royer", "preore_20min", "iot_5min"}
 DATASET_RESOURCE_FILES = {
     "summary": "summary.json",
@@ -597,3 +599,21 @@ def get_figure(name: str) -> FileResponse:
             return FileResponse(candidate, media_type="image/png")
 
     raise HTTPException(status_code=404, detail="Figure not found.")
+
+
+@app.get("/api/videos/{name}")
+def get_video(name: str) -> FileResponse:
+    """Safely serve MP4 demo videos from web/public/videos."""
+    if "/" in name or "\\" in name or ".." in name or not SAFE_VIDEO_FILENAME_RE.match(name):
+        raise HTTPException(status_code=400, detail="Invalid video filename.")
+    if Path(name).name != name:
+        raise HTTPException(status_code=400, detail="Invalid video filename.")
+
+    resolved_base = WEB_VIDEOS_DIR.resolve()
+    candidate = (resolved_base / name).resolve()
+    if candidate.parent != resolved_base:
+        raise HTTPException(status_code=400, detail="Invalid video path.")
+    if not candidate.is_file():
+        raise HTTPException(status_code=404, detail="Video not found.")
+
+    return FileResponse(candidate, media_type="video/mp4")
