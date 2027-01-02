@@ -306,25 +306,30 @@ def test_iot_1min_ops_parquet_schema_cadence_and_flags() -> None:
 
 
 def test_exported_safety_bundle_and_manifest_count() -> None:
-    """Web exports include safety_supervisor.json and 708 entries across 8 manifest groups."""
+    """Web exports include safety_supervisor.json and 715 entries across 9 manifest groups."""
     bundle = json.loads((WEB_DATA_DIR / "safety_supervisor.json").read_text("utf-8"))
     provenance = json.loads((WEB_DATA_DIR / "provenance.json").read_text("utf-8"))
 
     assert bundle["is_offline_replay"] is True
     assert bundle["is_offline_hardware_emulation"] is True
     assert bundle["plc_interlock_verification"]["experiment"] == "EXP-015"
+    assert bundle["plc_interlock_verification"]["scenarios_total"] == 20
+    assert bundle["plc_interlock_verification"]["scenarios_passed"] == 20
+    assert bundle["modbus_map"]["stdlib_only"] is True
     assert bundle["is_synthetic"] is False
     assert bundle["oxygen_reconstructed"] is False
     assert bundle["incident_count"] == len(bundle["incidents"])
     assert len(bundle["production_readiness_gaps"]) >= 6
     assert "iot_raw_ops" in provenance["manifest_groups"]
     assert provenance["iot_raw_ops_manifest_count"] == 3
-    assert len(provenance["manifest_groups"]) == 8
-    assert provenance["total_manifest_entries"] == 708
+    assert "external_validation" in provenance["manifest_groups"]
+    assert provenance["external_validation_manifest_count"] == 7
+    assert len(provenance["manifest_groups"]) == 9
+    assert provenance["total_manifest_entries"] == 715
 
 
-def test_api_safety_supervisor_health_and_all_29_figures() -> None:
-    """FastAPI serves safety supervisor, health, and all 29 PNG figures."""
+def test_api_safety_supervisor_health_and_all_32_figures() -> None:
+    """FastAPI serves safety supervisor, industrial parity routes, health, and all 32 PNG figures."""
     client = TestClient(app)
 
     health = client.get("/api/health")
@@ -332,6 +337,9 @@ def test_api_safety_supervisor_health_and_all_29_figures() -> None:
     health_data = health.json()
     assert health_data["status"] == "ok"
     assert health_data["resources"]["safety_supervisor"] is True
+    assert health_data["resources"]["virtual_probe"] is True
+    assert health_data["resources"]["mpc_benchmark"] is True
+    assert health_data["resources"]["external_validation"] is True
 
     resp = client.get("/api/safety-supervisor")
     assert resp.status_code == 200
@@ -339,8 +347,20 @@ def test_api_safety_supervisor_health_and_all_29_figures() -> None:
     assert payload["is_offline_replay"] is True
     assert payload["summary"]["headline_before_after"]["fault_episodes_isolated"] == 16
 
+    vp = client.get("/api/virtual-probe")
+    assert vp.status_code == 200
+    assert vp.json()["is_injected_drift_eval"] is True
+
+    mpc = client.get("/api/mpc-benchmark")
+    assert mpc.status_code == 200
+    assert mpc.json()["is_closed_loop_control_simulation"] is True
+
+    ext = client.get("/api/external-validation")
+    assert ext.status_code == 200
+    assert ext.json()["parquet_synthetic_rows"] == 0
+
     pngs = sorted(p.name for p in WEB_FIGURES_DIR.glob("*.png"))
-    assert len(pngs) == 29
+    assert len(pngs) == 32
     for name in pngs:
         fig = client.get(f"/api/figures/{name}")
         assert fig.status_code == 200, f"Figure endpoint failed for {name}"

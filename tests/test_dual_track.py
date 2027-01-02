@@ -36,6 +36,7 @@ EXPECTED_MANIFEST_GROUPS = {
     "feeding",
     "continuous_video",
     "iot_raw_ops",
+    "external_validation",
 }
 
 

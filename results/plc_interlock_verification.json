@@ -1,7 +1,7 @@
 {
   "experiment": "EXP-015",
   "name": "plc_interlock_offline_hardware_emulation",
-  "generated_utc": "2027-01-01T20:09:43Z",
+  "generated_utc": "2027-01-02T07:02:17Z",
   "is_offline_hardware_emulation": true,
   "stdlib_only": true,
   "ai_gated": false,
@@ -9,14 +9,15 @@
   "config": {
     "critical_do_mg_l": 7.0,
     "divergence_mg_l": 2.0,
+    "virtual_divergence_mg_l": 1.5,
     "min_pump_current_amps": 2.0,
     "min_lox_pressure_bar": 1.5,
     "probe_min_mg_l": 0.0,
     "probe_max_mg_l": 25.0
   },
   "maintenance_switch_semantics": "When maintenance_switch_on is True and all hardwired PLC utilities remain healthy, probe alarms are suppressed (MAINTENANCE_OVERRIDE) with a maintenance ticket so probe cleaning causes zero emergency alarms. Hardwired PLC trips (pump current drop, flow switch open, LOX pressure drop, aerator power loss) ALWAYS override maintenance mode with 0 tick delay.",
-  "scenarios_total": 14,
-  "scenarios_passed": 14,
+  "scenarios_total": 20,
+  "scenarios_passed": 20,
   "all_scenarios_passed": true,
   "scenarios": [
     {
@@ -218,16 +219,98 @@
       "delay_ticks": 0,
       "ai_gated": false,
       "passed": true
+    },
+    {
+      "scenario": "hybrid_2oo3_single_probe_crash_isolated",
+      "expected_state": "TIER_0_PROBE_DIVERGENCE",
+      "actual_state": "TIER_0_PROBE_DIVERGENCE",
+      "emergency_interlock": false,
+      "maintenance_ticket": true,
+      "voting_mode": "2oo3_hybrid",
+      "active_trips": [],
+      "suspect_probe": "probe_a",
+      "delay_ticks": 0,
+      "ai_gated": false,
+      "passed": true
+    },
+    {
+      "scenario": "hybrid_2oo3_probe_b_high_drift_isolated",
+      "expected_state": "TIER_0_PROBE_DIVERGENCE",
+      "actual_state": "TIER_0_PROBE_DIVERGENCE",
+      "emergency_interlock": false,
+      "maintenance_ticket": true,
+      "voting_mode": "2oo3_hybrid",
+      "active_trips": [],
+      "suspect_probe": "probe_b",
+      "delay_ticks": 0,
+      "ai_gated": false,
+      "passed": true
+    },
+    {
+      "scenario": "hybrid_2oo3_median_critical_interlock",
+      "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+      "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+      "emergency_interlock": true,
+      "maintenance_ticket": true,
+      "voting_mode": "2oo3_hybrid",
+      "active_trips": [
+        "hybrid_2oo3_median_critical"
+      ],
+      "suspect_probe": "probe_b",
+      "delay_ticks": 0,
+      "ai_gated": false,
+      "passed": true
+    },
+    {
+      "scenario": "hybrid_1oo2_virtual_audit_cusum_drift",
+      "expected_state": "TIER_0_PROBE_DIVERGENCE",
+      "actual_state": "TIER_0_PROBE_DIVERGENCE",
+      "emergency_interlock": false,
+      "maintenance_ticket": true,
+      "voting_mode": "1oo2_virtual_audit",
+      "active_trips": [],
+      "suspect_probe": "probe_a",
+      "delay_ticks": 0,
+      "ai_gated": false,
+      "passed": true
+    },
+    {
+      "scenario": "hybrid_1oo2_virtual_audit_divergence",
+      "expected_state": "TIER_0_PROBE_DIVERGENCE",
+      "actual_state": "TIER_0_PROBE_DIVERGENCE",
+      "emergency_interlock": false,
+      "maintenance_ticket": true,
+      "voting_mode": "1oo2_virtual_audit",
+      "active_trips": [],
+      "suspect_probe": "probe_a",
+      "delay_ticks": 0,
+      "ai_gated": false,
+      "passed": true
+    },
+    {
+      "scenario": "hybrid_1oo2_surviving_critical_ignores_high_virtual",
+      "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+      "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+      "emergency_interlock": true,
+      "maintenance_ticket": true,
+      "voting_mode": "1oo2_surviving_probe_drop",
+      "active_trips": [
+        "single_surviving_probe_critical"
+      ],
+      "suspect_probe": "probe_b",
+      "delay_ticks": 0,
+      "ai_gated": false,
+      "passed": true
     }
   ],
   "latency_benchmark": {
     "n_ticks": 50000,
-    "total_elapsed_ms": 59.504,
-    "mean_ms_per_tick": 0.001116,
-    "p50_ms_per_tick": 0.001125,
-    "p95_ms_per_tick": 0.001292,
-    "p99_ms_per_tick": 0.001542,
-    "max_ms_per_tick": 0.146166,
+    "total_elapsed_ms": 61.015,
+    "mean_ms_per_tick": 0.001153,
+    "p50_ms_per_tick": 0.001208,
+    "p95_ms_per_tick": 0.001334,
+    "p99_ms_per_tick": 0.001375,
+    "max_ms_per_tick": 0.03225,
     "target_ms_per_tick": 1.0,
     "passed_under_1ms_p99": true
   },
