@@ -2,13 +2,13 @@
 
 **[Live Interactive Demo](https://gabrielrw.github.io/Fishstral/)** | **[Partner Brief (English)](docs/partner_brief_en.md)** | **[Note Partenaire (Francais)](docs/partner_brief_fr.md)** | **[PLC Integration Guide](docs/integration_guide.md)** | **[Request a Shadow Pilot](https://github.com/GabrielRw/Fishstral/issues/new?template=pilot_inquiry.yml)** | **[Apache 2.0 License](LICENSE)**
 
-![Fishstral Dual Track Web Studio running in static export mode](docs/assets/studio_simple.png)
+![Fishstral Live Demo landing screen with compact hero and 3 stage interactive switcher](docs/assets/studio_simple.png)
 
-![Fishstral Backtest Replay player showing causal Preore 20 min oxygen forecast cone](docs/assets/studio_backtest.png)
+![Fishstral Live Demo Stage 3 showing standalone real fish camera alerts with live synced telemetry](docs/assets/studio_backtest.png)
 
 ![EXP-017 closed loop simulation comparing Industrial PID and Fishstral Conformal MPC](docs/assets/mpc_vs_pid_benchmark.png)
 
-The studio also includes an interactive **Backtest** tab that replays 991 real Preore 20 min oxygen ticks alongside a strictly causal Timestral 28M forecast cone, compares simulated Industrial PID versus Fishstral Conformal MPC (`EXP-017`), and plays standalone real fish tracking and feeding clips (`BoostCompTrack` and `UFFIA`) with live synced telemetry.
+The studio organizes every benchmark into 3 clean top level tabs: **Live Demo** (a compact hero above a unified 3 stage switcher for the `991` tick Preore 20 min causal oxygen replay, simulated Industrial PID versus Fishstral Conformal MPC `EXP-017`, and standalone `BoostCompTrack` and `UFFIA` real fish videos with live synced telemetry), **ROI & Pilot** (farm calculator, 2 column executive summary, and collapsible `G1` to `G11` protocol and readiness checklists), and **Technical Lab** (5 dataset selector with 4 real sub tabs inside `Track 1: Oxygen lab`).
 
 ## Quickstart for Integrators (Read Only Shadow Mode)
 
