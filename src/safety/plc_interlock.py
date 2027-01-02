@@ -17,20 +17,32 @@ Voting and fail safe semantics (2oo2 / 1oo2):
   probe cleaning never causes nuisance emergency alarms. Hardwired PLC trips STILL
   override maintenance mode immediately. Production cabinets should enforce an automatic
   timeout or spring return switch so a raceway cannot be left unmonitored.
-* **Dual healthy probes (2oo2 available)**:
-  * Both probes below ``critical_do_mg_l`` -> instant ``TIER_2_EMERGENCY_INTERLOCK``.
-  * One probe below ``critical_do_mg_l`` while partner stays safe and readings diverge by
-    at least ``divergence_mg_l`` (with healthy flow, pump, LOX, and aerator) ->
-    ``TIER_0_PROBE_DIVERGENCE`` (maintenance ticket, no spurious emergency alarm).
-  * Both probes healthy and safe but diverging by at least ``divergence_mg_l`` ->
-    ``TIER_0_PROBE_DIVERGENCE`` (maintenance ticket, suspect drift).
+* **Dual healthy probes (2oo2 available; 2oo3 hybrid when virtual probe is healthy)**:
+  * Both probes below ``critical_do_mg_l`` -> instant ``TIER_2_EMERGENCY_INTERLOCK``
+    (``2oo2_dual_drop``). Even a healthy virtual probe never overrides two agreeing
+    physical probes below critical.
+  * When ``virtual_do_ok`` is True and ``virtual_do_mg_l`` is finite within range, and
+    the two physical probes diverge by at least ``divergence_mg_l``: run 2oo3 median
+    voting (``2oo3_hybrid``). Identify the physical outlier farthest from
+    ``virtual_do_mg_l`` as ``suspect_probe`` (``probe_a`` or ``probe_b``). If the 2oo3
+    median is below ``critical_do_mg_l``, emit instant ``TIER_2_EMERGENCY_INTERLOCK``;
+    otherwise emit ``TIER_0_PROBE_DIVERGENCE`` with a maintenance ticket.
+  * When ``virtual_do_ok`` is False, preserve the exact 2oo2 behavior: one probe below
+    ``critical_do_mg_l`` with divergence >= ``divergence_mg_l`` isolates
+    ``TIER_0_PROBE_DIVERGENCE`` (``2oo2_divergence_isolated``); both safe with
+    divergence emits ``TIER_0_PROBE_DIVERGENCE`` (``2oo2_drift_warning``).
   * One probe below ``critical_do_mg_l`` and partner safe but readings close (diff below
     ``divergence_mg_l``, borderline near threshold) -> fail safe
     ``TIER_2_EMERGENCY_INTERLOCK``.
-* **Single surviving probe (1oo2 degraded fail safe)**:
+* **Single surviving probe (1oo2 degraded fail safe; 1oo2 virtual audit when available)**:
   * Surviving probe below ``critical_do_mg_l`` -> instant ``TIER_2_EMERGENCY_INTERLOCK``.
-  * Surviving probe at or above ``critical_do_mg_l`` -> ``TIER_0_PROBE_DIVERGENCE``
-    (maintenance ticket for the faulted partner, no emergency alarm).
+  * Surviving probe at or above ``critical_do_mg_l`` while ``virtual_do_ok`` is True and
+    either ``virtual_cusum_drift`` is True or
+    ``abs(surviving - virtual_do_mg_l) >= virtual_divergence_mg_l`` ->
+    ``TIER_0_PROBE_DIVERGENCE`` (``1oo2_virtual_audit``) with maintenance ticket.
+  * Otherwise surviving probe at or above ``critical_do_mg_l`` ->
+    ``TIER_0_PROBE_DIVERGENCE`` (``1oo2_degraded_safe``) with maintenance ticket for
+    the faulted partner.
 * **Dual probe loss (0oo2 blind)**:
   * Neither probe healthy -> instant ``TIER_2_EMERGENCY_INTERLOCK`` (fail safe energize
     emergency aeration and alert operator because oxygen visibility is lost).
@@ -68,6 +80,7 @@ class PlcInterlockConfig:
 
     critical_do_mg_l: float = 7.0
     divergence_mg_l: float = 2.0
+    virtual_divergence_mg_l: float = 1.5
     min_pump_current_amps: float = 2.0
     min_lox_pressure_bar: float = 1.5
     probe_min_mg_l: float = 0.0
@@ -87,6 +100,9 @@ class PlcTickInput:
     lox_pressure_bar: float | None = None
     aerator_power_ok: bool = True
     maintenance_switch_on: bool = False
+    virtual_do_mg_l: float | None = None
+    virtual_do_ok: bool = False
+    virtual_cusum_drift: bool = False
 
 
 @dataclass(frozen=True)
@@ -165,6 +181,9 @@ def evaluate_plc_interlock(
     b_ok = _is_valid_probe(
         scan.do_probe_b_mg_l, scan.probe_b_ok, c.probe_min_mg_l, c.probe_max_mg_l
     )
+    v_ok = _is_valid_probe(
+        scan.virtual_do_mg_l, scan.virtual_do_ok, c.probe_min_mg_l, c.probe_max_mg_l
+    )
 
     if a_ok and b_ok:
         assert scan.do_probe_a_mg_l is not None and scan.do_probe_b_mg_l is not None
@@ -186,6 +205,43 @@ def evaluate_plc_interlock(
                 active_trips=("dual_probe_critical",),
                 suspect_probe=None,
                 reason=f"dual_probe_below_critical:a={a_val:.2f},b={b_val:.2f}",
+            )
+
+        if v_ok and diff >= c.divergence_mg_l:
+            assert scan.virtual_do_mg_l is not None
+            v_val = scan.virtual_do_mg_l
+            median_val = sorted((a_val, b_val, v_val))[1]
+            suspect = "probe_a" if abs(a_val - v_val) >= abs(b_val - v_val) else "probe_b"
+            if median_val < c.critical_do_mg_l:
+                return PlcInterlockDecision(
+                    state=InterlockState.TIER_2_EMERGENCY_INTERLOCK,
+                    emergency_interlock=True,
+                    aeration_relay_energize=True,
+                    maintenance_ticket=True,
+                    ai_gated=False,
+                    delay_ticks=0,
+                    voting_mode="2oo3_hybrid",
+                    active_trips=("hybrid_2oo3_median_critical",),
+                    suspect_probe=suspect,
+                    reason=(
+                        f"hybrid_2oo3_median_below_critical:median={median_val:.2f},"
+                        f"suspect={suspect},virtual={v_val:.2f},diff={diff:.2f}"
+                    ),
+                )
+            return PlcInterlockDecision(
+                state=InterlockState.TIER_0_PROBE_DIVERGENCE,
+                emergency_interlock=False,
+                aeration_relay_energize=False,
+                maintenance_ticket=True,
+                ai_gated=False,
+                delay_ticks=0,
+                voting_mode="2oo3_hybrid",
+                active_trips=(),
+                suspect_probe=suspect,
+                reason=(
+                    f"hybrid_2oo3_divergence_isolated:median={median_val:.2f},"
+                    f"suspect={suspect},virtual={v_val:.2f},diff={diff:.2f}"
+                ),
             )
 
         if (a_crit or b_crit) and diff >= c.divergence_mg_l:
@@ -247,6 +303,7 @@ def evaluate_plc_interlock(
     if a_ok or b_ok:
         surviving = scan.do_probe_a_mg_l if a_ok else scan.do_probe_b_mg_l
         assert surviving is not None
+        surviving_name = "probe_a" if a_ok else "probe_b"
         faulted = "probe_b" if a_ok else "probe_a"
         if surviving < c.critical_do_mg_l:
             return PlcInterlockDecision(
@@ -261,6 +318,26 @@ def evaluate_plc_interlock(
                 suspect_probe=faulted,
                 reason=f"single_surviving_probe_below_critical:val={surviving:.2f},faulted={faulted}",
             )
+        if v_ok:
+            assert scan.virtual_do_mg_l is not None
+            v_val = scan.virtual_do_mg_l
+            v_diff = abs(surviving - v_val)
+            if scan.virtual_cusum_drift or v_diff >= c.virtual_divergence_mg_l:
+                return PlcInterlockDecision(
+                    state=InterlockState.TIER_0_PROBE_DIVERGENCE,
+                    emergency_interlock=False,
+                    aeration_relay_energize=False,
+                    maintenance_ticket=True,
+                    ai_gated=False,
+                    delay_ticks=0,
+                    voting_mode="1oo2_virtual_audit",
+                    active_trips=(),
+                    suspect_probe=surviving_name,
+                    reason=(
+                        f"single_surviving_probe_virtual_audit:surviving={surviving_name},"
+                        f"faulted={faulted},vdiff={v_diff:.2f},cusum={scan.virtual_cusum_drift}"
+                    ),
+                )
         return PlcInterlockDecision(
             state=InterlockState.TIER_0_PROBE_DIVERGENCE,
             emergency_interlock=False,
@@ -389,6 +466,48 @@ def _scenario_suite() -> list[dict[str, Any]]:
             True,
             False,
         ),
+        (
+            "hybrid_2oo3_single_probe_crash_isolated",
+            PlcTickInput(5.2, 9.4, True, True, 8.5, True, 6.0, True, False, 9.3, True, False),
+            InterlockState.TIER_0_PROBE_DIVERGENCE,
+            False,
+            True,
+        ),
+        (
+            "hybrid_2oo3_probe_b_high_drift_isolated",
+            PlcTickInput(9.3, 12.1, True, True, 8.5, True, 6.0, True, False, 9.4, True, False),
+            InterlockState.TIER_0_PROBE_DIVERGENCE,
+            False,
+            True,
+        ),
+        (
+            "hybrid_2oo3_median_critical_interlock",
+            PlcTickInput(6.2, 9.1, True, True, 8.5, True, 6.0, True, False, 6.4, True, False),
+            InterlockState.TIER_2_EMERGENCY_INTERLOCK,
+            True,
+            True,
+        ),
+        (
+            "hybrid_1oo2_virtual_audit_cusum_drift",
+            PlcTickInput(9.5, None, True, False, 8.5, True, 6.0, True, False, 9.3, True, True),
+            InterlockState.TIER_0_PROBE_DIVERGENCE,
+            False,
+            True,
+        ),
+        (
+            "hybrid_1oo2_virtual_audit_divergence",
+            PlcTickInput(11.4, None, True, False, 8.5, True, 6.0, True, False, 9.3, True, False),
+            InterlockState.TIER_0_PROBE_DIVERGENCE,
+            False,
+            True,
+        ),
+        (
+            "hybrid_1oo2_surviving_critical_ignores_high_virtual",
+            PlcTickInput(6.5, None, True, False, 8.5, True, 6.0, True, False, 9.4, True, False),
+            InterlockState.TIER_2_EMERGENCY_INTERLOCK,
+            True,
+            True,
+        ),
     ]
     cfg = PlcInterlockConfig()
     rows: list[dict[str, Any]] = []
@@ -482,6 +601,7 @@ def run_verification(out_path: Path) -> dict[str, Any]:
         "config": {
             "critical_do_mg_l": cfg.critical_do_mg_l,
             "divergence_mg_l": cfg.divergence_mg_l,
+            "virtual_divergence_mg_l": cfg.virtual_divergence_mg_l,
             "min_pump_current_amps": cfg.min_pump_current_amps,
             "min_lox_pressure_bar": cfg.min_lox_pressure_bar,
             "probe_min_mg_l": cfg.probe_min_mg_l,

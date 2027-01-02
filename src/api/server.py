@@ -295,6 +295,12 @@ def get_health() -> dict[str, Any]:
         or (RESULTS_DIR / "yolo_v2_summary.json").is_file(),
         "safety_supervisor": (WEB_DATA_DIR / "safety_supervisor.json").is_file()
         or (RESULTS_DIR / "safety_supervisor_summary.json").is_file(),
+        "virtual_probe": (WEB_DATA_DIR / "virtual_probe.json").is_file()
+        or (RESULTS_DIR / "virtual_probe_summary.json").is_file(),
+        "mpc_benchmark": (WEB_DATA_DIR / "mpc_benchmark.json").is_file()
+        or (RESULTS_DIR / "mpc_benchmark_summary.json").is_file(),
+        "external_validation": (WEB_DATA_DIR / "external_validation.json").is_file()
+        or (RESULTS_DIR / "external_validation_summary.json").is_file(),
     }
     return {
         "status": "ok",
@@ -439,6 +445,51 @@ def get_safety_supervisor() -> dict[str, Any]:
     return _pending_payload(
         "safety_supervisor",
         "Safety supervisor bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/virtual-probe")
+def get_virtual_probe() -> dict[str, Any]:
+    """Return the physics mass balance virtual third probe, 2oo3 PLC, and Modbus map bundle."""
+    data = _read_json(WEB_DATA_DIR / "virtual_probe.json")
+    if isinstance(data, dict):
+        return data
+    live = _read_json(RESULTS_DIR / "virtual_probe_summary.json")
+    if isinstance(live, dict):
+        return live
+    return _pending_payload(
+        "virtual_probe",
+        "Virtual probe bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/mpc-benchmark")
+def get_mpc_benchmark() -> dict[str, Any]:
+    """Return the closed loop Industrial PID versus Fishstral Conformal MPC simulation bundle."""
+    data = _read_json(WEB_DATA_DIR / "mpc_benchmark.json")
+    if isinstance(data, dict):
+        return data
+    live = _read_json(RESULTS_DIR / "mpc_benchmark_summary.json")
+    if isinstance(live, dict):
+        return live
+    return _pending_payload(
+        "mpc_benchmark",
+        "MPC benchmark bundle has not been exported yet.",
+    )
+
+
+@app.get("/api/external-validation")
+def get_external_validation() -> dict[str, Any]:
+    """Return the free public external dataset validation and forensic audit bundle."""
+    data = _read_json(WEB_DATA_DIR / "external_validation.json")
+    if isinstance(data, dict):
+        return data
+    live = _read_json(RESULTS_DIR / "external_validation_summary.json")
+    if isinstance(live, dict):
+        return live
+    return _pending_payload(
+        "external_validation",
+        "External validation bundle has not been exported yet.",
     )
 
 

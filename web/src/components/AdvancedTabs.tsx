@@ -33,6 +33,9 @@ import type {
   ConformalTriggerData,
   YoloV2Data,
   SafetySupervisorData,
+  VirtualProbeData,
+  MpcBenchmarkData,
+  ExternalValidationData,
 } from '../lib/types';
 import {
   formatBytes,
@@ -77,6 +80,7 @@ import { PilotProtocolPanel } from './PilotProtocolPanel';
 import { EventClassifierCard, ImputationBenchmarkCard } from './TimestralOpsPanels';
 import { ConformalTriggerCard } from './RoiUpgradesPanels';
 import { ProductionReadinessChecklist, SafetySupervisorPanel } from './SafetySupervisorPanel';
+import { IndustrialParityPanels } from './IndustrialParityPanels';
 
 export interface AdvancedControlsState {
   showQuantiles: boolean;
@@ -96,6 +100,9 @@ export interface AdvancedTabsProps {
   conformalTrigger: ConformalTriggerData | null;
   yoloV2: YoloV2Data | null;
   safetySupervisor: SafetySupervisorData | null;
+  virtualProbe: VirtualProbeData | null;
+  mpcBenchmark: MpcBenchmarkData | null;
+  externalValidation: ExternalValidationData | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;
@@ -121,6 +128,7 @@ const MANIFEST_GROUPS: ManifestGroupKey[] = [
   'feeding',
   'continuous_video',
   'iot_raw_ops',
+  'external_validation',
 ];
 
 function verdictBadgeVariant(verdict: string | null | undefined) {
@@ -343,6 +351,9 @@ export function AdvancedTabs({
   conformalTrigger,
   yoloV2,
   safetySupervisor,
+  virtualProbe,
+  mpcBenchmark,
+  externalValidation,
   pilotProtocol,
   summary,
   metrics,
@@ -553,6 +564,7 @@ export function AdvancedTabs({
       { group: 'feeding', rows: provenance?.feeding_manifest ?? [] },
       { group: 'continuous_video', rows: provenance?.continuous_video_manifest ?? [] },
       { group: 'iot_raw_ops', rows: provenance?.iot_raw_ops_manifest ?? [] },
+      { group: 'external_validation', rows: provenance?.external_validation_manifest ?? [] },
     ];
     for (const src of sources) {
       src.rows.forEach((item, idx) => {
@@ -1102,6 +1114,13 @@ export function AdvancedTabs({
 
           <SafetySupervisorPanel data={safetySupervisor} figureUrl={figureUrl} />
 
+          <IndustrialParityPanels
+            virtualProbe={virtualProbe}
+            mpcBenchmark={mpcBenchmark}
+            externalValidation={externalValidation}
+            figureUrl={figureUrl}
+          />
+
           <EventClassifierCard
             data={timestralOps?.event_classifier ?? null}
             figureUrl={figureUrl}
@@ -1395,7 +1414,7 @@ export function AdvancedTabs({
                   {`Combined provenance manifest (${formatInteger(combinedManifest.length)} files).`}
                 </h3>
                 <p className="text-[12.5px] text-[var(--ink-muted)]">
-                  {`Showing ${formatInteger(filteredManifest.length)} verified entries across all seven groups with SHA256 hashes.`}
+                  {`Showing ${formatInteger(filteredManifest.length)} verified entries across all nine groups with SHA256 hashes.`}
                 </p>
               </div>
               <div className="w-[240px]">

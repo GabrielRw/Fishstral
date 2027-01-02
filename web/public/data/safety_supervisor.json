@@ -7,7 +7,7 @@
   "is_offline_hardware_emulation": true,
   "is_synthetic": false,
   "oxygen_reconstructed": false,
-  "exported_utc": "2027-01-01T20:09:44Z",
+  "exported_utc": "2027-01-02T07:22:57Z",
   "summary": {
     "experiment": "EXP-014",
     "name": "three_layer_causal_safety_supervisor",
@@ -3307,7 +3307,7 @@
   "plc_interlock_verification": {
     "experiment": "EXP-015",
     "name": "plc_interlock_offline_hardware_emulation",
-    "generated_utc": "2027-01-01T20:09:43Z",
+    "generated_utc": "2027-01-02T07:02:17Z",
     "is_offline_hardware_emulation": true,
     "stdlib_only": true,
     "ai_gated": false,
@@ -3315,14 +3315,15 @@
     "config": {
       "critical_do_mg_l": 7.0,
       "divergence_mg_l": 2.0,
+      "virtual_divergence_mg_l": 1.5,
       "min_pump_current_amps": 2.0,
       "min_lox_pressure_bar": 1.5,
       "probe_min_mg_l": 0.0,
       "probe_max_mg_l": 25.0
     },
     "maintenance_switch_semantics": "When maintenance_switch_on is True and all hardwired PLC utilities remain healthy, probe alarms are suppressed (MAINTENANCE_OVERRIDE) with a maintenance ticket so probe cleaning causes zero emergency alarms. Hardwired PLC trips (pump current drop, flow switch open, LOX pressure drop, aerator power loss) ALWAYS override maintenance mode with 0 tick delay.",
-    "scenarios_total": 14,
-    "scenarios_passed": 14,
+    "scenarios_total": 20,
+    "scenarios_passed": 20,
     "all_scenarios_passed": true,
     "scenarios": [
       {
@@ -3524,20 +3525,340 @@
         "delay_ticks": 0,
         "ai_gated": false,
         "passed": true
+      },
+      {
+        "scenario": "hybrid_2oo3_single_probe_crash_isolated",
+        "expected_state": "TIER_0_PROBE_DIVERGENCE",
+        "actual_state": "TIER_0_PROBE_DIVERGENCE",
+        "emergency_interlock": false,
+        "maintenance_ticket": true,
+        "voting_mode": "2oo3_hybrid",
+        "active_trips": [],
+        "suspect_probe": "probe_a",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "hybrid_2oo3_probe_b_high_drift_isolated",
+        "expected_state": "TIER_0_PROBE_DIVERGENCE",
+        "actual_state": "TIER_0_PROBE_DIVERGENCE",
+        "emergency_interlock": false,
+        "maintenance_ticket": true,
+        "voting_mode": "2oo3_hybrid",
+        "active_trips": [],
+        "suspect_probe": "probe_b",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "hybrid_2oo3_median_critical_interlock",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": true,
+        "voting_mode": "2oo3_hybrid",
+        "active_trips": [
+          "hybrid_2oo3_median_critical"
+        ],
+        "suspect_probe": "probe_b",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "hybrid_1oo2_virtual_audit_cusum_drift",
+        "expected_state": "TIER_0_PROBE_DIVERGENCE",
+        "actual_state": "TIER_0_PROBE_DIVERGENCE",
+        "emergency_interlock": false,
+        "maintenance_ticket": true,
+        "voting_mode": "1oo2_virtual_audit",
+        "active_trips": [],
+        "suspect_probe": "probe_a",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "hybrid_1oo2_virtual_audit_divergence",
+        "expected_state": "TIER_0_PROBE_DIVERGENCE",
+        "actual_state": "TIER_0_PROBE_DIVERGENCE",
+        "emergency_interlock": false,
+        "maintenance_ticket": true,
+        "voting_mode": "1oo2_virtual_audit",
+        "active_trips": [],
+        "suspect_probe": "probe_a",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
+      },
+      {
+        "scenario": "hybrid_1oo2_surviving_critical_ignores_high_virtual",
+        "expected_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "actual_state": "TIER_2_EMERGENCY_INTERLOCK",
+        "emergency_interlock": true,
+        "maintenance_ticket": true,
+        "voting_mode": "1oo2_surviving_probe_drop",
+        "active_trips": [
+          "single_surviving_probe_critical"
+        ],
+        "suspect_probe": "probe_b",
+        "delay_ticks": 0,
+        "ai_gated": false,
+        "passed": true
       }
     ],
     "latency_benchmark": {
       "n_ticks": 50000,
-      "total_elapsed_ms": 59.504,
-      "mean_ms_per_tick": 0.001116,
-      "p50_ms_per_tick": 0.001125,
-      "p95_ms_per_tick": 0.001292,
-      "p99_ms_per_tick": 0.001542,
-      "max_ms_per_tick": 0.146166,
+      "total_elapsed_ms": 61.015,
+      "mean_ms_per_tick": 0.001153,
+      "p50_ms_per_tick": 0.001208,
+      "p95_ms_per_tick": 0.001334,
+      "p99_ms_per_tick": 0.001375,
+      "max_ms_per_tick": 0.03225,
       "target_ms_per_tick": 1.0,
       "passed_under_1ms_p99": true
     },
     "overall_passed": true
+  },
+  "modbus_map": {
+    "standard": "IEC 61131-3 OpenPLC / Modbus RTU",
+    "stdlib_only": true,
+    "is_offline_hardware_emulation": true,
+    "rs485_probe_profile": {
+      "reference_sensor": "Yosemitech Y504-A or generic RS485 optical DO probe",
+      "protocol": "Modbus RTU over RS485",
+      "default_serial": "9600 baud, 8 data bits, no parity, 1 stop bit (8N1)",
+      "native_probe_a_slave_id": 1,
+      "native_probe_b_slave_id": 2,
+      "native_float_pair_note": "Many optical DO probes expose native IEEE 754 float32 pairs in holding registers; the edge PLC polls those probes and stores scaled int16 values into %IW registers below.",
+      "invalid_int16_sentinel": -32768
+    },
+    "input_registers": [
+      {
+        "address": 30001,
+        "name": "do_probe_a_mg_l",
+        "iec_address": "%IW0",
+        "data_type": "int16",
+        "scale": 0.01,
+        "unit": "mg/L",
+        "access": "ro",
+        "description": "Co located outlet optical probe A dissolved oxygen scaled by 100."
+      },
+      {
+        "address": 30002,
+        "name": "do_probe_b_mg_l",
+        "iec_address": "%IW1",
+        "data_type": "int16",
+        "scale": 0.01,
+        "unit": "mg/L",
+        "access": "ro",
+        "description": "Co located outlet optical probe B dissolved oxygen scaled by 100."
+      },
+      {
+        "address": 30003,
+        "name": "pump_current_amps",
+        "iec_address": "%IW2",
+        "data_type": "int16",
+        "scale": 0.01,
+        "unit": "A",
+        "access": "ro",
+        "description": "Hardwired pump motor current transducer reading scaled by 100."
+      },
+      {
+        "address": 30004,
+        "name": "lox_pressure_bar",
+        "iec_address": "%IW3",
+        "data_type": "int16",
+        "scale": 0.01,
+        "unit": "bar",
+        "access": "ro",
+        "description": "Hardwired liquid oxygen manifold pressure scaled by 100."
+      },
+      {
+        "address": 30005,
+        "name": "virtual_do_mg_l",
+        "iec_address": "%IW4",
+        "data_type": "int16",
+        "scale": 0.01,
+        "unit": "mg/L",
+        "access": "ro",
+        "description": "Physics mass balance EKF virtual third probe estimate scaled by 100."
+      },
+      {
+        "address": 30006,
+        "name": "scan_status_word",
+        "iec_address": "%IW5",
+        "data_type": "uint16",
+        "scale": 1.0,
+        "unit": "bitmask",
+        "access": "ro",
+        "description": "Packed boolean input flags: bit0 probe_a_ok, bit1 probe_b_ok, bit2 flow_switch_ok, bit3 aerator_power_ok, bit4 maintenance_switch_on, bit5 virtual_do_ok, bit6 virtual_cusum_drift."
+      }
+    ],
+    "holding_registers": [
+      {
+        "address": 40001,
+        "name": "interlock_state_code",
+        "iec_address": "%QW0",
+        "data_type": "uint16",
+        "scale": 1.0,
+        "unit": "enum",
+        "access": "rw",
+        "description": "0 NORMAL, 1 TIER_0_PROBE_DIVERGENCE, 2 TIER_2_EMERGENCY_INTERLOCK, 3 MAINTENANCE_OVERRIDE."
+      },
+      {
+        "address": 40002,
+        "name": "voting_mode_code",
+        "iec_address": "%QW1",
+        "data_type": "uint16",
+        "scale": 1.0,
+        "unit": "enum",
+        "access": "rw",
+        "description": "Encoded PLC voting mode emitted by evaluate_plc_interlock."
+      },
+      {
+        "address": 40003,
+        "name": "suspect_probe_code",
+        "iec_address": "%QW2",
+        "data_type": "uint16",
+        "scale": 1.0,
+        "unit": "enum",
+        "access": "rw",
+        "description": "0 none, 1 probe_a, 2 probe_b, 3 both_probes, 4 unknown_drift."
+      },
+      {
+        "address": 40004,
+        "name": "active_trip_bitmask",
+        "iec_address": "%QW3",
+        "data_type": "uint16",
+        "scale": 1.0,
+        "unit": "bitmask",
+        "access": "rw",
+        "description": "Bitmask of active hardwired and probe trips for SCADA logging."
+      },
+      {
+        "address": 40005,
+        "name": "delay_ticks",
+        "iec_address": "%QW4",
+        "data_type": "uint16",
+        "scale": 1.0,
+        "unit": "ticks",
+        "access": "rw",
+        "description": "Decision latency in PLC scan ticks (0 for deterministic interlock)."
+      }
+    ],
+    "coils": [
+      {
+        "address": 1,
+        "name": "emergency_interlock",
+        "iec_address": "%QX0.0",
+        "data_type": "bool",
+        "scale": 1.0,
+        "unit": "bool",
+        "access": "rw",
+        "description": "True when emergency interlock is active."
+      },
+      {
+        "address": 2,
+        "name": "aeration_relay_energize",
+        "iec_address": "%QX0.1",
+        "data_type": "bool",
+        "scale": 1.0,
+        "unit": "bool",
+        "access": "rw",
+        "description": "Solenoid valve or emergency aeration contactor energize coil."
+      },
+      {
+        "address": 3,
+        "name": "maintenance_ticket",
+        "iec_address": "%QX0.2",
+        "data_type": "bool",
+        "scale": 1.0,
+        "unit": "bool",
+        "access": "rw",
+        "description": "True when operator maintenance inspection ticket is raised."
+      },
+      {
+        "address": 4,
+        "name": "ai_gated",
+        "iec_address": "%QX0.3",
+        "data_type": "bool",
+        "scale": 1.0,
+        "unit": "bool",
+        "access": "ro",
+        "description": "Always False for Layer 1 PLC interlock safety decisions."
+      },
+      {
+        "address": 5,
+        "name": "flow_switch_ok",
+        "iec_address": "%IX0.0",
+        "data_type": "bool",
+        "scale": 1.0,
+        "unit": "bool",
+        "access": "ro",
+        "description": "Mirror of hardwired raceway flow switch contact."
+      },
+      {
+        "address": 6,
+        "name": "aerator_power_ok",
+        "iec_address": "%IX0.1",
+        "data_type": "bool",
+        "scale": 1.0,
+        "unit": "bool",
+        "access": "ro",
+        "description": "Mirror of hardwired aerator auxiliary power contact."
+      },
+      {
+        "address": 7,
+        "name": "maintenance_switch_on",
+        "iec_address": "%IX0.2",
+        "data_type": "bool",
+        "scale": 1.0,
+        "unit": "bool",
+        "access": "ro",
+        "description": "Mirror of local cabinet maintenance key switch."
+      }
+    ],
+    "state_codes": {
+      "NORMAL": 0,
+      "TIER_0_PROBE_DIVERGENCE": 1,
+      "TIER_2_EMERGENCY_INTERLOCK": 2,
+      "MAINTENANCE_OVERRIDE": 3
+    },
+    "voting_mode_codes": {
+      "2oo2_healthy": 0,
+      "2oo2_dual_drop": 1,
+      "2oo2_divergence_isolated": 2,
+      "2oo2_drift_warning": 3,
+      "1oo2_borderline_critical": 4,
+      "1oo2_degraded_safe": 5,
+      "1oo2_surviving_probe_drop": 6,
+      "0oo2_dual_probe_loss": 7,
+      "hardwired_trip": 8,
+      "maintenance_switch": 9,
+      "2oo3_hybrid": 10,
+      "1oo2_virtual_audit": 11
+    },
+    "suspect_probe_codes": {
+      "none": 0,
+      "probe_a": 1,
+      "probe_b": 2,
+      "both_probes": 3,
+      "unknown_drift": 4
+    },
+    "trip_bits": {
+      "flow_switch_open": 1,
+      "aerator_power_loss": 2,
+      "pump_current_drop": 4,
+      "lox_pressure_drop": 8,
+      "dual_probe_critical": 16,
+      "borderline_critical_agreement": 32,
+      "single_surviving_probe_critical": 64,
+      "dual_probe_offline": 128,
+      "hybrid_2oo3_median_critical": 256
+    }
   },
   "production_readiness_gaps": [
     {

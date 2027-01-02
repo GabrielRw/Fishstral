@@ -672,36 +672,193 @@ experiments:
       - web/public/data/safety_supervisor.json
 
   - id: EXP-015
-    title: "Layer 1 hardware ready PLC interlock offline emulation and latency check"
+    title: "Layer 1 hardware ready PLC interlock offline emulation, 2oo3 hybrid voting, and Modbus RTU map"
     track: track1
     status: offline_hardware_emulation
     model_versions:
-      interlock: "src/safety/plc_interlock.py (Python stdlib only, zero AI gating, 2oo2/1oo2 voting)"
+      interlock: "src/safety/plc_interlock.py (Python stdlib only, zero AI gating, 2oo2/1oo2/2oo3_hybrid/1oo2_virtual_audit)"
+      modbus_map: "src/safety/modbus_map.py (IEC 61131-3 OpenPLC / Modbus RTU, int16 scale 0.01)"
     dataset:
-      name: "Deterministic 14 scenario synthetic PLC scan suite plus 50,000 tick CPU latency benchmark"
+      name: "Deterministic 20 scenario synthetic PLC scan suite plus 50,000 tick CPU latency benchmark"
       source: "Local deterministic synthetic scans in src/safety/plc_interlock.py (no external data)"
-      split: "14 discrete fault, divergence, hardwired trip, and maintenance switch scenarios"
+      split: "20 discrete fault, divergence, hardwired trip, maintenance switch, 2oo3_hybrid, and 1oo2_virtual_audit scenarios"
       caveats:
         - "Offline hardware emulation only (is_offline_hardware_emulation: true)."
-        - "Not wired to physical 1 s PLC switches, pump current transducers, LOX pressure gauges, or co located dual probes on a live trout farm."
+        - "Not wired to physical 1 s PLC switches, pump current transducers, LOX pressure gauges, RS485 buses, or co located dual probes on a live trout farm."
         - "Production PLC cabinets should enforce automatic timeout or spring return behavior on maintenance_switch_on."
     seed: 42
     key_metrics:
       is_offline_hardware_emulation: true
       stdlib_only: true
       ai_gated: false
-      scenarios_total: 14
-      scenarios_passed: 14
+      scenarios_total: 20
+      scenarios_passed: 20
       latency_n_ticks: 50000
-      mean_ms_per_tick: 0.001116
-      p99_ms_per_tick: 0.001542
+      mean_ms_per_tick: 0.001153
+      p99_ms_per_tick: 0.001375
       target_ms_per_tick: 1.0
       passed_under_1ms_p99: true
       overall_passed: true
-    verdict: "All 14 deterministic 2oo2/1oo2 voting, divergence isolation, hardwired trip override, single surviving probe fail safe, dual probe total loss, and maintenance switch scenarios passed with 0 tick delay and zero AI gating. Measured CPU latency averaged 0.0011 ms/tick (p99 0.0015 ms/tick), well below the 1.0 ms/tick edge budget. Physical farm wiring and live validation remain required."
+    verdict: "All 20 deterministic scenarios (14 baseline 2oo2/1oo2 scenarios plus 6 hybrid 2oo3_hybrid and 1oo2_virtual_audit scenarios) passed with 0 tick delay and zero AI gating. Measured CPU latency averaged 0.001153 ms/tick (p99 0.001375 ms/tick), well below the 1.0 ms/tick edge budget. IEC 61131-3 OpenPLC / Modbus RTU register map added in src/safety/modbus_map.py. Physical farm wiring and live validation remain required."
     reproduction_command: ".venv/bin/python -m src.safety.plc_interlock"
     artifacts:
       - src/safety/plc_interlock.py
+      - src/safety/modbus_map.py
       - results/plc_interlock_verification.json
       - tests/test_safety_supervisor.py
       - web/public/data/safety_supervisor.json
+
+  - id: EXP-016
+    title: "Physics mass balance virtual third probe (EKF plus CUSUM) and biofouling drift audit"
+    track: track1
+    status: verified
+    model_versions:
+      virtual_probe: "src/safety/virtual_probe.py (Benson and Krause 1984 saturation, Arrhenius respiration, anchored EKF q_proc 0.0001 r_meas 1.0, Huberized two sided CUSUM)"
+    dataset:
+      name: "Preore 20 min raceway archive plus controlled biofouling drift injection and Royer biomass subset check"
+      source: "10.5281/zenodo.5907365 (Preore) and 10.5281/zenodo.7309038 (Royer, non independent subset)"
+      split: "Chronological dev 2,972 / val 991 / test 991 rows (val start 2020-08-11T22:00:00Z, test start 2020-08-25T16:20:00Z)"
+      caveats:
+        - "Drift evaluation adds synthetic ramps and steps onto real Preore test readings (is_injected_drift_eval: true)."
+        - "Offline replay only (is_offline_replay: true); no live farm PLC or RS485 bus connected."
+        - "All 6 Preore test episodes below 7.0 mg/L produce large negative residuals (minus 4.50 to minus 6.27 mg/L), yet single probe physics residuals cannot separate unlogged morning probe lifts from real pump or flow stoppages without dual co located probes or a hardwired flow switch."
+        - "Royer (data/royer.parquet, 696 hourly rows) is a strict subset of Preore Campaign 1, NOT an independent farm; daily biomass varies under 1.5 pct CV and yields +0.0073 mg/L MAE delta."
+    seed: 42
+    key_metrics:
+      is_offline_replay: true
+      is_injected_drift_eval: true
+      causal_invariance_max_state_diff: 0.0
+      val_ekf_mae_mg_l: 0.4608
+      val_ekf_rmse_mg_l: 0.7338
+      val_false_drift_alarm_episodes: 0
+      clean_test_ekf_mae_mg_l: 1.0481
+      clean_test_ekf_rmse_mg_l: 1.4271
+      clean_test_positive_drift_episodes: 0
+      clean_test_negative_drift_episodes: 2
+      mean_kalman_gain_selected: 0.0005
+      drift_preserved_pct_anchored_ekf: 99.5
+      drift_preserved_pct_unanchored_kf: 13.2
+      directional_cusum_detected: 7
+      directional_cusum_profiles: 10
+      directional_cusum_recall: 0.7
+      directional_negative_recall: 1.0
+      directional_positive_recall: 0.4
+      symmetric_cusum_detected: 6
+      fixed_high_14_0_positive_recall: 0.2
+      royer_mae_delta_with_minus_without_mg_l: 0.0073
+    verdict: "Anchored physics EKF (q_proc 0.0001, r_meas 1.0) preserves 99.5 pct of slow biofouling drift versus only 13.2 pct for an unanchored Kalman filter, passing causal invariance with 0.0 max state diff. Directional CUSUM detects 7 of 10 injected drift profiles (5 of 5 negative, 2 of 5 positive) versus 1 of 5 for a fixed high 14.0 mg/L threshold, while faithfully flagging a real late summer negative shift on unmodified test. Honest limit: single probe residuals confirm anomalies on all 6 morning drops below 7.0 mg/L but cannot distinguish probe lifts from pump failures without hardware redundancy."
+    reproduction_command: ".venv/bin/python -m src.safety.virtual_probe"
+    artifacts:
+      - src/safety/virtual_probe.py
+      - results/virtual_probe_summary.json
+      - reports/virtual_probe.md
+      - reports/figures/virtual_probe_cusum.png
+      - tests/test_virtual_probe.py
+      - web/public/data/virtual_probe.json
+
+  - id: EXP-017
+    title: "Closed loop raceway control benchmark comparing Industrial PID and Fishstral Conformal MPC"
+    track: track1
+    status: offline_control_simulation
+    model_versions:
+      plant: "src/control/raceway_plant.py (240 m3 raceway, 12 m3/min flow, 6 min hydraulic lag, 4 substep RK4, Benson and Krause 1984 saturation)"
+      controllers: "on_off_relay, industrial_pid, industrial_pid_ff, fishstral_conformal_mpc, fishstral_mpc_2oo3"
+    dataset:
+      name: "Preore 20 min real inlet DO and temperature forcing across 4 closed loop control scenarios"
+      source: "10.5281/zenodo.5907365 (Preore inlet forcing interpolated via PCHIP to 1 min ticks)"
+      split: "Val 2020-08-11T22:00:00Z to 2020-08-25T16:00:00Z (19,801 ticks); Test 2020-08-25T16:20:00Z to 2020-09-08T10:20:00Z (19,801 ticks, 13.75 days)"
+      caveats:
+        - "Closed loop physics simulation only (is_closed_loop_control_simulation: true); NOT validated on live fish or physical oxygen valves."
+        - "PID and PID+FF grid search touched upper grid edges (kp 0.75, ki 0.14, ff_gain 0.85); wider tuning could tighten reactive tracking slightly further."
+        - "Nominal clean tracking RMSE is lower for industrial_pid_ff (0.3778 mg/L, 0 min below 8.5 mg/L) than fishstral_conformal_mpc (0.4012 mg/L, 189 min) and fishstral_mpc_2oo3 (0.4352 mg/L, 878 min)."
+        - "Sudden flow loss PLC override opens valve to 1.0 immediately (47 ticks including 2 tick hold), causing brief hyperoxia near 15.8 mg/L when inlet DO exceeds 12 mg/L."
+    seed: 42
+    key_metrics:
+      is_closed_loop_control_simulation: true
+      nominal_pid_lox_kg: 554.59
+      nominal_pid_ff_rmse_mg_l: 0.3778
+      nominal_mpc_1p_lox_savings_vs_pid_pct: 6.04
+      nominal_mpc_1p_warning_min_below_8_5: 189
+      nominal_mpc_1p_rmse_mg_l: 0.4012
+      nominal_mpc_2oo3_lox_savings_vs_pid_pct: 6.92
+      nominal_mpc_2oo3_valve_wear_reduction_pct: 7.72
+      nominal_mpc_2oo3_warning_min_below_8_5: 878
+      nominal_mpc_2oo3_rmse_mg_l: 0.4352
+      neg_fouling_mpc_2oo3_lox_savings_vs_pid_pct: 28.31
+      neg_fouling_mpc_2oo3_valve_wear_reduction_pct: 14.76
+      neg_fouling_drift_detected_tick: 6477
+      pos_fouling_pid_warning_min_below_8_5: 7725
+      pos_fouling_mpc_2oo3_warning_min_below_8_5: 864
+      pos_fouling_mpc_2oo3_lox_savings_vs_pid_pct: -25.6
+      pos_fouling_drift_detected_tick: 6685
+      flow_loss_plc_override_ticks: 47
+      mpc_mean_step_ms_nominal: 0.2987
+      mpc_p99_step_ms_nominal: 0.6087
+    verdict: "In deterministic simulation driven by real Preore test inlet forcing, Conformal MPC saves 6.04 pct (single probe) and 6.92 pct (2oo3) LOX versus tuned Industrial PID on clean sensors while cutting 2oo3 valve travel by 7.72 pct, trading slightly higher nominal RMSE (0.4012 and 0.4352 vs 0.3778 for PID+FF) and more minutes in 8.13 to 8.50 mg/L. Under minus 1.2 mg/L Probe A biofouling, 2oo3 isolates Probe A at tick 6,477 and saves 28.31 pct LOX; under plus 1.2 mg/L fouling, it isolates Probe A at tick 6,685 and cuts warning minutes below 8.5 mg/L by 88.8 pct (864 vs 7,725 min). Layer 1 PLC override reacts in 0 ticks during the 65 pct pump flow drop (47 override ticks)."
+    reproduction_command: ".venv/bin/python -m src.control.mpc_benchmark"
+    artifacts:
+      - src/control/raceway_plant.py
+      - src/control/mpc_benchmark.py
+      - results/mpc_benchmark_summary.json
+      - reports/mpc_benchmark.md
+      - reports/figures/mpc_vs_pid_benchmark.png
+      - tests/test_mpc_benchmark.py
+      - web/public/data/mpc_benchmark.json
+
+  - id: EXP-018
+    title: "Free public external aquaculture dataset validation and forensic audit"
+    track: cross_cutting
+    status: verified
+    model_versions:
+      timestral_5m: "mistralai/Timestral-5M (bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f)"
+      timestral_28m: "mistralai/Timestral-28M (49b26409ac87b5935539a5d8ffe7f397b720db47)"
+      baselines: "Persistence (P), direct AR OLS"
+    dataset:
+      name: "Five open CC BY 4.0 public aquaculture datasets audited; two real retained in external_validation.parquet"
+      source: "Mendeley 10.17632/b9v6tsg3fh.1 (real salmon), Zenodo 10.5281/zenodo.17278396 (real Cure4Aqua WP6), plus rejected Zenodo 10.5281/zenodo.19210095, Mendeley 10.17632/8s73jfvgr5.3, Mendeley 10.17632/3g2b4sh65m.1"
+      split: "Chronological 70/30 per series (n=1,737 origins Trial A, n=1,476 Trial B, n=54 Cure4Aqua WP6 93 d contiguous block)"
+      caveats:
+        - "Three of five public datasets failed forensic checks and are strictly excluded from data/external_validation.parquet (0 synthetic rows saved)."
+        - "Controlled land based tank DO swings are smaller than open sea cages; absolute MAE should not be compared directly to sea cage benchmarks."
+        - "During the unannounced end of trial oxygen ramp in salmon Trial B, every forecasting model trails persistence at 24 h and 80 pct interval coverage drops near 64 pct."
+        - "Single day tank level correlations between DO and feed intake are weak and insignificant (Trial A r 0.033 p 0.620; Trial B r minus 0.114 p 0.101)."
+    seed: 42
+    key_metrics:
+      datasets_audited: 5
+      datasets_real_usable: 2
+      datasets_rejected_synthetic_or_repeated: 3
+      parquet_real_rows: 13295
+      parquet_synthetic_rows: 0
+      manifest_entries: 7
+      cure4aqua_zero_outages_masked: 233
+      salmon_trial_a_1h_p_mae: 0.5241
+      salmon_trial_a_1h_t0_28m_mae: 0.3699
+      salmon_trial_a_12h_p_mae: 1.0386
+      salmon_trial_a_12h_t0_5m_mae: 0.6441
+      salmon_trial_b_1h_p_mae: 0.651
+      salmon_trial_b_1h_t0_28m_mae: 0.4967
+      salmon_trial_b_6h_p_mae: 1.3797
+      salmon_trial_b_6h_t0_28m_mae: 0.9297
+      salmon_trial_b_24h_p_mae: 3.2309
+      salmon_trial_b_24h_t0_5m_mae: 3.6105
+      cure4aqua_1d_p_mae: 1.037
+      cure4aqua_1d_t1_5m_mae: 0.9139
+      cure4aqua_3d_p_mae: 1.2222
+      cure4aqua_3d_t0_5m_mae: 0.9602
+      salmon_trial_a_rel_feed_95_vs_50_pct: 12.36
+      salmon_trial_b_rel_feed_95_vs_50_pct: 8.89
+      salmon_pooled_ols_slope_pct_bw_per_mg_l: 0.018165
+      salmon_pooled_ols_p_value: 0.001152
+      zenodo_19210095_turbidity_rule_accuracy: 1.0
+    verdict: "Forensic auditing caught and excluded 3 invalid public datasets (Zenodo 19210095 synthetic rule labeled with 100 pct turbidity label accuracy, Mendeley 8s73jfvgr5 v3 with 6 repeated tuples across 43,498 rows, and Mendeley 3g2b4sh65m v1 interpolated monthly constants). On the 2 real external archives (13,295 rows, 0 synthetic), zero shot Timestral beats persistence cleanly at 1 to 12 h on Salmon Trials A and B and 1 to 3 d on Cure4Aqua WP6, while honestly trailing persistence at 24 h during Trial B's unannounced ramp. Across 18 salmon tank trials, higher DO raises relative feed intake (+12.36 pct Trial A, +8.89 pct Trial B, pooled OLS slope +0.0182 pct bw/day per mg/L, p 0.00115)."
+    reproduction_command: "HF_HUB_OFFLINE=1 .venv/bin/python -m src.eval.external_validation"
+    artifacts:
+      - src/data/acquire_external_validation.py
+      - src/eval/external_validation.py
+      - data/external_manifest.csv
+      - data/external_validation.parquet
+      - results/external_validation_summary.json
+      - reports/external_validation.md
+      - reports/figures/external_validation.png
+      - tests/test_external_validation.py
+      - web/public/data/external_validation.json

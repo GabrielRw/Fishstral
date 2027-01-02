@@ -28,6 +28,7 @@ from src.eval.metrics import (
 )
 from src.eval.multi_dataset import build_boundaries_from_trout_config
 from src.eval.splits import assign_split, split_boundaries_from_config, split_boundaries_to_dict
+from src.safety.modbus_map import export_register_map_dict
 
 GIFAS_MODELS_EXPORT: tuple[str, ...] = (
     "P",
@@ -805,8 +806,73 @@ def _build_safety_supervisor_payload(results_dir: Path, exported_utc: str) -> di
         "incident_count": len(incidents),
         "iot_ops_ablation": ablation,
         "plc_interlock_verification": plc_verification or None,
+        "modbus_map": export_register_map_dict(),
         "production_readiness_gaps": summary.get("production_readiness_gaps") or [],
     }
+
+
+def _build_virtual_probe_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    """Bundle EXP-016 virtual third probe summary, 20/20 PLC verification, and Modbus map."""
+    vp_path = results_dir / "virtual_probe_summary.json"
+    if not vp_path.exists():
+        return {
+            "status": "not_available",
+            "message": "Virtual probe summary not yet generated.",
+        }
+    vp = _load_json(vp_path)
+    if vp.get("is_offline_replay") is not True:
+        raise ValueError("virtual_probe_summary.json must declare is_offline_replay: true")
+    if vp.get("is_injected_drift_eval") is not True:
+        raise ValueError("virtual_probe_summary.json must declare is_injected_drift_eval: true")
+
+    plc = _load_json(results_dir / "plc_interlock_verification.json")
+    if plc and plc.get("is_offline_hardware_emulation") is not True:
+        raise ValueError(
+            "plc_interlock_verification.json must declare is_offline_hardware_emulation: true"
+        )
+
+    payload = dict(vp)
+    payload["status"] = "ok"
+    payload["exported_utc"] = exported_utc
+    payload["plc_interlock_verification"] = plc or None
+    payload["modbus_map"] = export_register_map_dict()
+    return payload
+
+
+def _build_mpc_benchmark_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    """Bundle EXP-017 closed loop PID vs Fishstral Conformal MPC simulation summary."""
+    mpc_path = results_dir / "mpc_benchmark_summary.json"
+    if not mpc_path.exists():
+        return {
+            "status": "not_available",
+            "message": "MPC benchmark summary not yet generated.",
+        }
+    mpc = _load_json(mpc_path)
+    if mpc.get("is_closed_loop_control_simulation") is not True:
+        raise ValueError(
+            "mpc_benchmark_summary.json must declare is_closed_loop_control_simulation: true"
+        )
+    payload = dict(mpc)
+    payload["status"] = "ok"
+    payload["exported_utc"] = exported_utc
+    return payload
+
+
+def _build_external_validation_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
+    """Bundle EXP-018 free public external dataset validation and forensic audit summary."""
+    ext_path = results_dir / "external_validation_summary.json"
+    if not ext_path.exists():
+        return {
+            "status": "not_available",
+            "message": "External validation summary not yet generated.",
+        }
+    ext = _load_json(ext_path)
+    if ext.get("parquet_synthetic_rows", 0) != 0:
+        raise ValueError("external_validation_summary.json must have parquet_synthetic_rows == 0")
+    payload = dict(ext)
+    payload["status"] = "ok"
+    payload["exported_utc"] = exported_utc
+    return payload
 
 
 def _build_yolo_v2_payload(results_dir: Path, exported_utc: str) -> dict[str, Any]:
@@ -934,6 +1000,8 @@ def _build_provenance_payload(
         "continuous_video_manifest": groups.get("continuous_video", []),
         "iot_raw_ops_manifest_count": counts.get("iot_raw_ops", 0),
         "iot_raw_ops_manifest": groups.get("iot_raw_ops", []),
+        "external_validation_manifest_count": counts.get("external_validation", 0),
+        "external_validation_manifest": groups.get("external_validation", []),
         "all_manifest_entries": combined,
         "total_manifest_entries": len(combined),
         "benchmark_config": {
@@ -1126,6 +1194,7 @@ def export_web_data(
     continuous_video_manifest_path: Path | None = Path("data/continuous_video_manifest.csv"),
     vision_expanded_manifest_path: Path | None = Path("data/vision_expanded_manifest.csv"),
     iot_raw_manifest_path: Path | None = Path("data/iot_raw_manifest.csv"),
+    external_manifest_path: Path | None = Path("data/external_manifest.csv"),
     allow_synthetic: bool = False,
 ) -> dict[str, Any]:
     """Export Dual Track JSON bundles, camera outputs, protocol, provenance, and all report figures."""
@@ -1162,6 +1231,8 @@ def export_web_data(
         manifest_paths["vision_expanded"] = vision_expanded_manifest_path
     if iot_raw_manifest_path is not None and iot_raw_manifest_path.exists():
         manifest_paths["iot_raw_ops"] = iot_raw_manifest_path
+    if external_manifest_path is not None and external_manifest_path.exists():
+        manifest_paths["external_validation"] = external_manifest_path
 
     provenance_payload = _build_provenance_payload(
         manifest_paths=manifest_paths,
@@ -1541,6 +1612,9 @@ def export_web_data(
     conformal_trigger_payload = _build_conformal_trigger_payload(results_dir, exported_utc)
     yolo_v2_payload = _build_yolo_v2_payload(results_dir, exported_utc)
     safety_supervisor_payload = _build_safety_supervisor_payload(results_dir, exported_utc)
+    virtual_probe_payload = _build_virtual_probe_payload(results_dir, exported_utc)
+    mpc_benchmark_payload = _build_mpc_benchmark_payload(results_dir, exported_utc)
+    external_validation_payload = _build_external_validation_payload(results_dir, exported_utc)
 
     _write_json(out_data / "datasets.json", datasets_payload)
     _write_json(out_data / "pilot_protocol.json", pilot_payload)
@@ -1550,6 +1624,9 @@ def export_web_data(
     _write_json(out_data / "conformal_trigger.json", conformal_trigger_payload)
     _write_json(out_data / "yolo_v2.json", yolo_v2_payload)
     _write_json(out_data / "safety_supervisor.json", safety_supervisor_payload)
+    _write_json(out_data / "virtual_probe.json", virtual_probe_payload)
+    _write_json(out_data / "mpc_benchmark.json", mpc_benchmark_payload)
+    _write_json(out_data / "external_validation.json", external_validation_payload)
 
     return {
         "datasets": [d["id"] for d in dataset_index],
@@ -1567,6 +1644,9 @@ def export_web_data(
             "conformal_trigger.json",
             "yolo_v2.json",
             "safety_supervisor.json",
+            "virtual_probe.json",
+            "mpc_benchmark.json",
+            "external_validation.json",
         ],
     }
 
@@ -1593,6 +1673,9 @@ def main() -> None:
         "--vision-expanded-manifest", type=Path, default=Path("data/vision_expanded_manifest.csv")
     )
     parser.add_argument("--iot-raw-manifest", type=Path, default=Path("data/iot_raw_manifest.csv"))
+    parser.add_argument(
+        "--external-manifest", type=Path, default=Path("data/external_manifest.csv")
+    )
     parser.add_argument("--config", type=Path, default=Path("configs/benchmark.yaml"))
     parser.add_argument("--out-data", type=Path, default=Path("web/public/data"))
     parser.add_argument("--out-figures", type=Path, default=Path("web/public/figures"))
@@ -1616,6 +1699,7 @@ def main() -> None:
         continuous_video_manifest_path=args.continuous_video_manifest,
         vision_expanded_manifest_path=args.vision_expanded_manifest,
         iot_raw_manifest_path=args.iot_raw_manifest,
+        external_manifest_path=args.external_manifest,
         config_path=args.config,
         out_data=args.out_data,
         out_figures=args.out_figures,

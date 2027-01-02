@@ -9,16 +9,19 @@ import type {
   DatasetsIndex,
   EarlyWarningBlock,
   EarlyWarningThresholdGroup,
+  ExternalValidationData,
   FishstralBundle,
   ForecastData,
   ForecastPoint,
   MetricRow,
   MetricsData,
+  MpcBenchmarkData,
   PilotProtocolData,
   ProvenanceData,
   SummaryData,
   TimestralOpsData,
   Track2CameraData,
+  VirtualProbeData,
   VisionData,
   WeeklyDeltaPoint,
   SafetySupervisorData,
@@ -107,6 +110,24 @@ function normalizeSafetySupervisor(
 ): SafetySupervisorData | null {
   if (!raw || isPending(raw)) return null;
   return raw as unknown as SafetySupervisorData;
+}
+
+function normalizeVirtualProbe(raw: Record<string, unknown> | null): VirtualProbeData | null {
+  if (!raw || isPending(raw)) return null;
+  return raw as unknown as VirtualProbeData;
+}
+
+function normalizeMpcBenchmark(raw: Record<string, unknown> | null): MpcBenchmarkData | null {
+  if (!raw || isPending(raw)) return null;
+  if (!raw.metrics || typeof raw.metrics !== 'object') return null;
+  return raw as unknown as MpcBenchmarkData;
+}
+
+function normalizeExternalValidation(
+  raw: Record<string, unknown> | null
+): ExternalValidationData | null {
+  if (!raw || isPending(raw)) return null;
+  return raw as unknown as ExternalValidationData;
 }
 
 function normalizeYoloV2(raw: Record<string, unknown> | null): YoloV2Data | null {
@@ -375,6 +396,9 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
   const highfreqManifest = Array.isArray(raw.highfreq_manifest) ? raw.highfreq_manifest : [];
   const feedingManifest = Array.isArray(raw.feeding_manifest) ? raw.feeding_manifest : [];
   const iotRawOpsManifest = Array.isArray(raw.iot_raw_ops_manifest) ? raw.iot_raw_ops_manifest : [];
+  const externalManifest = Array.isArray(raw.external_validation_manifest)
+    ? raw.external_validation_manifest
+    : [];
   const continuousManifest = Array.isArray(raw.continuous_video_manifest)
     ? raw.continuous_video_manifest
     : [];
@@ -388,7 +412,8 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
     highfreqManifest.length +
     feedingManifest.length +
     continuousManifest.length +
-    iotRawOpsManifest.length;
+    iotRawOpsManifest.length +
+    externalManifest.length;
 
   return {
     exported_utc: raw.exported_utc ? String(raw.exported_utc) : undefined,
@@ -419,6 +444,11 @@ function normalizeProvenance(raw: Record<string, unknown> | null): ProvenanceDat
       raw.iot_raw_ops_manifest_count ?? iotRawOpsManifest.length
     ),
     iot_raw_ops_manifest: iotRawOpsManifest as ProvenanceData['iot_raw_ops_manifest'],
+    external_validation_manifest_count: Number(
+      raw.external_validation_manifest_count ?? externalManifest.length
+    ),
+    external_validation_manifest:
+      externalManifest as ProvenanceData['external_validation_manifest'],
     all_manifest_entries: allEntries as ProvenanceData['all_manifest_entries'],
     total_manifest_entries: Number(
       raw.total_manifest_entries ?? (allEntries ? allEntries.length : fallbackTotal)
@@ -455,6 +485,9 @@ export function useFishstralData(): FishstralBundle {
   const [conformalTrigger, setConformalTrigger] = useState<ConformalTriggerData | null>(null);
   const [yoloV2, setYoloV2] = useState<YoloV2Data | null>(null);
   const [safetySupervisor, setSafetySupervisor] = useState<SafetySupervisorData | null>(null);
+  const [virtualProbe, setVirtualProbe] = useState<VirtualProbeData | null>(null);
+  const [mpcBenchmark, setMpcBenchmark] = useState<MpcBenchmarkData | null>(null);
+  const [externalValidation, setExternalValidation] = useState<ExternalValidationData | null>(null);
   const [pilotProtocol, setPilotProtocol] = useState<PilotProtocolData | null>(null);
   const [vision, setVision] = useState<VisionData | null>(null);
   const [provenance, setProvenance] = useState<ProvenanceData | null>(null);
@@ -532,6 +565,9 @@ export function useFishstralData(): FishstralBundle {
             '/api/conformal-trigger',
             '/api/yolo-v2',
             '/api/safety-supervisor',
+            '/api/virtual-probe',
+            '/api/mpc-benchmark',
+            '/api/external-validation',
             '/api/pilot-protocol',
             '/api/vision',
             '/api/provenance',
@@ -544,6 +580,9 @@ export function useFishstralData(): FishstralBundle {
             '/data/conformal_trigger.json',
             '/data/yolo_v2.json',
             '/data/safety_supervisor.json',
+            '/data/virtual_probe.json',
+            '/data/mpc_benchmark.json',
+            '/data/external_validation.json',
             '/data/pilot_protocol.json',
             '/data/vision.json',
             '/data/provenance.json',
@@ -557,6 +596,9 @@ export function useFishstralData(): FishstralBundle {
         rawConformal,
         rawYoloV2,
         rawSafety,
+        rawVirtualProbe,
+        rawMpc,
+        rawExternal,
         rawPilot,
         rawVision,
         rawProvenance,
@@ -569,9 +611,12 @@ export function useFishstralData(): FishstralBundle {
         fetchJsonSafe(globalUrls[4], 4000),
         fetchJsonSafe(globalUrls[5], 3500),
         fetchJsonSafe(globalUrls[6], 4000),
-        fetchJsonSafe(globalUrls[7], 2500),
+        fetchJsonSafe(globalUrls[7], 3500),
         fetchJsonSafe(globalUrls[8], 3500),
         fetchJsonSafe(globalUrls[9], 3500),
+        fetchJsonSafe(globalUrls[10], 2500),
+        fetchJsonSafe(globalUrls[11], 3500),
+        fetchJsonSafe(globalUrls[12], 3500),
         fetchDatasetSlice(activeDatasetId, live),
       ]);
 
@@ -584,6 +629,9 @@ export function useFishstralData(): FishstralBundle {
       const normConformal = normalizeConformalTrigger(rawConformal);
       const normYoloV2 = normalizeYoloV2(rawYoloV2);
       const normSafety = normalizeSafetySupervisor(rawSafety);
+      const normVirtualProbe = normalizeVirtualProbe(rawVirtualProbe);
+      const normMpc = normalizeMpcBenchmark(rawMpc);
+      const normExternal = normalizeExternalValidation(rawExternal);
       const normPilot = normalizePilotProtocol(rawPilot);
       const normVision = normalizeVision(rawVision);
       const normProvenance = normalizeProvenance(rawProvenance);
@@ -609,6 +657,9 @@ export function useFishstralData(): FishstralBundle {
           normConformal ||
           normYoloV2 ||
           normSafety ||
+          normVirtualProbe ||
+          normMpc ||
+          normExternal ||
           normVision ||
           normProvenance
       );
@@ -620,6 +671,9 @@ export function useFishstralData(): FishstralBundle {
       setConformalTrigger(normConformal);
       setYoloV2(normYoloV2);
       setSafetySupervisor(normSafety);
+      setVirtualProbe(normVirtualProbe);
+      setMpcBenchmark(normMpc);
+      setExternalValidation(normExternal);
       setPilotProtocol(normPilot);
       setVision(normVision);
       setProvenance(normProvenance);
@@ -689,6 +743,9 @@ export function useFishstralData(): FishstralBundle {
     conformalTrigger,
     yoloV2,
     safetySupervisor,
+    virtualProbe,
+    mpcBenchmark,
+    externalValidation,
     pilotProtocol,
     summary: activeSlice.summary,
     metrics: activeSlice.metrics,

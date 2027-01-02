@@ -34,6 +34,7 @@ ALLOWED_STATUSES = {
     "offline_retrospective",
     "offline_fault_injection",
     "offline_hardware_emulation",
+    "offline_control_simulation",
     "superseded",
 }
 ID_PATTERN = re.compile(r"^EXP-\d{3}$")

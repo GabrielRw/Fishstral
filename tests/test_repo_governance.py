@@ -45,7 +45,7 @@ def test_experiment_registry_is_valid_and_complete() -> None:
 
     data = yaml.safe_load((ROOT / "experiments" / "registry.yaml").read_text(encoding="utf-8"))
     ids = [entry["id"] for entry in data["experiments"]]
-    assert ids == [f"EXP-{i:03d}" for i in range(1, 16)]
+    assert ids == [f"EXP-{i:03d}" for i in range(1, 19)]
 
 
 def test_required_governance_files_exist() -> None:
