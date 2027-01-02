@@ -700,7 +700,7 @@ export default function App() {
                   Explore Track 1 replay, Track 2 camera lab, data audit, and pilot protocol.
                 </h3>
                 <p className="text-[13px] text-[var(--ink-secondary)]">
-                  Enable Advanced mode for all 5 datasets, split CQR trigger Pareto frontier, UFFIA feeding appetite, BoostCompTrack 40 s tracking, multi source YOLOv8n v2, 708 entry provenance manifest, and the Dual Track French trout pilot.
+                  Enable Advanced mode for all 5 datasets, split CQR trigger Pareto frontier, virtual third probe, Conformal MPC vs PID simulation, external validation audit, UFFIA feeding appetite, BoostCompTrack 40 s tracking, multi source YOLOv8n v2, 715 entry provenance manifest, and the Dual Track French trout pilot.
                 </p>
               </div>
               <Button
@@ -777,6 +777,9 @@ export default function App() {
               conformalTrigger={data.conformalTrigger}
               yoloV2={data.yoloV2}
               safetySupervisor={data.safetySupervisor}
+              virtualProbe={data.virtualProbe}
+              mpcBenchmark={data.mpcBenchmark}
+              externalValidation={data.externalValidation}
               pilotProtocol={data.pilotProtocol}
               summary={data.summary}
               metrics={data.metrics}

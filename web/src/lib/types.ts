@@ -10,7 +10,8 @@ export type ManifestGroupKey =
   | 'highfreq'
   | 'feeding'
   | 'continuous_video'
-  | 'iot_raw_ops';
+  | 'iot_raw_ops'
+  | 'external_validation';
 
 export interface DatasetOverlapAudit {
   royer_is_strict_subset_of_preore_c1?: boolean;
@@ -822,6 +823,8 @@ export interface ProvenanceData {
   continuous_video_manifest: ManifestEntry[];
   iot_raw_ops_manifest_count?: number;
   iot_raw_ops_manifest?: ManifestEntry[];
+  external_validation_manifest_count?: number;
+  external_validation_manifest?: ManifestEntry[];
   all_manifest_entries?: ManifestEntry[];
   total_manifest_entries?: number;
   benchmark_config: {
@@ -1489,7 +1492,242 @@ export interface SafetySupervisorData {
     verdict_text?: string;
   };
   plc_interlock_verification?: PlcInterlockVerification | null;
+  modbus_map?: ModbusMapData | null;
   production_readiness_gaps?: ProductionReadinessGap[];
+}
+
+export interface ModbusRegisterSpec {
+  address: number;
+  name: string;
+  iec_address: string;
+  data_type: string;
+  scale: number;
+  unit: string;
+  access: string;
+  description: string;
+}
+
+export interface ModbusMapData {
+  standard?: string;
+  stdlib_only?: boolean;
+  is_offline_hardware_emulation?: boolean;
+  rs485_probe_profile?: {
+    reference_sensor?: string;
+    protocol?: string;
+    default_serial?: string;
+    invalid_int16_sentinel?: number;
+  };
+  input_registers?: ModbusRegisterSpec[];
+  holding_registers?: ModbusRegisterSpec[];
+  coils?: ModbusRegisterSpec[];
+}
+
+export interface VirtualProbeGainAblationRow {
+  setting: string;
+  q_proc: number;
+  r_meas: number;
+  mean_kalman_gain: number;
+  clean_test_mae_mg_l: number;
+  clean_test_rmse_mg_l: number;
+  ramp_1_0_mg_l_pass_through_mg_l: number;
+  drift_preserved_pct: number;
+}
+
+export interface VirtualProbeDriftProfile {
+  profile: string;
+  kind: string;
+  target_amplitude_mg_l: number;
+  duration_days: number;
+  directional_cusum_detected: boolean;
+  directional_time_to_detect_hours: number | null;
+  directional_drift_at_detect_mg_l: number | null;
+  symmetric_cusum_detected: boolean;
+  fixed_threshold_low_7_0_ticks: number;
+  fixed_threshold_low_7_0_delta_vs_clean: number;
+  fixed_threshold_high_14_0_ticks: number;
+  fixed_high_14_0_detected: boolean;
+}
+
+export interface VirtualProbeData {
+  status?: string;
+  experiment?: string;
+  name?: string;
+  is_offline_replay?: boolean;
+  is_injected_drift_eval?: boolean;
+  exported_utc?: string;
+  validation_metrics?: {
+    n_rows?: number;
+    ekf_mae_mg_l?: number;
+    ekf_rmse_mg_l?: number;
+    residual_bias_mg_l?: number;
+    mean_kalman_gain?: number;
+    false_drift_alarm_episodes?: number;
+  };
+  clean_preore_test_metrics?: {
+    n_rows?: number;
+    ekf_mae_mg_l?: number;
+    ekf_rmse_mg_l?: number;
+    residual_bias_mg_l?: number;
+    residual_median_mg_l?: number;
+    mean_kalman_gain?: number;
+    clean_positive_drift_alarm_episodes?: number;
+    clean_negative_drift_alarm_episodes?: number;
+    clean_total_drift_alarm_episodes_directional?: number;
+    regime_shift_note?: string;
+  };
+  causal_invariance?: {
+    passed?: boolean;
+    max_state_diff?: number;
+  };
+  ekf_gain_ablation?: VirtualProbeGainAblationRow[];
+  injected_drift_evaluation?: {
+    is_injected_drift_eval?: boolean;
+    clean_baseline_low_7_0_ticks?: number;
+    clean_baseline_high_14_0_ticks?: number;
+    n_profiles?: number;
+    directional_cusum_recall?: number;
+    directional_cusum_detected_count?: number;
+    directional_negative_recall?: number;
+    directional_positive_recall?: number;
+    symmetric_cusum_recall?: number;
+    symmetric_cusum_detected_count?: number;
+    fixed_high_14_0_positive_recall?: number;
+    profiles?: VirtualProbeDriftProfile[];
+  };
+  preore_test_drops_audit?: {
+    n_episodes_below_7_0?: number;
+    n_ticks_below_7_0?: number;
+    separates_probe_lift_from_pump_failure?: boolean;
+    honest_conclusion?: string;
+  };
+  royer_biomass_check?: {
+    is_independent_farm?: boolean;
+    mae_delta_with_minus_without_mg_l?: number;
+    interpretation?: string;
+  };
+  plc_interlock_verification?: PlcInterlockVerification | null;
+  modbus_map?: ModbusMapData | null;
+  figure_path?: string;
+}
+
+export interface MpcControllerMetrics {
+  total_lox_kg: number;
+  lox_savings_vs_pid_pct: number;
+  valve_total_variation: number;
+  valve_wear_reduction_vs_pid_pct: number;
+  hypoxia_min_below_7_0: number;
+  warning_min_below_8_5: number;
+  min_do_mg_l: number;
+  mean_do_mg_l: number;
+  tracking_rmse_mg_l: number;
+  drift_detected_tick: number | null;
+  faulted_probe: string | null;
+  plc_override_ticks: number;
+  mean_step_ms: number;
+  p99_step_ms: number;
+}
+
+export interface MpcScenarioSpec {
+  name: string;
+  description: string;
+  probe_a_drift_mg_l: number;
+  flow_drop_fraction: number;
+  flow_drop_duration_min: number;
+}
+
+export interface MpcBenchmarkData {
+  status?: string;
+  experiment_id?: string;
+  is_closed_loop_control_simulation?: boolean;
+  seed?: number;
+  exported_utc?: string;
+  validation_calibration?: {
+    conformal?: {
+      n_calibration_origins?: number;
+      alpha?: number;
+      q_10min_mg_l?: number;
+      q_30min_mg_l?: number;
+      q_60min_mg_l?: number;
+    };
+    cusum?: {
+      val_clean_rmse_mg_l?: number;
+      val_max_clean_cusum?: number;
+      selected_threshold_mg_l?: number;
+    };
+  };
+  scenarios?: MpcScenarioSpec[];
+  metrics?: Record<string, Record<string, MpcControllerMetrics>>;
+}
+
+export interface ExternalForecastModelMetrics {
+  n_origins?: number;
+  mae?: number;
+  mae_ci95_low?: number;
+  mae_ci95_high?: number;
+  rmse?: number;
+  delta_mae_P_minus_model?: number;
+  delta_ci95_low?: number;
+  delta_ci95_high?: number;
+  coverage_80_pct?: number;
+  mean_width_80?: number;
+}
+
+export interface ExternalForecastSuite {
+  suite_name?: string;
+  freq?: string;
+  horizons_steps?: number[];
+  n_series?: number;
+  metrics_by_horizon?: Record<string, Record<string, ExternalForecastModelMetrics>>;
+}
+
+export interface ExternalValidationData {
+  status?: string;
+  experiment_id?: string;
+  exported_utc?: string;
+  parquet_real_rows?: number;
+  parquet_synthetic_rows?: number;
+  datasets_audited?: Record<
+    string,
+    {
+      dataset_id?: string;
+      doi?: string;
+      license?: string;
+      verdict?: string;
+      included_in_real_parquet?: boolean;
+      total_real_hourly_rows?: number;
+      total_real_rows?: number;
+      n_rows?: number;
+      unique_4sensor_tuples?: number;
+      note?: string;
+      circularity_proof?: {
+        turbidity_only_rule_accuracy?: number;
+        note?: string;
+      };
+    }
+  >;
+  salmon_do_vs_feed_intake?: {
+    trial_contrasts?: Record<
+      string,
+      {
+        feed_intake_95_vs_50_pct_change?: number;
+        rel_feed_95_vs_50_pct_change?: number;
+        spearman_rho_do_vs_rel_feed?: number;
+        spearman_p_do_vs_rel_feed?: number;
+        welch_p_rel_feed_95_vs_50?: number;
+      }
+    >;
+    pooled_fixed_effect_ols?: {
+      n_tank_trials?: number;
+      slope_pct_bw_day_per_mg_l_do?: number;
+      se_slope?: number;
+      t_stat?: number;
+      p_value?: number;
+      implied_delta_for_4_mg_l_drop?: number;
+    };
+    interpretation?: string;
+  };
+  causal_forecast_suites?: Record<string, ExternalForecastSuite>;
+  honest_caveats?: string[];
 }
 
 export interface FishstralBundle {
@@ -1507,6 +1745,9 @@ export interface FishstralBundle {
   conformalTrigger: ConformalTriggerData | null;
   yoloV2: YoloV2Data | null;
   safetySupervisor: SafetySupervisorData | null;
+  virtualProbe: VirtualProbeData | null;
+  mpcBenchmark: MpcBenchmarkData | null;
+  externalValidation: ExternalValidationData | null;
   pilotProtocol: PilotProtocolData | null;
   summary: SummaryData | null;
   metrics: MetricsData | null;

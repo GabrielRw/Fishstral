@@ -36,9 +36,9 @@ Fishstral separates what water quality probes forecast best from what cameras de
 
 Why Fishstral pivoted away from using fish depth to reduce routine 1 hour oxygen MAE: on the GIFAS marine salmon archive, adding sonar depth shifted 1 hour MAE by only `+0.0184 pct_sat` (`Timestral 5M`, inconclusive) and `+0.0169 pct_sat` (`Timestral 28M`, inconclusive), suffered `37.9` percent day versus night missingness, and missed abrupt `3+ mg/L` operational shocks that strike trout raceways.
 
-## Data Sources and Provenance (8 Manifests, 708 Entries)
+## Data Sources and Provenance (9 Manifests, 715 Entries)
 
-All archives are kept strictly separated by domain. Raw downloads remain inside gitignored `data/raw/` with MD5 and SHA256 hashes recorded across eight manifests totaling `708` entries (`web/public/data/provenance.json`):
+All archives are kept strictly separated by domain. Raw downloads remain inside gitignored `data/raw/` with MD5 and SHA256 hashes recorded across nine manifests totaling `715` entries (`web/public/data/provenance.json`):
 
 * **Preore 20 min raceway (`PREORE_20M`, `highfreq` plus `trout` manifests)**: Preore Campaign 3 (Zenodo `10.5281/zenodo.5907365`, license `cc-by-4.0`), `4,954` contiguous 20 minute ticks (`mg/L`), industrial optical probe. Higher resolution source behind the Campaign 3 slice of hourly Preore (not an independent farm relative to hourly Preore). Exit `NO3` drifted up to `3,994.88 mg/L` and is strictly excluded.
 * **Oman low cost IoT 5 min pond (`OMAN_IOT_5M`, `highfreq` manifest, 5 entries)**: Nile tilapia segment S3 (`10.3390/s26134242`, license `cc-by-4.0`), `515` contiguous 5 minute windows (`mg/L`, `42.92` hours), analog galvanic probe (`MAD sigma 0.583 mg/L`, `4.9x` Preore). Operational flag columns are identically zero and excluded.
@@ -48,6 +48,7 @@ All archives are kept strictly separated by domain. Raw downloads remain inside 
 * **Royer and Pastres subset (`trout` manifest)**: **Strict 696 hour subset of Preore Campaign 1** (`10.5281/zenodo.7309038`, exact UTC match after CEST to UTC conversion, `0.0 mg/L` outlet and inlet oxygen difference, `3.55e-15 C` temperature difference), augmented with daily `VAKI_WEIGHT_g` and `LEO_BIOMASS_kg`. Royer is **not an independent farm**.
 * **UFFIA feeding demo clips (`feeding` manifest, 6 entries)**: Four labeled overhead tank clips (`None`, `Weak`, `Medium`, `Strong`) from `FishMaster93/UFFIA_demopage`, standalone camera benchmark never paired with sensor logs.
 * **BoostCompTrack continuous 40 s clip (`continuous_video` manifest, 1 entry)**, **annotated frames (`vision` manifest, 86 entries)**, and **expanded multi source detector frames (`vision_expanded` manifest, 524 entries)**: Standalone underwater camera tracking and cross camera detection (`10.5281/zenodo.16880877` plus Mendeley Healthy and Loser Salmon `10.17632/rvrt4zs969.1`, license `cc-by-4.0`), never paired with GIFAS or trout logs.
+* **External public aquaculture validation (`external_validation` manifest, 7 entries)**: Five open CC BY 4.0 datasets audited in `EXP-018`. Two real archives (`Mendeley b9v6tsg3fh` Atlantic salmon Trials A and B, `12,087` hourly rows; `Zenodo 17278396` Cure4Aqua WP6, `1,208` tank dates with `233` zero outages masked) were saved in `data/external_validation.parquet` (`13,295` real rows, `0` synthetic). Three invalid datasets (`Zenodo 19210095`, `Mendeley 8s73jfvgr5 v3`, `Mendeley 3g2b4sh65m v1`) were forensically rejected and excluded.
 
 ## Track 1: Sensor First Short Horizon Oxygen Control
 
@@ -80,6 +81,43 @@ Early warning and **offline proactive aeration trigger replay (`is_offline_repla
 * **Split CQR and proactive trigger Pareto frontier (`EXP-011`, `reports/conformal_trigger.md`)**: Fitted strictly on embargoed validation (`990` origins, `105` rows dropped, zero test overlap), zero shot `T1_28M_CQR` tightens `80%` and `90%` widths by `5.3%` and `4.5%` and reaches **`57.7%` preemption at `0.73 FA/day`** (`alpha=0.370`) and **`69.2%` at `1.24 FA/day`** (`alpha=0.320`, `53.3 min` mean lead, `320 min` avoided exposure). Pure zero shot `T1_28M` (`0.3457` mean test MAE) beats the `val` weighted `AquaPatch` blend (`0.3635`) on untouched test because `AquaPatch` used `val` for early stopping.
 * **Abrupt shock limit**: Severe daytime operational shocks below `7.0 mg/L` scored **`0.0%` pre onset recall** across every model even at 20 minute cadence (0 of 6 episodes on Preore 20 min; 0 of 7 on hourly Preore and Royer).
 
+## Industrial Parity (`v0.5.0`): Virtual Third Probe, Conformal MPC, and External Validation
+
+### Comparison to industrial aquaculture systems
+
+| Capability | OxyGuard, Pentair, Innovasea | AKVA Observe, Aquabyte, ReelData | Fishstral (`v0.5.0`, open source) |
+| --- | --- | --- | --- |
+| Primary focus | Certified dissolved oxygen probes, PID valve loops, and hardware alarms | Commercial cameras for feeding, biomass, welfare, and sea lice | Unified open stack combining Track 1 oxygen control, Track 2 cameras, and strict safety audits |
+| Sensor drift and redundancy | Dual probes, manual calibration, and fixed threshold alarms | Not designed for outlet DO mass balance drift checks | Anchored EKF virtual third probe (`EXP-016`), `2oo3_hybrid` PLC emulator (`EXP-015`), and OpenPLC / Modbus RTU map |
+| Oxygen control logic | Fixed threshold relay or tuned `PID` / `PID+FF` control | Not a DO valve controller | Conformal lookahead MPC benchmarked head to head against `PID` and `PID+FF` in simulation (`EXP-017`) |
+| Camera feeding and tracking | Usually sold separately or absent | Proprietary cloud models trained on large private fleets | Open CPU/edge `UFFIA` feeding classifier (`91.7%` acc) and `YOLOv8n v2` plus `ByteTrack` |
+| Transparency and validation | Closed firmware and vendor claims | Private internal datasets | Reproducible benchmarks, `18` registered experiments, forensic rejection of `3` synthetic public datasets (`EXP-018`) |
+| Live farm certification | Production certified on commercial farms | Production deployed on commercial farms | Research prototype requiring physical `1 s` PLC switches, dual co located optical probes, and a `90` day shadow trial |
+
+### Virtual Third Probe, 2oo3 Hybrid PLC, and Modbus RTU Map (`EXP-016`, `EXP-015`)
+
+**In plain language:** If a single oxygen probe gets coated with slime (biofouling) and slowly reads too high, a normal farm alarm stays quiet even as real oxygen drops. We built a math based backup reading ("virtual third probe") using inlet oxygen, water temperature, and physical gas solubility rules so Fishstral notices when a probe slowly drifts apart from physics. We also upgraded our pure Python PLC interlock simulator so it can vote two physical probes against the virtual probe (`2oo3_hybrid`) and speak the standard Modbus RTU register language used by farm controllers. The honest catch is that on a single probe archive, a dirty morning probe lift and a sudden pump stoppage look the same in the math, so real farms still need two physical probes side by side plus a hardwired flow switch.
+
+* Anchored physics EKF (`src/safety/virtual_probe.py`, [reports/virtual_probe.md](reports/virtual_probe.md)): keeps mean Kalman gain at `0.0005` so **`99.5%`** of a slow `+1.0 mg/L` 7 day biofouling ramp survives in the innovation residual (versus **`13.2%`** for an unanchored Kalman filter), passing causal invariance (`max_state_diff = 0.0`).
+* Clean Preore accuracy: validation MAE **`0.4608 mg/L`** (`0` false drift episodes), clean test MAE **`1.0481 mg/L`** (`0` positive, `2` negative episodes reflecting a real late summer shift). Under controlled drift injection (`is_injected_drift_eval: true`), directional CUSUM catches **`7/10`** profiles (`5/5` negative, `2/5` positive) versus **`1/5`** for a fixed `> 14.0 mg/L` alarm.
+* Hybrid PLC and Modbus map (`src/safety/plc_interlock.py`, `src/safety/modbus_map.py`, `is_offline_hardware_emulation: true`): passes **`20/20`** deterministic scenarios (`14` baseline plus `6` `2oo3_hybrid` and `1oo2_virtual_audit`) at `0` tick delay with zero AI gating (`0.001153 ms/tick` mean, `0.001375 ms/tick` p99).
+* Honest caveats: all `6` Preore test drops below `7.0 mg/L` show large negative residuals (`-4.50` to `-6.27 mg/L`), yet single probe residuals cannot separate morning probe lifts from pump failures. Royer (`696 h`, non independent subset) biomass scaling shifted MAE by `+0.0073 mg/L`.
+
+### Closed Loop Industrial PID versus Fishstral Conformal MPC (`EXP-017`)
+
+**In plain language:** Before touching a real oxygen valve, we built a realistic trout raceway simulation driven by actual inlet water logs from the Italian `Preore` farm and let five controllers compete for nearly two weeks across clean probes, drifting probes, and a sudden pump failure. On clean sensors, `Fishstral Conformal MPC` used about `6%` to `7%` less liquid oxygen than a tuned `Industrial PID`, though `PID` with feedforward held the oxygen line slightly tighter around `9.0 mg/L`. Where `Fishstral` really shone was sensor trouble: when one probe drifted downward, the `2oo3` controller spotted the bad sensor and saved `28.31%` oxygen; when one probe drifted upward and blinded `PID`, the `2oo3` controller cut low oxygen warning minutes by `88.8%`; and when the pump suddenly failed, the hardwired PLC safety layer snapped the valve open immediately at `0` tick delay.
+
+* Clean inlet scenario (`nominal_real_inlet`, `is_closed_loop_control_simulation: true`, [reports/mpc_benchmark.md](reports/mpc_benchmark.md)): `fishstral_conformal_mpc` (`521.12 kg`) and `fishstral_mpc_2oo3` (`516.22 kg`) save **`6.04%`** and **`6.92%`** LOX versus tuned `industrial_pid` (`554.59 kg`), cutting `2oo3` valve travel by **`7.72%`**. Honest trade off: `industrial_pid_ff` achieved lower nominal RMSE (`0.3778` vs `0.4012` and `0.4352 mg/L`, `0` vs `189` and `878` minutes below `8.5 mg/L`).
+* Biofouling and pump failure scenarios: under `-1.2 mg/L` Probe A fouling, `fishstral_mpc_2oo3` isolates Probe A at tick `6,477` and saves **`28.31%`** LOX (`517.31` vs `721.60 kg`); under `+1.2 mg/L` fouling, it isolates Probe A at tick `6,685` and cuts warning minutes below `8.5 mg/L` by **`88.8%`** (`864` vs `7,725 min`). On a `65%` pump flow loss, Layer 1 PLC override trips in `0` ticks (`47` override ticks including `2` tick hold).
+
+### Free Public External Validation and Forensic Audit (`EXP-018`)
+
+**In plain language:** To prove Fishstral does not only work on its original datasets, we downloaded five freely available public aquaculture datasets and acted like detectives before running any AI. Three of the five public datasets failed basic physics and honesty checks (one generated fake labels from a single turbidity cutoff, and two repeated or stretched monthly constants), so we threw all three out. On the two genuine external farm datasets (Norwegian Atlantic salmon trials and Greek Cure4Aqua tanks), Mistral's `Timestral` models beat simple guessing straight out of the box with no retraining, though every model struggled when operators changed oxygen setpoints without warning. Better yet, the real salmon trials directly proved why oxygen control matters for feeding: fish given higher oxygen consistently ate more feed.
+
+* Forensic rejection audit ([reports/external_validation.md](reports/external_validation.md)): retained **`13,295` verified real rows (`0` synthetic)** in `data/external_validation.parquet` and rejected **`3` of `5`** public CC BY 4.0 datasets (`Zenodo 19210095`, `100%` turbidity rule circularity and white noise DO; `Mendeley 8s73jfvgr5 v3`, only `6` unique 4 sensor tuples across `43,498` rows; `Mendeley 3g2b4sh65m v1`, interpolated monthly constants and constant `"Safe"` alert).
+* Zero shot generalization: beats Persistence cleanly at `1` to `12 h` on Atlantic salmon Trial A (`1 h`: `0.3699` vs `0.5241`; `12 h`: `0.6441` vs `1.0386`) and Trial B (`1 h`: `0.4967` vs `0.6510`; `6 h`: `0.9297` vs `1.3797`), and at `1` to `3 d` on Cure4Aqua WP6 (`1 d`: `0.9139` vs `1.0370`; `3 d`: `0.9602` vs `1.2222`). Honest limit: all models trail Persistence at `24 h` during Trial B's unannounced end of trial ramp (`3.6105` vs `3.2309`).
+* Dissolved oxygen to feed intake link (`18` salmon tank trials): DO95% raised relative feed intake by **`+12.36%`** (Trial A) and **`+8.89%`** (Trial B) versus DO50%, with pooled fixed effect OLS slope **`+0.0182`** pct bw/day per mg/L DO (`t = 4.00`, **`p = 0.00115`**).
+
 ## Track 2: School Level Camera Intelligence
 
 All Track 2 evaluations are strictly standalone and never paired with GIFAS or Preore water quality logs.
@@ -110,11 +148,13 @@ src/data/                   GIFAS, trout, and high frequency acquisition and aud
 src/forecast/               Causal models, run_benchmark, aeration_replay, and event_classifier
 src/eval/                   Splits, metrics, bootstrap, multi_dataset, imputation_benchmark, export_web_data
 src/vision/                 BoostCompTrack, YOLOv8n/ByteTrack, feeding_benchmark, feeding_timestral, continuous_anomaly
-src/api/server.py           FastAPI backend serving 5 datasets, replay, conformal trigger, Track 2, YOLO v2, timestral_ops, and 29 PNGs
-tests/                      69 pytest checks across schema, embargo, invariance, Dual Track, vision, timestral_ops, conformal, safety supervisor, PLC interlock, and YOLO v2
-data/                       8 manifests (708 entries total), normalized parquets, synthetic fixture
-results/                    Metrics CSVs, predictions parquets, replay, conformal, feeding, anomaly, YOLO v2, and timestral_ops JSONs
-reports/                    18 Markdown reports plus 29 PNG figures in reports/figures/
+src/control/                Closed loop raceway plant simulation and Conformal MPC vs PID benchmark
+src/safety/                 Sensor health, causal supervisor, virtual third probe, PLC interlock, Modbus RTU map
+src/api/server.py           FastAPI backend serving 5 datasets, replay, conformal trigger, Track 2, YOLO v2, timestral_ops, virtual_probe, mpc_benchmark, external_validation, and 32 PNGs
+tests/                      85 pytest checks across schema, embargo, invariance, Dual Track, vision, timestral_ops, conformal, safety supervisor, PLC interlock, virtual probe, Conformal MPC, external validation, and YOLO v2
+data/                       9 manifests (715 entries total), normalized parquets, synthetic fixture
+results/                    Metrics CSVs, predictions parquets, replay, conformal, feeding, anomaly, YOLO v2, timestral_ops, virtual probe, MPC benchmark, and external validation JSONs
+reports/                    21 Markdown reports plus 32 PNG figures in reports/figures/
 web/                        React, Vite, Tailwind, and Mistral UI Kit Dual Track studio
 ```
 
@@ -154,7 +194,7 @@ Track 2 standalone camera benchmarks and Timestral Ops experiments:
 .venv/bin/python -m src.eval.imputation_benchmark
 ```
 
-Evaluation, web data export, and full test suite (`69` passed, `0` failed, `0` skipped):
+Evaluation, web data export, and full test suite (`85` passed, `0` failed, `0` skipped):
 
 ```bash
 .venv/bin/python -m src.eval.report --data data/paired.parquet --predictions results/predictions.parquet --config configs/benchmark.yaml --manifest data/manifest.csv --vision-json results/vision_summary.json
@@ -181,12 +221,15 @@ cd web && npx tsc --noEmit && npm run build
 Studio features:
 * Persistent 5 dataset selector (`Preore 20 min`, `IoT 5 min`, `Preore 1 h`, `GIFAS sea cage`, `Royer subset`) with track/cadence tags and an explicit Royer non independence badge.
 * Simple mode Dual Track Summary Strip answering both Track 1 oxygen control and Track 2 camera intelligence at a glance, plus a compact live `Timestral Ops benchmarks.` outcome strip and a minute and hour horizon `ForecastChart`.
-* Advanced mode across four tabs: `Track 1: Oxygen lab` (including the badged `Offline replay` aeration trigger card, `Split CQR and proactive trigger frontier.` card, `3 layer safety supervisor architecture.` and `Oman 1 min operational covariate ablation.` panel, `Timestral Ops pre onset event classifier.` card, and `Offline retrospective only` probe gap imputation card), `Track 2: Camera lab` (UFFIA feeding appetite, `Temporal feeding with Timestral Ops.` with separated telecine shortcut audit table, BoostCompTrack 40 s continuous anomaly safety net with `Offline stress test` table, `Multi source YOLOv8n v2 progression.`, and YOLOv8n v1 detector benchmark), `Data audit` (site figures plus searchable 708 row 8 group provenance manifest), and `Dual track pilot` (G1 to G11 readiness gates, production readiness gap checklist, pinned SHAs, CLI commands, and rendered Decision Memo).
-* Calibrated Light and Dark themes with `localStorage` persistence. All `29` PNG figures in `web/public/figures/` load via `/api/figures/`, and `/api/safety-supervisor`, `/api/conformal-trigger`, `/api/yolo-v2`, and `/api/timestral-ops` serve the latest ROI and `timestral-ops` bundles.
+* Advanced mode across four tabs: `Track 1: Oxygen lab` (including the badged `Offline replay` aeration trigger card, `Split CQR and proactive trigger frontier.` card, `3 layer safety supervisor architecture.` and `Oman 1 min operational covariate ablation.` panel, `IndustrialParityPanels` for `EXP-016` virtual probe, `EXP-017` Conformal MPC vs PID, and `EXP-018` external validation, `Timestral Ops pre onset event classifier.` card, and `Offline retrospective only` probe gap imputation card), `Track 2: Camera lab` (UFFIA feeding appetite, `Temporal feeding with Timestral Ops.` with separated telecine shortcut audit table, BoostCompTrack 40 s continuous anomaly safety net with `Offline stress test` table, `Multi source YOLOv8n v2 progression.`, and YOLOv8n v1 detector benchmark), `Data audit` (site figures plus searchable 715 row 9 group provenance manifest), and `Dual track pilot` (G1 to G11 readiness gates, production readiness gap checklist, pinned SHAs, CLI commands, and rendered Decision Memo).
+* Calibrated Light and Dark themes with `localStorage` persistence. All `32` PNG figures in `web/public/figures/` load via `/api/figures/`, and `/api/safety-supervisor`, `/api/virtual-probe`, `/api/mpc-benchmark`, `/api/external-validation`, `/api/conformal-trigger`, `/api/yolo-v2`, and `/api/timestral-ops` serve the latest ROI, industrial parity, and `timestral-ops` bundles.
 
 ## Reports and Protocol
 
 * [reports/decision_memo.md](reports/decision_memo.md) (Dual Track strategic decision memo)
+* [reports/virtual_probe.md](reports/virtual_probe.md) (Physics mass balance virtual third probe, 2oo3 hybrid PLC, and Modbus RTU map)
+* [reports/mpc_benchmark.md](reports/mpc_benchmark.md) (Closed loop Industrial PID versus Fishstral Conformal MPC simulation)
+* [reports/external_validation.md](reports/external_validation.md) (Free public external aquaculture dataset validation and forensic audit)
 * [reports/safety_supervisor.md](reports/safety_supervisor.md) (Three layer causal safety supervisor and fail safe critical bypass)
 * [reports/iot_ops_ablation.md](reports/iot_ops_ablation.md) (Oman 1 minute raw telemetry operational covariate ablation)
 * [reports/conformal_trigger.md](reports/conformal_trigger.md) (Split CQR calibration and proactive trigger Pareto frontier)
@@ -208,8 +251,8 @@ Studio features:
 ## Repository workflow and governance
 
 * [CONTRIBUTING.md](CONTRIBUTING.md) (branch naming, Conventional Commits, pull request workflow, local hooks, and causality rules)
-* [CHANGELOG.md](CHANGELOG.md) (release history and scientific findings for `v0.1.0`, `v0.1.1`, `v0.2.0`, `v0.3.0`, and `v0.4.0`)
-* [experiments/README.md](experiments/README.md) (index of all 15 verified experiments backed by [experiments/registry.yaml](experiments/registry.yaml))
+* [CHANGELOG.md](CHANGELOG.md) (release history and scientific findings for `v0.1.0`, `v0.1.1`, `v0.2.0`, `v0.3.0`, `v0.4.0`, and `v0.5.0`)
+* [experiments/README.md](experiments/README.md) (index of all 18 verified experiments backed by [experiments/registry.yaml](experiments/registry.yaml))
 * [docs/decisions/README.md](docs/decisions/README.md) (Architecture Decision Records covering the Dual Track pivot and selective `timestral-ops` adoption)
 * [.github/workflows/ci.yml](.github/workflows/ci.yml) and [.github/workflows/release.yml](.github/workflows/release.yml) (automated Python, web, and release checks)
 * [scripts/setup_github_repo.sh](scripts/setup_github_repo.sh) (opt in bootstrap helper for creating the remote repository and applying [.github/ruleset-main.json](.github/ruleset-main.json))
