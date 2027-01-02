@@ -504,6 +504,7 @@ export function useFishstralData(): FishstralBundle {
 
   const fetchDatasetSlice = useCallback(
     async (id: DatasetId, useApi: boolean): Promise<DatasetSlice> => {
+      const base = import.meta.env.BASE_URL;
       const urls = useApi
         ? [
             `/api/datasets/${id}/summary`,
@@ -512,10 +513,10 @@ export function useFishstralData(): FishstralBundle {
             `/api/datasets/${id}/audit`,
           ]
         : [
-            `/data/${id}/summary.json`,
-            `/data/${id}/metrics.json`,
-            `/data/${id}/forecast_series.json`,
-            `/data/${id}/audit.json`,
+            `${base}data/${id}/summary.json`,
+            `${base}data/${id}/metrics.json`,
+            `${base}data/${id}/forecast_series.json`,
+            `${base}data/${id}/audit.json`,
           ];
 
       const [rawSummary, rawMetrics, rawForecast, rawAudit] = await Promise.all([
@@ -550,12 +551,14 @@ export function useFishstralData(): FishstralBundle {
 
     async function loadInitial() {
       setLoading(true);
-      const health = await fetchJsonSafe('/api/health', 1200);
+      const staticOnly = import.meta.env.VITE_STATIC_ONLY === 'true';
+      const health = staticOnly ? null : await fetchJsonSafe('/api/health', 1200);
       const live = Boolean(health && health.status === 'ok' && health.service === 'fishstral');
       if (!active) return;
 
       setApiLive(live);
 
+      const base = import.meta.env.BASE_URL;
       const globalUrls = live
         ? [
             '/api/datasets',
@@ -573,19 +576,19 @@ export function useFishstralData(): FishstralBundle {
             '/api/provenance',
           ]
         : [
-            '/data/datasets.json',
-            '/data/aeration_replay.json',
-            '/data/track2_camera.json',
-            '/data/timestral_ops.json',
-            '/data/conformal_trigger.json',
-            '/data/yolo_v2.json',
-            '/data/safety_supervisor.json',
-            '/data/virtual_probe.json',
-            '/data/mpc_benchmark.json',
-            '/data/external_validation.json',
-            '/data/pilot_protocol.json',
-            '/data/vision.json',
-            '/data/provenance.json',
+            `${base}data/datasets.json`,
+            `${base}data/aeration_replay.json`,
+            `${base}data/track2_camera.json`,
+            `${base}data/timestral_ops.json`,
+            `${base}data/conformal_trigger.json`,
+            `${base}data/yolo_v2.json`,
+            `${base}data/safety_supervisor.json`,
+            `${base}data/virtual_probe.json`,
+            `${base}data/mpc_benchmark.json`,
+            `${base}data/external_validation.json`,
+            `${base}data/pilot_protocol.json`,
+            `${base}data/vision.json`,
+            `${base}data/provenance.json`,
           ];
 
       const [
@@ -723,7 +726,7 @@ export function useFishstralData(): FishstralBundle {
   const figureUrl = useCallback(
     (filename: string) => {
       if (dataSource === 'api') return `/api/figures/${encodeURIComponent(filename)}`;
-      return `/figures/${encodeURIComponent(filename)}`;
+      return `${import.meta.env.BASE_URL}figures/${encodeURIComponent(filename)}`;
     },
     [dataSource]
   );

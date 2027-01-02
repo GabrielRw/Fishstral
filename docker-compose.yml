@@ -1,0 +1,16 @@
+services:
+  shadow-gateway:
+    build: .
+    container_name: fishstral-shadow-gateway
+    command:
+      - python
+      - -m
+      - src.edge.shadow_gateway
+      - --simulate
+      - --smoke-ticks
+      - "60"
+      - --output-dir
+      - /data/logs
+    volumes:
+      - ./shadow_logs:/data/logs
+    restart: "no"

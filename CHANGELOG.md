@@ -2,6 +2,23 @@
 
 All notable changes to Fishstral are documented in this file. The format follows Keep a Changelog and uses semantic versioning.
 
+## [0.6.0] (2027-01-02)
+
+Partner ready release adding Apache License 2.0, the Pilot Inquiry issue form, a pure Python standard library read only shadow gateway with Docker packaging, bilingual English and French partner briefs, a PLC and Modbus integration guide with IEC 61131-3 Structured Text reference code, an interactive farm ROI calculator, and live GitHub Pages deployment for the Web Studio.
+
+### Added
+
+* Standard verbatim Apache License 2.0 at root `LICENSE` (`Copyright 2026-2027 Fishstral Contributors`), `license = { text = "Apache-2.0" }` metadata in `pyproject.toml` bumped to `0.6.0`, and `.github/ISSUE_TEMPLATE/pilot_inquiry.yml` for 60 day read only shadow pilot requests.
+* Pure standard library read only shadow gateway (`src/edge/__init__.py`, `src/edge/shadow_gateway.py`) with strict `read_only=True` enforcement that blocks actuator coil writes and records `blocked_write_violation` audit entries, built in `--simulate` loopback generator covering nominal, probe drift, and flow trip phases routed through `src/safety/modbus_map.py` and `src/safety/plc_interlock.py`, NDJSON audit trail (`shadow_audit.jsonl`), slim `Dockerfile` (`python:3.12-slim`), `docker-compose.yml`, and unit tests (`tests/test_shadow_gateway.py`).
+* Integrator and bilingual partner documentation: `docs/integration_guide.md` (physical isolation Mermaid diagram, exact Modbus RTU/TCP register map matching `src/safety/modbus_map.py`, IEC 61131-3 Structured Text snippet, Docker and Python quickstart, Safety and Liability Notice), `docs/partner_brief_en.md`, and `docs/partner_brief_fr.md`.
+* GitHub Pages support and ROI tooling: `base` env configuration in `web/vite.config.ts`, `import.meta.env.BASE_URL` and `VITE_STATIC_ONLY` handling in `web/src/hooks/useFishstralData.ts`, `web/src/vite-env.d.ts`, interactive `RoiCalculatorCard` (`web/src/components/RoiCalculatorCard.tsx`) mounted in `Dual track pilot` tab, subtle partner callout in Simple mode (`web/src/App.tsx`), `.github/workflows/pages.yml`, and visual showcase assets (`docs/assets/studio_simple.png`, `docs/assets/mpc_vs_pid_benchmark.png`).
+* Top of `README.md` quick action bar, embedded visual showcase, read only shadow mode quickstart, Safety and Liability Notice, and expanded governance checks in `tests/test_repo_governance.py`.
+
+### Honest Disclosures
+
+* All euro savings and payback periods in the ROI calculator and partner briefs apply `EXP-017` closed loop simulation rates (`6.04%` conservative single probe, `6.92%` `2oo3` nominal, `28.31%` negative fouling drift window) and are explicitly labeled as simulation estimates to verify on site during a 60 day read only shadow pilot.
+* The shadow gateway loopback simulation is offline software verification only and does not represent certified safety instrumented system (SIS) compliance or live farm wiring.
+
 ## [0.5.0] (2027-01-02)
 
 Industrial parity milestone adding the physics mass balance virtual third probe (`EXP-016`), `2oo3_hybrid` and `1oo2_virtual_audit` PLC voting with an IEC 61131-3 OpenPLC / Modbus RTU register map (`EXP-015` upgraded to `20/20` scenarios), closed loop `Industrial PID` versus `Fishstral Conformal MPC` simulation (`EXP-017`), free public external aquaculture dataset validation with forensic rejection of three invalid datasets (`EXP-018`), new API routes, Web Studio `IndustrialParityPanels`, and industrial system comparison documentation.
