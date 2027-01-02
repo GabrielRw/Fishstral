@@ -327,7 +327,7 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1200px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {/* TAB 1: LIVE DEMO (compact hero + unified 3 stage interactive showcase) */}
+        {/* TAB 1: LIVE DEMO (compact hero + unified 2 stage oxygen showcase) */}
         {topTab === 'demo' ? (
           <div className="space-y-5">
             <Card className="space-y-4 p-4 sm:p-6">
@@ -336,7 +336,7 @@ export default function App() {
                   Catch trout oxygen drops 30 to 60 min early and cut liquid oxygen waste without touching your safety alarms.
                 </h1>
                 <p className="max-w-[780px] text-[13.5px] leading-[1.5] text-[var(--ink-secondary)] sm:text-[14.5px]">
-                  Fishstral reads alongside existing OxyGuard, OpenPLC, or Siemens panels, forecasts oxygen zero shot with Timestral, isolates drifting probes, and keeps cameras separate for what probes miss.
+                  Fishstral reads alongside existing OxyGuard, OpenPLC, or Siemens panels, forecasts oxygen zero shot with Timestral, and catches drifting probes before fish are stressed.
                 </p>
               </div>
 
@@ -418,8 +418,6 @@ export default function App() {
               onEnsurePreoreForecast={() => data.setActiveDatasetId('preore_20min')}
               safetySupervisor={data.safetySupervisor}
               mpcBenchmark={data.mpcBenchmark}
-              track2Camera={data.track2Camera}
-              videoUrl={data.videoUrl}
             />
           </div>
         ) : null}
@@ -842,6 +840,7 @@ export default function App() {
               selectedHorizon={selectedHorizon}
               onSelectHorizon={setSelectedHorizon}
               figureUrl={data.figureUrl}
+              videoUrl={data.videoUrl}
             />
           </div>
         ) : null}

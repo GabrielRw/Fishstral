@@ -70,7 +70,7 @@ interface Track2CameraWithTimeline extends Track2CameraData {
   };
 }
 
-export type BacktestStageId = 'oxygen' | 'mpc' | 'video';
+export type BacktestStageId = 'oxygen' | 'mpc';
 
 export interface BacktestReplayViewProps {
   forecast: ForecastData | null;
@@ -79,8 +79,6 @@ export interface BacktestReplayViewProps {
   onEnsurePreoreForecast?: () => void;
   safetySupervisor: SafetySupervisorData | null;
   mpcBenchmark: MpcBenchmarkData | null;
-  track2Camera: Track2CameraData | null;
-  videoUrl: (filename: string) => string;
   initialStage?: BacktestStageId;
 }
 
@@ -1633,7 +1631,7 @@ function MpcComparisonSection({ mpcBenchmark }: { mpcBenchmark: MpcBenchmarkData
   );
 }
 
-function CameraVideoHudSection({
+export function CameraVideoDemoSection({
   track2Camera,
   videoUrl,
 }: {
@@ -2014,19 +2012,13 @@ const STAGE_ITEMS: Array<{
     id: 'oxygen',
     label: '1. Oxygen Forecast Replay',
     shortLabel: '1. Oxygen',
-    subtitle: 'Preore 20 min · 991 ticks · causal cone',
+    subtitle: 'Real farm archive · Preore 20 min · 991 ticks',
   },
   {
     id: 'mpc',
     label: '2. PID vs MPC Savings',
     shortLabel: '2. PID vs MPC',
-    subtitle: 'EXP-017 · 3 control scenarios',
-  },
-  {
-    id: 'video',
-    label: '3. Real Fish Camera Alerts',
-    shortLabel: '3. Fish Video',
-    subtitle: 'BoostCompTrack + UFFIA · standalone',
+    subtitle: 'Control simulation (EXP-017) · 3 scenarios',
   },
 ];
 
@@ -2037,19 +2029,17 @@ export function BacktestReplayView({
   onEnsurePreoreForecast,
   safetySupervisor,
   mpcBenchmark,
-  track2Camera,
-  videoUrl,
   initialStage = 'oxygen',
 }: BacktestReplayViewProps) {
   const [stage, setStage] = useState<BacktestStageId>(initialStage);
 
   return (
     <div className="space-y-4">
-      {/* Unified 3 stage showcase switcher (all 3 demos render in the exact same spot) */}
+      {/* Unified 2 stage oxygen showcase switcher */}
       <div
         role="tablist"
         aria-label="Live demo stages"
-        className="grid grid-cols-3 gap-2 rounded-[12px] border border-[var(--border-light)] bg-[var(--bg-soft)] p-1.5"
+        className="grid grid-cols-2 gap-2 rounded-[12px] border border-[var(--border-light)] bg-[var(--bg-soft)] p-1.5"
       >
         {STAGE_ITEMS.map((item) => {
           const active = stage === item.id;
@@ -2094,10 +2084,6 @@ export function BacktestReplayView({
       ) : null}
 
       {stage === 'mpc' ? <MpcComparisonSection mpcBenchmark={mpcBenchmark} /> : null}
-
-      {stage === 'video' ? (
-        <CameraVideoHudSection track2Camera={track2Camera} videoUrl={videoUrl} />
-      ) : null}
     </div>
   );
 }
