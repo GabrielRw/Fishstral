@@ -2,16 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Calculator,
-  Camera,
+  ChevronDown,
   ExternalLink,
   FlaskConical,
   Moon,
-  PlayCircle,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Sun,
-  Wind,
 } from 'lucide-react';
 import { useFishstralData } from './hooks/useFishstralData';
 import type { DatasetId, ForecastData } from './lib/types';
@@ -24,25 +23,21 @@ import {
   formatModelName,
   formatModelShort,
   formatNumber,
-  formatPercent,
   formatSigned,
   formatUnitLabel,
   formatVerdictLabel,
   formatVerdictReason,
-  lookupHorizonSeries,
 } from './lib/format';
 import {
   Badge,
   Button,
   Card,
-  EmptyState,
   FireRampBar,
   FishstralLogo,
   ProgressRing,
   Switch,
   Tabs,
 } from './components/ui';
-import { ForecastChart } from './components/ForecastChart';
 import { AdvancedTabs, type AdvancedControlsState } from './components/AdvancedTabs';
 import { RoiCalculatorCard } from './components/RoiCalculatorCard';
 import { PilotProtocolPanel } from './components/PilotProtocolPanel';
@@ -58,7 +53,7 @@ const DATASET_OPTIONS: DatasetId[] = [
   'royer',
 ];
 
-type TopLevelTab = 'overview' | 'backtest' | 'roi' | 'lab';
+type TopLevelTab = 'demo' | 'roi' | 'lab';
 
 function verdictBadgeVariant(verdict: string | null | undefined) {
   const lower = (verdict ?? '').toLowerCase();
@@ -74,7 +69,7 @@ export default function App() {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem(THEME_KEY) === 'dark';
   });
-  const [topTab, setTopTab] = useState<TopLevelTab>('overview');
+  const [topTab, setTopTab] = useState<TopLevelTab>('demo');
   const [selectedHorizon, setSelectedHorizon] = useState<number>(0.333333);
   const [preoreForecastCache, setPreoreForecastCache] = useState<ForecastData | null>(null);
   const [controls, setControls] = useState<AdvancedControlsState>({
@@ -173,24 +168,17 @@ export default function App() {
     data.activeDatasetMeta?.best_model_primary ??
     data.activeDatasetMeta?.best_model_1h ??
     (hasSonarBehavior ? 'T2_28M' : data.activeDatasetId === 'iot_5min' ? 'AquaPatch' : 'T1_28M');
-  const referenceModelId = hasSonarBehavior ? 'T1' : 'P';
 
-  const primarySeries = useMemo(
-    () => lookupHorizonSeries(data.forecast?.series_by_horizon, primaryHorizon),
-    [data.forecast, primaryHorizon]
-  );
-
-  // Live Overview KPI values sourced directly from exported JSON artifacts
+  // Live KPI values sourced directly from exported JSON artifacts
   const safetyHead = data.safetySupervisor?.summary?.headline_before_after ?? null;
   const safetyCritical =
     data.safetySupervisor?.summary?.preore_oxygen?.test_window?.critical_episodes ?? null;
   const plcPassed = data.safetySupervisor?.plc_interlock_verification?.scenarios_passed ?? 20;
   const plcTotal = data.safetySupervisor?.plc_interlock_verification?.scenarios_total ?? 20;
-  const silentPreemptPct =
-    safetyHead?.silent_preemption_rate_supervisor !== null &&
-    safetyHead?.silent_preemption_rate_supervisor !== undefined
-      ? safetyHead.silent_preemption_rate_supervisor * 100
-      : 69.2;
+  const readinessGaps =
+    data.safetySupervisor?.production_readiness_gaps ??
+    data.safetySupervisor?.summary?.production_readiness_gaps ??
+    [];
 
   const nominal2oo3SavePct =
     data.mpcBenchmark?.metrics?.nominal_real_inlet?.fishstral_mpc_2oo3?.lox_savings_vs_pid_pct ??
@@ -198,28 +186,6 @@ export default function App() {
   const drift2oo3SavePct =
     data.mpcBenchmark?.metrics?.probe_a_negative_biofouling?.fishstral_mpc_2oo3
       ?.lox_savings_vs_pid_pct ?? 28.31;
-
-  const feeding5fpsAcc =
-    data.track2Camera?.pillar_a_feeding?.summary?.classifiers?.random_forest?.accuracy ?? 0.7917;
-  const opsFeeding25fpsAcc =
-    data.timestralOps?.feeding_timestral?.models_dedup_25fps?.TimestralOps_5M_pure?.multiclass
-      ?.accuracy ?? 0.9167;
-  const contTracks =
-    data.track2Camera?.pillar_b_continuous_anomaly?.summary?.tracking_metrics
-      ?.unique_confirmed_tracks ?? 824;
-  const normalEval =
-    data.track2Camera?.pillar_b_continuous_anomaly?.summary?.baseline_normal_evaluation ?? null;
-  const isoFalseAlarms = normalEval?.isoforest_only_false_alarms ?? 0;
-  const evalSeconds = normalEval?.n_evaluation_seconds ?? 20;
-  const madFalseAlarms = normalEval?.mad_only_false_alarms ?? 11;
-
-  const v1Ts = data.yoloV2?.held_out_ts_train_comparison?.v1_yolov8n_cs_train_bytetrack;
-  const v2Ts = data.yoloV2?.held_out_ts_train_comparison?.v2_yolov8n_multisource_bytetrack;
-  const v2Recall = v2Ts?.recall_50 ?? 0.6186;
-  const v2MaeCutPct =
-    v1Ts && v2Ts && v1Ts.visible_count_mae > 0
-      ? ((v1Ts.visible_count_mae - v2Ts.visible_count_mae) / v1Ts.visible_count_mae) * 100
-      : 45.6;
 
   const pairedHours =
     data.audit?.paired_oxygen_and_sonar_hours ??
@@ -263,19 +229,8 @@ export default function App() {
       ? 'Subset check'
       : 'Track 1';
 
-  const overviewChartSubtitle =
-    data.activeDatasetId === 'preore_20min'
-      ? 'Italian trout raceway test window (20 min readings, zero future data leaked)'
-      : `${formatDatasetShortLabel(data.activeDatasetId)} test window (${primaryHorizonLabel} horizon, zero future data leaked)`;
-
-  const error20mLabel =
-    data.activeDatasetId === 'preore_20min' && bestPrimaryRow?.mae !== null && bestPrimaryRow?.mae !== undefined
-      ? `${formatNumber(bestPrimaryRow.mae, 2)} mg/L`
-      : '0.19 mg/L';
-
   const topNavItems: Array<{ id: TopLevelTab; label: string; shortLabel: string }> = [
-    { id: 'overview', label: 'Overview', shortLabel: 'Overview' },
-    { id: 'backtest', label: 'Backtest', shortLabel: 'Backtest' },
+    { id: 'demo', label: 'Live Demo', shortLabel: 'Demo' },
     { id: 'roi', label: 'ROI & Pilot', shortLabel: 'ROI' },
     { id: 'lab', label: 'Technical Lab', shortLabel: 'Lab' },
   ];
@@ -289,14 +244,14 @@ export default function App() {
     <div className="min-h-screen bg-[var(--bg-ground)] text-[var(--ink-primary)] transition-colors duration-150">
       <FireRampBar variant="blocks" height={4} />
 
-      {/* Compact single row sticky header (~56px to 60px on desktop and mobile) */}
+      {/* Compact single row sticky header (~57px on desktop and mobile) */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-light)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-[56px] max-w-[1200px] items-center justify-between gap-2 px-3 sm:h-[60px] sm:gap-4 sm:px-6">
+        <div className="mx-auto flex h-[56px] max-w-[1200px] items-center justify-between gap-2 px-3 sm:h-[57px] sm:gap-4 sm:px-6">
           <button
             type="button"
-            onClick={() => switchTab('overview')}
+            onClick={() => switchTab('demo')}
             className="flex shrink-0 items-center gap-2 rounded-[8px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FA500F]"
-            aria-label="Fishstral overview"
+            aria-label="Fishstral live demo"
           >
             <FishstralLogo variant="fire" size={26} />
             <span className="hidden text-[16px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:inline">
@@ -372,53 +327,50 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1200px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {/* TAB 1: OVERVIEW (30 second buyer/farmer clarity) */}
-        {topTab === 'overview' ? (
-          <div className="space-y-6">
-            {/* Above the fold Hero */}
-            <Card className="space-y-5 p-5 sm:p-7">
-              <div className="space-y-2.5">
-                <h1 className="max-w-[880px] text-[24px] font-medium leading-[1.16] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[34px]">
+        {/* TAB 1: LIVE DEMO (compact hero + unified 3 stage interactive showcase) */}
+        {topTab === 'demo' ? (
+          <div className="space-y-5">
+            <Card className="space-y-4 p-4 sm:p-6">
+              <div className="space-y-2">
+                <h1 className="max-w-[900px] text-[22px] font-medium leading-[1.18] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[29px]">
                   Catch trout oxygen drops 30 to 60 min early and cut liquid oxygen waste without touching your safety alarms.
                 </h1>
-                <p className="max-w-[780px] text-[14px] leading-[1.55] text-[var(--ink-secondary)] sm:text-[15px]">
+                <p className="max-w-[780px] text-[13.5px] leading-[1.5] text-[var(--ink-secondary)] sm:text-[14.5px]">
                   Fishstral reads alongside existing OxyGuard, OpenPLC, or Siemens panels, forecasts oxygen zero shot with Timestral, isolates drifting probes, and keeps cameras separate for what probes miss.
                 </p>
               </div>
 
-              {/* 3 big human readable KPI tiles */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4">
-                  <p className="text-[28px] font-medium leading-tight tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums sm:text-[30px]">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] px-4 py-3">
+                  <p className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums sm:text-[26px]">
                     {`${safetyCritical?.supervisor_captured ?? 6}/${safetyCritical?.n_episodes ?? 6} (100%)`}
                   </p>
-                  <p className="mt-1 text-[12.5px] leading-snug text-[var(--ink-secondary)]">
+                  <p className="mt-0.5 text-[12px] leading-snug text-[var(--ink-secondary)]">
                     {'Critical drops caught (< 7.0 mg/L, zero tick fail safe)'}
                   </p>
                 </div>
 
-                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4">
-                  <p className="text-[28px] font-medium leading-tight tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums sm:text-[30px]">
+                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] px-4 py-3">
+                  <p className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums sm:text-[26px]">
                     {`${safetyHead?.fault_episodes_isolated ?? 16}/${safetyHead?.fault_episodes_total ?? 16}`}
                   </p>
-                  <p className="mt-1 text-[12.5px] leading-snug text-[var(--ink-secondary)]">
+                  <p className="mt-0.5 text-[12px] leading-snug text-[var(--ink-secondary)]">
                     Bad sensor episodes isolated (0 fake sea cage air pages)
                   </p>
                 </div>
 
-                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4">
-                  <p className="text-[28px] font-medium leading-tight tracking-[-0.02em] text-[var(--teal-text)] tabular-nums sm:text-[30px]">
+                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] px-4 py-3">
+                  <p className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-[var(--teal-text)] tabular-nums sm:text-[26px]">
                     6% to 28%
                   </p>
-                  <p className="mt-1 text-[12.5px] leading-snug text-[var(--ink-secondary)] tabular-nums">
+                  <p className="mt-0.5 text-[12px] leading-snug text-[var(--ink-secondary)] tabular-nums">
                     {`Simulated oxygen savings (${formatNumber(nominal2oo3SavePct, 1)}% normal, ${formatNumber(drift2oo3SavePct, 1)}% during probe drift)`}
                   </p>
                 </div>
               </div>
 
-              {/* Primary and secondary CTAs plus compact links */}
-              <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <Button
                     variant="brand"
                     size="md"
@@ -429,14 +381,6 @@ export default function App() {
                   </Button>
                   <Button
                     variant="secondary"
-                    size="md"
-                    icon={<PlayCircle className="h-4 w-4 text-[#FA500F]" />}
-                    onClick={() => switchTab('backtest')}
-                  >
-                    Watch Backtest Replay
-                  </Button>
-                  <Button
-                    variant="ghost"
                     size="md"
                     icon={<FlaskConical className="h-4 w-4" />}
                     onClick={() => switchTab('lab')}
@@ -467,228 +411,180 @@ export default function App() {
               </div>
             </Card>
 
-            {/* Live oxygen ForecastChart immediately below Hero */}
-            <Card className="space-y-3 p-5 sm:p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)]">
-                  Live oxygen forecast replay.
-                </h2>
-                <span className="text-[12.5px] text-[var(--ink-muted)]">
-                  {overviewChartSubtitle}
-                </span>
-              </div>
-
-              {primarySeries.length > 0 ? (
-                <ForecastChart
-                  points={primarySeries}
-                  oxygenUnit={oxygenUnit}
-                  horizonH={primaryHorizon}
-                  horizonLabel={primaryHorizonLabel}
-                  referenceModelId={referenceModelId}
-                  bestModelId={bestModelId}
-                  hasSonarBehavior={hasSonarBehavior}
-                  showQuantiles={true}
-                  showEarlyWarning={true}
-                  earlyWarningThreshold={
-                    data.forecast?.early_warning_threshold ??
-                    data.summary?.low_oxygen_threshold?.threshold ??
-                    null
-                  }
-                />
-              ) : (
-                <EmptyState
-                  title="Waiting for exported forecast series."
-                  description="Open Technical Lab to explore camera benchmarks, data audits, and the Dual Track pilot protocol."
-                  action={
-                    <Button variant="secondary" size="sm" onClick={() => switchTab('lab')}>
-                      Open Technical Lab
-                    </Button>
-                  }
-                />
-              )}
-            </Card>
-
-            {/* Compact 2 column plain English summary below the chart */}
-            <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <Card className="space-y-3.5 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Wind className="h-4 w-4 text-[#FA500F]" />
-                    <h2 className="text-[15.5px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
-                      Oxygen and Safety.
-                    </h2>
-                  </div>
-                  <Badge variant="brand">Reads alongside PLC</Badge>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
-                    <p className="text-[20px] font-medium text-[var(--ink-primary)] tabular-nums">
-                      {error20mLabel}
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
-                      Error at 20 min forecast
-                    </p>
-                  </div>
-                  <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
-                    <p className="text-[20px] font-medium text-[var(--teal-text)] tabular-nums">
-                      {`${formatNumber(silentPreemptPct, 1)}%`}
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
-                      Mild dips pre boosted quietly (0 phone alerts)
-                    </p>
-                  </div>
-                  <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
-                    <p className="text-[20px] font-medium text-[var(--ink-primary)] tabular-nums">
-                      {`${plcPassed}/${plcTotal}`}
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
-                      Offline PLC checks passed
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-[12px] leading-relaxed text-[var(--ink-muted)]">
-                  Offline replay and simulation estimates. Real 99.9% autonomy needs two physical co located outlet probes and 1 s hardwired PLC switches.
-                </p>
-              </Card>
-
-              <Card className="space-y-3.5 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Camera className="h-4 w-4 text-[#0F766E]" />
-                    <h2 className="text-[15.5px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
-                      Camera Intelligence.
-                    </h2>
-                  </div>
-                  <Badge variant="teal">Separate from probes</Badge>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
-                    <p className="text-[20px] font-medium text-[var(--ink-primary)] tabular-nums">
-                      {formatPercent(opsFeeding25fpsAcc, 1)}
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
-                      {`Clean 25 fps appetite accuracy (${formatPercent(feeding5fpsAcc, 1)} at 5 fps baseline)`}
-                    </p>
-                  </div>
-                  <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
-                    <p className="text-[20px] font-medium text-[var(--ink-primary)] tabular-nums">
-                      {formatInteger(contTracks)}
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
-                      {`Tracked fish over 40 s (${isoFalseAlarms}/${evalSeconds} normal false alarms)`}
-                    </p>
-                  </div>
-                  <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3">
-                    <p className="text-[20px] font-medium text-[var(--teal-text)] tabular-nums">
-                      {formatPercent(v2Recall, 1)}
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--ink-secondary)]">
-                      {`Cross camera fish recall (${formatNumber(v2MaeCutPct, 1)}% lower count error)`}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-[12px] leading-relaxed text-[var(--ink-muted)]">
-                  {`Single tank benchmark caveat: ${isoFalseAlarms}/${evalSeconds} false alarms used IsolationForest (raw MAD z score triggered ${madFalseAlarms}/${evalSeconds} on normal footage). Cameras never gate oxygen alarms.`}
-                </p>
-              </Card>
-            </section>
+            <BacktestReplayView
+              forecast={backtestForecast}
+              forecastLoading={data.loading || data.datasetLoading}
+              isPreoreForecast={Boolean(backtestForecast)}
+              onEnsurePreoreForecast={() => data.setActiveDatasetId('preore_20min')}
+              safetySupervisor={data.safetySupervisor}
+              mpcBenchmark={data.mpcBenchmark}
+              track2Camera={data.track2Camera}
+              videoUrl={data.videoUrl}
+            />
           </div>
         ) : null}
 
-        {/* TAB 2: BACKTEST REPLAY */}
-        {topTab === 'backtest' ? (
-          <BacktestReplayView
-            forecast={backtestForecast}
-            forecastLoading={data.loading || data.datasetLoading}
-            isPreoreForecast={Boolean(backtestForecast)}
-            onEnsurePreoreForecast={() => data.setActiveDatasetId('preore_20min')}
-            safetySupervisor={data.safetySupervisor}
-            mpcBenchmark={data.mpcBenchmark}
-            track2Camera={data.track2Camera}
-            videoUrl={data.videoUrl}
-            onOpenRoi={() => switchTab('roi')}
-            onOpenLab={() => switchTab('lab')}
-          />
-        ) : null}
-
-        {/* TAB 3: ROI & PILOT */}
+        {/* TAB 2: ROI & PILOT */}
         {topTab === 'roi' ? (
-          <div className="space-y-6">
-            <Card variant="warm" className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[#FA500F]" />
-                  <h1 className="text-[20px] font-medium tracking-[-0.02em] text-[var(--ink-primary)]">
-                    Estimate farm savings and plan a 60 day read only shadow pilot.
-                  </h1>
-                </div>
-                <p className="max-w-[760px] text-[13.5px] text-[var(--ink-secondary)]">
-                  Zero actuator writes, zero changes to your existing OxyGuard, OpenPLC, or Siemens safety alarms. Every euro estimate below comes from closed loop simulation rates to verify on your site.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-4 text-[12.5px] font-medium">
-                <a
-                  href="https://github.com/GabrielRw/Fishstral/blob/main/docs/partner_brief_en.md"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
-                >
-                  Partner brief (EN)
-                </a>
-                <a
-                  href="https://github.com/GabrielRw/Fishstral/blob/main/docs/partner_brief_fr.md"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
-                >
-                  Note partenaire (FR)
-                </a>
-                <a
-                  href="https://github.com/GabrielRw/Fishstral/issues/new?template=pilot_inquiry.yml"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#FA500F] hover:underline"
-                >
-                  Request 60 day shadow pilot
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
-            </Card>
-
+          <div className="space-y-5">
             <RoiCalculatorCard />
 
-            <PilotProtocolPanel protocol={data.pilotProtocol} />
+            <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <Card className="flex flex-col justify-between gap-4 p-5">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-[#FA500F]" />
+                      <h2 className="text-[16px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+                        Read only shadow pilot protocol.
+                      </h2>
+                    </div>
+                    <Badge variant="success">Zero writes</Badge>
+                  </div>
 
-            <ProductionReadinessChecklist
-              gaps={
-                data.safetySupervisor?.production_readiness_gaps ??
-                data.safetySupervisor?.summary?.production_readiness_gaps ??
-                []
-              }
-            />
+                  <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                    Starts with a 60 day read only shadow trial mirroring OxyGuard, OpenPLC, or Siemens scans (zero actuator writes, zero alarm changes). Full statistical validation targets shown below.
+                  </p>
 
-            <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-              <div className="space-y-0.5">
-                <h2 className="text-[15.5px] font-medium text-[var(--ink-primary)]">
-                  Want to inspect the raw benchmarks behind these numbers?
-                </h2>
-                <p className="text-[12.5px] text-[var(--ink-secondary)]">
-                  Explore all 5 real datasets, conformal trigger Pareto frontiers, virtual probe drift tests, MPC vs PID tables, and the 715 file provenance manifest.
-                </p>
-              </div>
-              <Button
-                variant="secondary"
-                size="md"
-                icon={<ArrowRight className="h-4 w-4" />}
-                onClick={() => switchTab('lab')}
-              >
-                Open Technical Lab
-              </Button>
-            </Card>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
+                      <p className="text-[17px] font-medium text-[var(--ink-primary)] tabular-nums">
+                        {`${formatInteger(data.pilotProtocol?.minimum_duration_days ?? 60)} d`}
+                      </p>
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">Min duration</p>
+                    </div>
+                    <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
+                      <p className="text-[17px] font-medium text-[var(--ink-primary)] tabular-nums">
+                        {formatInteger(data.pilotProtocol?.target_paired_hours ?? 1440)}
+                      </p>
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">Paired hours</p>
+                    </div>
+                    <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
+                      <p className="text-[17px] font-medium text-[var(--ink-primary)] tabular-nums">
+                        {formatInteger(data.pilotProtocol?.target_independent_blocks ?? 10)}
+                      </p>
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">Stat blocks</p>
+                    </div>
+                    <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
+                      <p className="text-[17px] font-medium text-[var(--ink-primary)] tabular-nums">
+                        {formatInteger(data.pilotProtocol?.target_low_oxygen_excursions ?? 20)}
+                      </p>
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">Target dips</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--border-subtle)] pt-3 text-[12.5px] font-medium">
+                  <a
+                    href="https://github.com/GabrielRw/Fishstral/issues/new?template=pilot_inquiry.yml"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[#FA500F] hover:underline"
+                  >
+                    Request 60 day shadow pilot
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                  <a
+                    href="https://github.com/GabrielRw/Fishstral/blob/main/docs/partner_brief_en.md"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
+                  >
+                    Partner brief (EN)
+                  </a>
+                  <a
+                    href="https://github.com/GabrielRw/Fishstral/blob/main/docs/partner_brief_fr.md"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
+                  >
+                    Note partenaire (FR)
+                  </a>
+                </div>
+              </Card>
+
+              <Card className="flex flex-col justify-between gap-4 p-5">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldAlert className="h-4 w-4 text-[#FA500F]" />
+                      <h2 className="text-[16px] font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
+                        Safety and hardware readiness.
+                      </h2>
+                    </div>
+                    <Badge variant="new">Shadow only</Badge>
+                  </div>
+
+                  <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                    Offline replay verifies software logic, yet 99.9% autonomy with zero false alarms requires two physical co located outlet probes and 1 s hardwired PLC switches across multiple farms.
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
+                      <p className="text-[17px] font-medium text-[var(--teal-text)] tabular-nums">
+                        {`${safetyCritical?.supervisor_captured ?? 6}/${safetyCritical?.n_episodes ?? 6}`}
+                      </p>
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">Critical caught</p>
+                    </div>
+                    <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
+                      <p className="text-[17px] font-medium text-[var(--teal-text)] tabular-nums">
+                        {`${safetyHead?.fault_episodes_isolated ?? 16}/${safetyHead?.fault_episodes_total ?? 16}`}
+                      </p>
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">Faults isolated</p>
+                    </div>
+                    <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
+                      <p className="text-[17px] font-medium text-[var(--ink-primary)] tabular-nums">
+                        {`${plcPassed}/${plcTotal}`}
+                      </p>
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">PLC checks</p>
+                    </div>
+                    <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-2.5">
+                      <p className="text-[17px] font-medium text-[var(--ink-primary)] tabular-nums">
+                        {`${readinessGaps.length}`}
+                      </p>
+                      <p className="text-[10.5px] text-[var(--ink-muted)]">Readiness items</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+                  <span className="text-[12px] text-[var(--ink-muted)]">
+                    Every euro estimate comes from EXP-017 simulations.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => switchTab('lab')}
+                    className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#FA500F] hover:underline"
+                  >
+                    Inspect raw benchmarks
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </Card>
+            </section>
+
+            {/* Collapsible technical protocol and G1 to G11 readiness checklists */}
+            <div className="space-y-3">
+              <details className="group rounded-[12px] border border-[var(--border-light)] bg-[var(--bg-canvas)]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-[14.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-soft)]/60">
+                  <span>Full Dual Track pilot protocol and G1 to G11 readiness gates</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="border-t border-[var(--border-subtle)] p-4 sm:p-5">
+                  <PilotProtocolPanel protocol={data.pilotProtocol} />
+                </div>
+              </details>
+
+              <details className="group rounded-[12px] border border-[var(--border-light)] bg-[var(--bg-canvas)]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-[14.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-soft)]/60">
+                  <span>Production readiness gap checklist (offline status vs hardware requirements)</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="border-t border-[var(--border-subtle)] p-4 sm:p-5">
+                  <ProductionReadinessChecklist gaps={readinessGaps} />
+                </div>
+              </details>
+            </div>
           </div>
         ) : null}
 

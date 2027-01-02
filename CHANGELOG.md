@@ -2,6 +2,23 @@
 
 All notable changes to Fishstral are documented in this file. The format follows Keep a Changelog and uses semantic versioning.
 
+## [0.9.0] (2027-01-02)
+
+Aggregated 3 tab Web Studio UX removing duplicate charts and vertical walls, unifying all live interactive demos into a single 3 stage switcher on `Live Demo`, tightening `ROI & Pilot` with collapsible technical checklists, and splitting `Track 1: Oxygen lab` into 4 real sub tabs.
+
+### Changed
+
+* Collapsed top level navigation in `web/src/App.tsx` from 4 tabs to 3 clean segmented tabs (`Live Demo`, `ROI & Pilot`, `Technical Lab`; mobile labels `Demo`, `ROI`, `Lab`) inside a compact `57 px` sticky header.
+* Streamlined `Live Demo` by removing the duplicate static `ForecastChart` and duplicate 2 column Oxygen and Camera summary cards, keeping one compact hero card (`6/6 (100%)` critical drops caught, `16/16` bad sensor episodes isolated, `6% to 28%` simulated oxygen savings, `Estimate my farm ROI`, `Open Technical Lab`, `Request 60 day shadow pilot`, and `Partner brief (EN / FR)`) directly above the interactive showcase.
+* Converted `web/src/components/BacktestReplayView.tsx` into one unified 3 stage interactive switcher so all 3 live demos render in the exact same spot with zero vertical hunting and at most 1 trust badge per stage: `1. Oxygen Forecast Replay` (`Real farm archive`), `2. PID vs MPC Savings` (`Control simulation (EXP-017)`), and `3. Real Fish Camera Alerts` (`Standalone real video`).
+* Tightened `ROI & Pilot` in `web/src/App.tsx` with `RoiCalculatorCard` at the top, a compact 2 column executive summary below, and collapsible `<details>` disclosures wrapping the full Dual Track pilot protocol (`G1` to `G11` readiness gates) and production readiness gap checklist.
+* Replaced the sticky jump links inside `Track 1: Oxygen lab` (`web/src/components/AdvancedTabs.tsx`) with 4 real sub tabs rendering only the active panel: `Forecasts`, `Safety & PLC`, `Virtual Probe & MPC`, and `External Data & Ops`. Added optional `section` filtering to `web/src/components/IndustrialParityPanels.tsx` so `EXP-016` and `EXP-017` render cleanly apart from `EXP-018`.
+* Refreshed `docs/assets/studio_simple.png` (`Live Demo` hero plus Stage 1 switcher) and `docs/assets/studio_backtest.png` (Stage 3 `Real Fish Camera Alerts`) at `1440x900` Light mode, and updated captions in `README.md`.
+
+### Honest Disclosures
+
+* Every verified benchmark metric, simulation label, single tank camera caveat, and hardware readiness disclaimer remains intact. `Real Fish Camera Alerts` continues to disclose standalone recordings (`BoostCompTrack`, Zenodo `16880877`, and `UFFIA`, Zenodo `11059975`) never fused with Preore oxygen timestamps and offline fault injection stress test previews.
+
 ## [0.8.0] (2027-01-02)
 
 Interactive Backtest Replay, visual PID versus Conformal MPC control comparison, and standalone real fish demo videos with live synced telemetry inside the Web Studio and FastAPI backend.
