@@ -2,6 +2,26 @@
 
 All notable changes to Fishstral are documented in this file. The format follows Keep a Changelog and uses semantic versioning.
 
+## [0.7.0] (2027-01-02)
+
+UX overhaul and simplification release transforming the Web Studio landing experience for 30 second buyer and farmer clarity, elevating ROI and pilot planning to a top level tab, eliminating chart label overlap, and strengthening dark mode and mobile ergonomics.
+
+### Changed
+
+* Replaced the ambiguous Simple and Advanced switch in `web/src/App.tsx` with a clear 3 way top level segmented navigation bar (`Overview`, `ROI & Pilot`, and `Technical Lab`), keeping the sticky header compact at `61 px` on desktop and `57 px` on mobile (`390 px`, zero horizontal overflow).
+* Hid the `Static export` badge and `Refresh data` button whenever the studio runs in static mode (shown only when `data.dataSource === 'api'`).
+* Moved the 5 dataset selector bar out of the sticky header into `Technical Lab` as a non sticky bar with mobile horizontal scrolling, a right edge fade hint, and clean wrapping for long warning badges such as the `Royer` subset notice.
+* Rebuilt `Overview` with a plain English hero headline, 3 human readable KPI tiles (`6/6 (100%)` critical drops caught, `16/16` bad sensor episodes isolated, `6% to 28%` simulated oxygen savings), direct CTAs (`Estimate my farm ROI`, `Open Technical Lab`, `Request 60 day shadow pilot`, and `Partner brief (EN / FR)`), the live `ForecastChart` directly below the hero without duplicate `Timestral 28M` summary copy, and a compact 2 column plain English summary reconciling `91.7%` clean `25 fps` appetite accuracy with the `79.2%` `5 fps` baseline.
+* Elevated `RoiCalculatorCard`, `PilotProtocolPanel`, and `ProductionReadinessChecklist` into the top level `ROI & Pilot` tab with realistic defaults (`8` raceways, `300 t/yr`, `60,000 EUR/yr` LOX spend, `250 EUR/mo` fee yielding `3,624 EUR/yr` conservative `+624 EUR/yr` net at `9.9 mo` payback and `4,152 EUR/yr` nominal `2oo3` `+1,152 EUR/yr` net at `8.7 mo` payback). When savings fall below annual software cost, payback months are suppressed and replaced with the exact break even LOX spend.
+* Removed the floating SVG alert threshold pill inside `web/src/components/ForecastChart.tsx` and moved it cleanly into the chart header row outside the SVG plotting area so it never overlaps plotted traces at any width.
+* Added `@custom-variant dark` in `web/src/index.css` so Tailwind `dark:` utilities strictly follow `[data-theme="dark"]`, strengthened `Badge` `variant="new"` contrast (`#92400E` on `#FEF3C7` in Light mode, `#FDE68A` on dark amber tint in Dark mode), and added a sticky horizontal jump pill bar inside `Track 1: Oxygen lab` (`Forecasts`, `Safety & PLC`, `Virtual Probe`, `MPC vs PID`, `External Data`, `Imputation & Events`) linking to `scroll-mt-24` section anchors.
+* Refreshed `docs/assets/studio_simple.png` with the new `1440x900` Light mode `Overview` screenshot.
+
+### Honest Disclosures
+
+* All euro savings, payback periods, and break even LOX thresholds remain derived from `EXP-017` closed loop simulation rates and must be verified on site during a 60 day read only shadow pilot.
+* Camera benchmark summary notes explicitly distinguish `0/20` IsolationForest normal false alarms from `11/20` raw MAD z score false alarms on the single tank 40 s stream, and note that real `99.9%` oxygen autonomy requires two physical co located probes and `1 s` hardwired PLC switches.
+
 ## [0.6.0] (2027-01-02)
 
 Partner ready release adding Apache License 2.0, the Pilot Inquiry issue form, a pure Python standard library read only shadow gateway with Docker packaging, bilingual English and French partner briefs, a PLC and Modbus integration guide with IEC 61131-3 Structured Text reference code, an interactive farm ROI calculator, and live GitHub Pages deployment for the Web Studio.

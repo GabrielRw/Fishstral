@@ -901,7 +901,38 @@ export function AdvancedTabs({
 
       {activeTab === 'track1' ? (
         <div className="space-y-6">
-          <Card className="space-y-4">
+          <nav
+            aria-label="Track 1 sections"
+            className="sticky top-[57px] z-20 -mx-1 rounded-[10px] border border-[var(--border-light)] bg-[var(--bg-canvas)]/95 px-2 py-2 backdrop-blur-sm"
+          >
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              {[
+                { id: 't1-forecasts', label: 'Forecasts' },
+                { id: 't1-safety', label: 'Safety & PLC' },
+                { id: 't1-virtual-probe', label: 'Virtual Probe' },
+                { id: 't1-mpc', label: 'MPC vs PID' },
+                { id: 't1-external', label: 'External Data' },
+                { id: 't1-ops', label: 'Imputation & Events' },
+              ].map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById(item.id)?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start',
+                    });
+                  }}
+                  className="inline-flex shrink-0 items-center rounded-full border border-[var(--border-light)] bg-[var(--bg-soft)] px-3 py-1 text-[12px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:border-[#FA500F]/50 hover:text-[var(--ink-primary)]"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          </nav>
+
+          <Card id="t1-forecasts" className="scroll-mt-24 space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-1">
                 <h2 className="text-[20px] font-medium tracking-[-0.02em] text-[var(--ink-primary)]">
@@ -1113,7 +1144,9 @@ export function AdvancedTabs({
 
           <ConformalTriggerCard data={conformalTrigger} figureUrl={figureUrl} />
 
-          <SafetySupervisorPanel data={safetySupervisor} figureUrl={figureUrl} />
+          <div id="t1-safety" className="scroll-mt-24">
+            <SafetySupervisorPanel data={safetySupervisor} figureUrl={figureUrl} />
+          </div>
 
           <IndustrialParityPanels
             virtualProbe={virtualProbe}
@@ -1122,15 +1155,17 @@ export function AdvancedTabs({
             figureUrl={figureUrl}
           />
 
-          <EventClassifierCard
-            data={timestralOps?.event_classifier ?? null}
-            figureUrl={figureUrl}
-          />
+          <div id="t1-ops" className="scroll-mt-24 space-y-6">
+            <EventClassifierCard
+              data={timestralOps?.event_classifier ?? null}
+              figureUrl={figureUrl}
+            />
 
-          <ImputationBenchmarkCard
-            data={timestralOps?.imputation ?? null}
-            figureUrl={figureUrl}
-          />
+            <ImputationBenchmarkCard
+              data={timestralOps?.imputation ?? null}
+              figureUrl={figureUrl}
+            />
+          </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <FigureFrame
