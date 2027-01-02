@@ -1,5 +1,9 @@
 # Fishstral GIFAS Forecast Benchmark Report
 
+## Plain language summary
+
+We tested `16` forecasting models on the held out `GIFAS` sea cage test window to answer one core question: does adding sonar fish swimming depth reduce 1 hour oxygen forecast error? It did not show a reliable gain: adding depth shifted 1 hour error by only `+0.0184 pct_sat` (an inconclusive tie spanning zero), while switching tree models to predict oxygen changes rather than raw levels cut 1 hour error sharply. The honest catch is that the test split only holds `176` common paired origins after a long September outage, and `Timestral 28M` (`1.6519 pct_sat`) edged out simpler models by a narrow margin rather than a dramatic leap.
+
 ## Overview
 
 This report summarizes strictly causal rolling origin forecasts across 16 models evaluated on the held out GIFAS test split. Oxygen measurements are reported in `pct_sat` (percent saturation).

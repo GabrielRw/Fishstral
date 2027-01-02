@@ -1,5 +1,9 @@
 # High Frequency Dissolved Oxygen Sensor Audit Report
 
+## Plain language summary
+
+We audited two higher cadence real farm oxygen streams to see what hourly averaging hides: `Preore` Campaign 3 trout raceway logs at 20 minute steps (`4,954` clean readings) and the Oman low cost tilapia pond at 5 minute steps (`515` readings). Checking `Preore` every 20 minutes exposed nearly `1.0 mg/L` deeper oxygen lows (`5.84` vs `6.81 mg/L` hourly mean) and much sharper single step drops (`-3.27` vs `-2.31 mg/L`). The honest catch is that `Preore` exit nitrate drifted wildly up to `3,994.88 mg/L` and had to be excluded, `7` of `10` major drops began from flat baselines without warning, and the Oman analog probe had `4.9x` higher noise (`MAD sigma 0.583` vs `0.119 mg/L`).
+
 ## Overview and Provenance
 
 This report documents Track 1 high frequency dissolved oxygen sensor data acquisition, alignment, noise profiling, rapid drop analysis, and chronological splits for two real open access aquaculture time series. Neither dataset is synthetic, reconstructed, or interpolated, and neither is paired with unrelated underwater video streams.

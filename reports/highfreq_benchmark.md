@@ -1,5 +1,9 @@
 # Fishstral Track 1 High Frequency Forecasting Benchmark and Offline Aeration Replay
 
+## Plain language summary
+
+We tested ten forecasting models on both the `Preore` 20 minute trout raceway and the Oman 5 minute tilapia pond, plus an offline historical replay of early oxygen valve starts. On `Preore`, `Timestral 28M` with inlet water readings won every horizon from 20 to 180 minutes (`0.1918` to `0.4871 mg/L` MAE), while `Timestral 5M` nearly tied it in half the CPU time. On the noisy Oman analog probe, every smooth model clustered around `0.44` to `0.51 mg/L` while naive persistence jumped to `0.7451 mg/L` at 30 minutes, and every model still gave `0.0%` advance warning on abrupt `Preore` crashes below `7.0 mg/L`.
+
 ## Executive Summary
 
 This report evaluates ten strictly causal dissolved oxygen forecasting models on two real, open access high frequency aquaculture sensor streams: the Preore Campaign 3 freshwater trout raceway (20 minute cadence, 4,954 observed ticks, industrial optical probe) and the Oman low cost IoT Nile tilapia pond segment S3 (5 minute cadence, 515 observed windows, analog galvanic probe). It also documents an **offline historical proactive aeration trigger replay** (`is_offline_replay: true`) conducted strictly on recorded Preore 20 minute test data.

@@ -60,6 +60,8 @@ Sixteen models are evaluated on GIFAS and ten sensor only models on Preore 20 mi
 
 ### Verified Track 1 Forecasting Results
 
+**In plain language:** We tested whether software can predict dissolved oxygen levels from 5 minutes to 3 hours ahead across five real fish farm sensor datasets, comparing Mistral's `Timestral` models against simpler baselines. On clean optical probes at the Italian trout farm (`Preore`), `Timestral` predicted oxygen well enough to cut typical error well below simply assuming water stays unchanged, and the smaller `5M` version nearly tied the larger `28M` version in half the computer time. On the noisy low cost Oman probe, measurement jitter swallowed those differences, and the `Royer` dataset turned out to be a smaller slice of `Preore` rather than a separate farm.
+
 | Dataset | Cadence | Unit | Primary Horizon Winner (MAE) | Secondary Highlight | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `preore_20min` (`n=990` at 20 min) | 20 min | `mg/L` | `T1_28M` (`0.1918`) | `T1_28M` wins every horizon (20 to 180 min) | `5M` ties `28M` (`+0.0029`, inconclusive) in half the CPU time |
@@ -69,6 +71,8 @@ Sixteen models are evaluated on GIFAS and ten sensor only models on Preore 20 mi
 | `royer` (`n=278` at 1 h) | 1 h | `mg/L` | `T1_28M` (`0.4248`) | `T1_28M` (`0.5012`) at 6 h | Strict 696 h subset of Preore C1, not an independent farm |
 
 Early warning and **offline proactive aeration trigger replay (`is_offline_replay: true`, NOT closed loop physical validation)**:
+
+**In plain language:** Forecasting numbers only matter on a farm if they trigger oxygen valves early enough without waking staff constantly. On historical `Preore` logs, our three layer safety supervisor isolated every recorded sensor fault (`16/16`), handled gentle dips silently without paging people (`18/26`), and immediately paged every critical crash below `7.0 mg/L` (`6/6` on the test slice), while our pure Python PLC interlock emulation passed all `14` offline hardware scenarios. The honest catch is that manual phone notes from the Oman farm missed real pump shutoffs, sudden daytime crashes still cannot be foreseen from past water oxygen alone, and all `8` archive drops below `7.0 mg/L` happened during morning hours alongside probe lifts, so real farm safety still needs physical switches and two probes side by side.
 
 * On Preore 20 min at `dev_val_p10` (`9.63 mg/L`, 60 min horizon), `T1_28M` doubles pre onset recall over Persistence (`40.0%`, 10 of 25, versus `20.0%`, 5 of 25) while cutting false alerts nearly in half (`2.11` versus `3.79` per day).
 * **Three layer safety supervisor (`EXP-014`, `reports/safety_supervisor.md`)**: On offline replay across Preore and GIFAS real archives (`causal_invariance` `max_state_diff == 0`), with `v0.4.0` fail safe critical bypass enabled, the supervisor isolated **`16/16` real fault episodes** (`0` false NO3 or ODO drift tickets on healthy `ENTRANCE`), captured **`6/6` (`100%`)** Preore test critical drops below `7.0 mg/L` at `0` tick delay (up from `3/6` in `v0.3.0`; full archive `8/8`), achieved **`69.2%` silent preemption (`18/26`) with `0` human pages**, held **`0` spurious GIFAS air exposure pages**, and kept Preore test human pages at **`0.51` per day** versus `1.16` per day for naive `< 8.5 mg/L` (`0.44` for naive `< 7.0 mg/L`). Honest limitation: all `8` archive drops below `7.0 mg/L` fall in `08:00` to `11:40 UTC` alongside recurring `ENTRANCE` lifts. In `EXP-015` (`src/safety/plc_interlock.py`, `is_offline_hardware_emulation: true`), the dependency free stdlib PLC interlock passed **`14/14`** 2oo2/1oo2 scenarios at **`0.0011 ms/tick` mean (`0.0015 ms/tick` p99)**. In `EXP-013` (`reports/iot_ops_ablation.md`), manual phone note covariates gave **null or negative lift** (`0` pump shutoffs overlapped live telemetry; `X_res` was worse at `5`, `15`, and `30` min; `T1_5M` max diff `0.0009 mg/L`). Offline replay does **NOT** support `99.9%` recall with `0` false alarms without hardwired `1 s` PLC interlocks and co located dual probes.
@@ -80,6 +84,8 @@ Early warning and **offline proactive aeration trigger replay (`is_offline_repla
 
 All Track 2 evaluations are strictly standalone and never paired with GIFAS or Preore water quality logs.
 
+**In plain language:** Water probes only measure one tiny point, so we separately tested whether simple cameras can tell when fish stop eating, track a moving school through murky frames, and spot crowding or panic. The camera models ran fast on CPU or Apple Silicon, separated feeding from stopping with strong accuracy on short clips, and improved fish counting significantly when trained across six camera sources (`YOLOv8n v2`) instead of one. The honest catch is that the feeding clips all came from a single tank recorded within seven minutes, the 40 second tracking clip triggered frequent false alarms when fish drifted normally without a longer baseline, and sudden lethargy went undetected, so these cameras still need multi day testing across real trout raceways.
+
 * **Pillar A: Feeding appetite and cessation (`UFFIA` demo clips)**: 10 lightweight CPU optical flow, frame diff, entropy, and Laplacian features run at **`6.72x` real time on CPU** (`148.76 ms` per 1 s window). Automated luma and Laplacian gating trims 3 s title cards and fade transitions (`12` `excluded_intro` windows). Under strict per clip chronological splitting with a dropped `5.0 s` embargo (`61` train, `20` embargo, `24` test), `RandomForestClassifier` achieves **`0.7917` 4 class accuracy**, **`0.7417` macro F1**, **`0.9375` feeding versus cessation AUROC**, and **`1.0000` strong frenzy AUROC**. *Caveat*: All four demo clips share the same fixed overhead indoor tank within 7 minutes on June 24, 2022 (`Medium` has 1 test window); results are a same tank temporal upper bound requiring cross tank validation.
 * **Pillar B: Continuous tracking and anomaly safety net (`BoostCompTrack` 40 s AVI)**: Fine tuned `YOLOv8n` plus two stage `ByteTrack` on 200 frames (`5.0` fps) maintained **`824` unique confirmed tracks** (mean `2.36 s`, **max `24.60 s`**) with **`2,514` Stage 2 low confidence occlusion recoveries (`28.24%` of matches)**. Fit on seconds 0 to 19 and tested on normal seconds 20 to 39, raw 1 s MAD drift triggered **`11 / 20` false alarms (`55.0%`)** versus **`0 / 20` (`0.0%`) for `IsolationForest` alone** and `2 / 20` (`10.0%`) with 3 s persistence. *Offline fault injection (`is_offline_fault_injection: true`, NOT field hypoxia)*: `inlet_piling_shift` (delay `0 s`, peak z `10.66`), `panic_burst_shock` (delay `0 s`, peak z `8.20`), and `surface_crowding_ramp` (delay `1 s`, peak z `15.49`) broke cleanly above baseline drift, whereas `sudden_freeze_lethargy` (65% flow drop) went undetected on the injected channel (peak z `2.71`, score delta `+0.052`).
 * **Pillar C: Cross camera detector benchmark (`BoostCompTrack` frames)**: Fine tuning `YOLOv8n v1` strictly on `CS_train` plus two stage `ByteTrack` delivered a **`3.83x` F1 jump** (`0.1326` to `0.5085` at IoU `0.50`) and a **`46.3%` count MAE cut** (`55.12` to `29.62`) on untouched `TS_train`. Expanding training in **`YOLOv8n v2` (`EXP-012`, `reports/yolo_v2_benchmark.md`)** across six sources (`290` frames, `5,160` boxes, `0` `TS_train` leaks) raised untouched `TS_train` recall to **`61.86%` (`+19.9 pp`)**, F1 to **`0.5797`**, and cut count MAE by **`45.6%`** (`16.12` fish/frame) versus `v1`, trading off lower precision (`-9.9 pp`, `0.5455`) and overcounting (`+11.38` bias). `IDF1` is honestly omitted (`null`) because LabelMe `group_id` resets per frame. Legacy `pixtral-large-24-11` was retired May 31, 2026; GA alternatives (`mistral-large-4-0`, `mistral-small-2603`, `ministral-8b-2512`, `ministral-14b-2512`) are recorded with API status `not_run_missing_api_key`.
@@ -87,6 +93,8 @@ All Track 2 evaluations are strictly standalone and never paired with GIFAS or P
 ## Timestral Ops Benchmark Suite (`v0.2.1`, Apache 2.0)
 
 Pinned in `pyproject.toml` to `timestral-ops` commit `ea3727b1d693e161ba740e7473d1f3f25bc2f7ae` (CPU only, bundled in `web/public/data/timestral_ops.json`, served at `/api/timestral-ops`). All three outcomes are reported transparently:
+
+**In plain language:** We tested the open source `timestral-ops` toolkit on three jobs to see where it actually helps and where it falls short. It worked well at filling past sensor dropouts for clean historical records and classified clean `25` fps feeding clips accurately once we caught and removed a hidden video duplication glitch that had caused fake perfect scores. However, it honestly lost to direct oxygen forecasting when trying to predict upcoming low oxygen events because its per window scaling threw away the exact oxygen level in `mg/L`.
 
 | Experiment | Task and Causality | Result | Key Caveat or Root Cause |
 | --- | --- | --- | --- |
@@ -103,7 +111,7 @@ src/forecast/               Causal models, run_benchmark, aeration_replay, and e
 src/eval/                   Splits, metrics, bootstrap, multi_dataset, imputation_benchmark, export_web_data
 src/vision/                 BoostCompTrack, YOLOv8n/ByteTrack, feeding_benchmark, feeding_timestral, continuous_anomaly
 src/api/server.py           FastAPI backend serving 5 datasets, replay, conformal trigger, Track 2, YOLO v2, timestral_ops, and 29 PNGs
-tests/                      62 pytest checks across schema, embargo, invariance, Dual Track, vision, timestral_ops, conformal, and YOLO v2
+tests/                      69 pytest checks across schema, embargo, invariance, Dual Track, vision, timestral_ops, conformal, safety supervisor, PLC interlock, and YOLO v2
 data/                       8 manifests (708 entries total), normalized parquets, synthetic fixture
 results/                    Metrics CSVs, predictions parquets, replay, conformal, feeding, anomaly, YOLO v2, and timestral_ops JSONs
 reports/                    18 Markdown reports plus 29 PNG figures in reports/figures/
@@ -146,7 +154,7 @@ Track 2 standalone camera benchmarks and Timestral Ops experiments:
 .venv/bin/python -m src.eval.imputation_benchmark
 ```
 
-Evaluation, web data export, and full test suite (`53` passed, `0` failed, `0` skipped):
+Evaluation, web data export, and full test suite (`69` passed, `0` failed, `0` skipped):
 
 ```bash
 .venv/bin/python -m src.eval.report --data data/paired.parquet --predictions results/predictions.parquet --config configs/benchmark.yaml --manifest data/manifest.csv --vision-json results/vision_summary.json
@@ -179,6 +187,8 @@ Studio features:
 ## Reports and Protocol
 
 * [reports/decision_memo.md](reports/decision_memo.md) (Dual Track strategic decision memo)
+* [reports/safety_supervisor.md](reports/safety_supervisor.md) (Three layer causal safety supervisor and fail safe critical bypass)
+* [reports/iot_ops_ablation.md](reports/iot_ops_ablation.md) (Oman 1 minute raw telemetry operational covariate ablation)
 * [reports/conformal_trigger.md](reports/conformal_trigger.md) (Split CQR calibration and proactive trigger Pareto frontier)
 * [reports/yolo_v2_benchmark.md](reports/yolo_v2_benchmark.md) (Multi source YOLOv8n v2 cross camera benchmark)
 * [reports/trout_pilot_protocol.md](reports/trout_pilot_protocol.md) (Dual Track French rainbow trout raceway passive pilot protocol)
@@ -198,8 +208,8 @@ Studio features:
 ## Repository workflow and governance
 
 * [CONTRIBUTING.md](CONTRIBUTING.md) (branch naming, Conventional Commits, pull request workflow, local hooks, and causality rules)
-* [CHANGELOG.md](CHANGELOG.md) (release history and scientific findings for `v0.1.0`, `v0.1.1`, and `v0.2.0`)
-* [experiments/README.md](experiments/README.md) (index of all 14 verified experiments backed by [experiments/registry.yaml](experiments/registry.yaml))
+* [CHANGELOG.md](CHANGELOG.md) (release history and scientific findings for `v0.1.0`, `v0.1.1`, `v0.2.0`, `v0.3.0`, and `v0.4.0`)
+* [experiments/README.md](experiments/README.md) (index of all 15 verified experiments backed by [experiments/registry.yaml](experiments/registry.yaml))
 * [docs/decisions/README.md](docs/decisions/README.md) (Architecture Decision Records covering the Dual Track pivot and selective `timestral-ops` adoption)
 * [.github/workflows/ci.yml](.github/workflows/ci.yml) and [.github/workflows/release.yml](.github/workflows/release.yml) (automated Python, web, and release checks)
 * [scripts/setup_github_repo.sh](scripts/setup_github_repo.sh) (opt in bootstrap helper for creating the remote repository and applying [.github/ruleset-main.json](.github/ruleset-main.json))

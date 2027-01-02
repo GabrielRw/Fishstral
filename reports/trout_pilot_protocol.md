@@ -1,5 +1,9 @@
 # Dual Track French Rainbow Trout Raceway Passive Pilot Protocol
 
+## Plain language summary
+
+This protocol lays out how to safely test Fishstral on a real French rainbow trout raceway without touching or risking existing farm alarms. It puts industrial optical probes, discharge flow, feeder taps, and aerator or LOX switches on a read only edge computer alongside calibrated overhead and angled cameras for at least `90` summer days. The honest catch is that none of our offline logs or replays count as live validation, so all `11` readiness gates (`G1` through `G11`, including multi day camera baselines and cross tank feeding tests) must pass before any operator advisory step is even reviewed.
+
 ## Purpose and Dual Track Architecture
 
 This protocol defines a passive, read only, non interfering pilot deployment for a French rainbow trout (*Oncorhynchus mykiss*) concrete raceway farm. It operationalizes the **Dual Track Architecture** established in `reports/decision_memo.md`:

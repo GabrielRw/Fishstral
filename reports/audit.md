@@ -1,5 +1,9 @@
 # GIFAS Dataset Audit Report
 
+## Plain language summary
+
+We checked whether the public Norwegian salmon cage archive (`GIFAS`) really contains overlapping water probe oxygen readings and underwater sonar measurements of fish swimming depth. It does: out of `3,220` hourly rows from May to October 2019, `2,673` have real oxygen readings and `1,661` have both oxygen and sonar aligned cleanly after fixing a one hour timezone offset and excluding modeled files. The honest catch is that sonar is missing far more often during the day (`40.5%` vs `34.8%` at night proxy) and a `434` hour oxygen outage lands right inside the final test split, leaving only `210` observed oxygen hours (`201` paired with sonar) for final scoring.
+
 ## Provenance and Archive Verification
 
 Real environmental sensor measurements and real hydroacoustic fish distribution observations were retrieved from Zenodo record `5870744` (`10.5281/zenodo.5870744`), titled "Dataset produced on the GIFAS pilot site as part of the GAIN project". The archive `PrecisionAquaculture.jl-main.zip` (7,384,095 bytes) matches the published MD5 checksum `4bdbebe343ee9c7adda6db874e654a5f` and has SHA256 `1fb99e88b9ff8a5ce06cec5838b5f063db000c00ae530a47b1ddd99978a1ce23`. License is `cc-by-4.0` (open access, attribution required). All 53 extracted files and the archive itself are inventoried in `data/manifest.csv`.

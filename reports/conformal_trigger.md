@@ -1,5 +1,9 @@
 # Split CQR, Validation Calibrated Blending, and Proactive Trigger Pareto Frontier
 
+## Plain language summary
+
+We tested whether calibrating uncertainty bands on validation data (`Split CQR`) and blending `Timestral` with `AquaPatch` could warn earlier about gentle oxygen dips on the `Preore` 20 minute trout raceway without peeking at the test split. Calibration legitimately narrowed `T1_28M` intervals by `4.5%` to `5.3%` and, in offline historical replay, caught `69.2%` of dips below `9.63 mg/L` (`18/26`) at `1.24` false alerts per day. The honest catch is that the validation period was calmer than the test period, pure zero shot `T1_28M` still beat the blended model (`0.3457` vs `0.3635 mg/L` mean error), and offline replay is not physical validation of a real oxygen valve.
+
 This report evaluates three zero test peeking upgrades on real Preore 20 minute raceway exit dissolved oxygen (`data/preore_20min.parquet`, `mg/L`):
 
 1. Split Conformalized Quantile Regression (`CQR`) for `T1_28M` and `T1` (`5M`) across all five horizons (`20, 40, 60, 120, 180` min).

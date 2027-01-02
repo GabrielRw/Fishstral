@@ -1,5 +1,9 @@
 # Fishstral Track 2B: Continuous School Level Tracking and Anomaly Detection
 
+## Plain language summary
+
+We ran our fine tuned `YOLOv8n` detector and `ByteTrack` tracker over a real 40 second underwater salmon video to see if a camera can maintain fish tracks and flag sudden group stress without pairing to water logs. Tracking worked well (`824` tracks lasting up to `24.60 s`, recovering `2,514` occluded matches), and three injected stress patterns (crowding, panic burst, and piling) spiked clearly above normal drift. The honest catch is that fitting on only 20 seconds of video caused `11` false alarms in `20` normal seconds from ordinary fish movement (`55.0%`), `IsolationForest` stayed conservative with `0/20` false alarms alone, and sudden lethargy went undetected, while all fault tests were synthetic offline injections rather than real hypoxia.
+
 ## Executive Summary
 
 We downloaded and verified the real continuous 40 second BoostCompTrack underwater salmon cage clip (`Korsneset_Merd07_22228352`, Zenodo `10.5281/zenodo.16880877`, CC BY 4.0 license) and processed 200 uniformly sampled frames at 5.0 fps (exact 0.2 s spacing). Using the existing fine tuned YOLOv8n weights trained solely on `CS_train`, two stage ByteTrack tracking, and uncalibrated pixel space raceway behavioral features, the pipeline maintained continuous tracks averaging 2.36 s (max 24.60 s) with 2,514 Stage 2 low confidence occlusion recoveries (28.24% of all matched updates).

@@ -1,5 +1,9 @@
 # EXP 014: three layer causal safety supervisor versus a naive single probe alarm
 
+## Plain language summary
+
+We wrapped our oxygen forecasts inside a three layer safety supervisor that separates broken sensors from real emergencies, quietly boosts oxygen on gentle dips, and refuses to stay silent on sudden crashes below `7.0 mg/L`. In offline replay across real `Preore` and `GIFAS` archives, it isolated all `16/16` recorded sensor faults, handled `18/26` (`69.2%`) gentle dips silently with zero human pages, kept `0` false pages during `GIFAS` air exposure events, and immediately paged all `6/6` `Preore` test drops below `7.0 mg/L` (`0.51` pages/day vs `1.16` for naive `< 8.5 mg/L`). The honest catch is that all `8` archive drops below `7.0 mg/L` occurred between `08:00` and `11:40 UTC` alongside recurring inlet probe lifts, so real farm reliability still requires two probes side by side plus hardwired PLC switches.
+
 Offline replay on real archives already on disk. This is not closed loop physical validation. Every number below is measured, none is a target. Nothing here supports a claim of 99.9 percent recall with zero false alarms.
 
 ## 1. What was built

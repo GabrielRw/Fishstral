@@ -1,5 +1,9 @@
 # Freshwater Trout Dataset Audit Report
 
+## Plain language summary
+
+We audited two open access European freshwater rainbow trout raceway archives (`Preore` and `Royer`) to verify timestamps, units, sensor coverage, and data quality before modeling. The most important discovery was a provenance trap: all `696` hourly rows of `Royer` match `Preore` Campaign 1 exactly (`0.0 mg/L` oxygen difference after shifting summer time to UTC), meaning `Royer` is a subset of `Preore` rather than a separate farm. We also excluded modeled simulation files and confirmed that `Preore` spans three separate monitoring campaigns (`3,275` observed exit oxygen hours) separated by multi month gaps.
+
 ## Provenance and Archive Verification
 
 Two open access freshwater rainbow trout archives from the EU H2020 GAIN project (grant 773330) were acquired from Zenodo, checksum verified, safely extracted, and inventoried into `data/trout_manifest.csv` (29 rows: 2 archives plus 27 extracted files). Both archives carry license `cc-by-4.0` with attribution required.
