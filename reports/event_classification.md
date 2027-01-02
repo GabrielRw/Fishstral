@@ -1,5 +1,9 @@
 # Causal Pre Onset Low Oxygen Event Classification on Preore 20 Minute Data
 
+## Plain language summary
+
+We tested whether `timestral-ops` could classify upcoming low oxygen dips in the next 20 to 60 minutes directly on `Preore` 20 minute water data instead of forecasting the oxygen curve first. It honestly lost to direct forecasting on both thresholds (`0.678` vs `0.860` AUROC at `9.63 mg/L` and `0.696` vs `0.836` at `8.50 mg/L`), and also trailed a simple summary statistic logistic regression baseline on ranking. The root cause is that per window normalization throws away the exact distance between current oxygen and the alarm threshold in `mg/L`, and crashes below `7.0 mg/L` had too few training examples to train a classifier at all.
+
 ## Executive Verdict
 
 On held out Preore 20 minute test data, `TimestralOps_5M_pure` achieved AUROC 0.678 and PR AUC 0.215 at `dev_val_p10` (9.63 mg/L), versus `SummaryStats_LogReg` (0.795 / 0.276) and `T1_28M_regression` (0.860 / 0.517). At `operational_8_5` (8.50 mg/L), `TimestralOps_5M_pure` achieved AUROC 0.696 and PR AUC 0.198, versus `SummaryStats_LogReg` (0.795 / 0.143) and `T1_28M_regression` (0.836 / 0.347). Pre onset ranking vs `SummaryStats_LogReg`: mixed or trailing. Pre onset ranking vs `T1_28M_regression`: did not surpass T1_28M_regression on both thresholds. Because `T1_28M_regression` already forecasts the full next 60 minute trajectory with a 28M parameter backbone and `dev` contains only 21 positive pre onset ticks at 8.50 mg/L, these results reflect true held out performance without test peeking or subsampling.

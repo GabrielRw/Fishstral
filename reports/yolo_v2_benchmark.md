@@ -1,5 +1,9 @@
 # Fishstral Track 2: YOLOv8n v2 Multi Source Upgrade
 
+## Plain language summary
+
+We expanded our salmon detector training set from one camera (`25` frames) to six public sources (`290` frames, `5,160` boxes) with zero leakage into the untouched test camera (`TS_train`). On that separate camera, recall jumped from `41.97%` to `61.86%`, F1 rose from `0.5085` to `0.5797`, and counting error dropped by `45.6%` (`29.62` to `16.12` fish per frame). The honest trade off is that precision fell from `64.48%` to `54.55%` and the detector flipped from undercounting by `29.6` fish to overcounting by `11.4` fish per frame, while `IDF1` remains unavailable without persistent track labels.
+
 ## Summary
 
 `v2` fine tunes `yolov8n.pt` on 290 annotated salmon frames from six sources (5,160 boxes, of which 4,150 come from sources beyond `CS_train`). It is evaluated on `TS_train` (`Korsneset_Merd07_20240502`, camera `22228352`, 8 dense frames, 679 ground truth boxes), which never entered training, dataset splitting, or confidence threshold tuning.

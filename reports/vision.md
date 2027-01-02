@@ -1,5 +1,9 @@
 # Fishstral Vision Feasibility Report
 
+## Plain language summary
+
+We tested whether a fine tuned `YOLOv8n` fish detector plus `ByteTrack` tracker outperforms a classical OpenCV baseline when moved to a completely untouched camera (`TS_train`). Training strictly on `25` GoPro frames (`CS_train`) delivered a `3.83x` F1 jump (`0.1326` to `0.5085` at IoU `0.50`) and cut counting error by `46.3%` (`55.12` to `29.62` fish per frame) on the separate camera at `72.0 ms/frame`. The honest catch is that `v1` still undercounted distant fish by about `30` per frame, tracking ID accuracy (`IDF1`) cannot be computed because source labels reset IDs every frame, and Mistral Vision API checks remain unrun without an API key.
+
 ## Scope and Provenance
 
 This report evaluates two underwater fish detection and tracking pipelines alongside pixel space raceway behavioral feature extraction and Mistral Vision API model readiness on the BoostCompTrack dataset (Zenodo record 16880877, DOI `10.5281/zenodo.16880877`, license `cc-by-4.0`, retrieved December 31, 2026 UTC).

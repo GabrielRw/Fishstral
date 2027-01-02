@@ -1,5 +1,9 @@
 # Cross Site Freshwater Trout and Marine Salmon Benchmark Synthesis
 
+## Plain language summary
+
+We compared oxygen forecasts across our marine salmon cage (`GIFAS`), our independent Italian trout raceway (`Preore`), and the `Royer` subset using strict chronological splits with zero future leakage. On `Preore`, `Timestral 28M` with inlet water readings cut 1 hour error by `20.8%` vs staying flat (`0.2311` vs `0.2917 mg/L`), and predicting oxygen changes rescued `XGBoost` at 1 hour across all three tables. The honest catch is that `Royer` is not an independent farm, sonar depth on `GIFAS` stayed inconclusive at 1 hour, and every hourly model gave `0.0%` advance warning on sharp single hour drops below `7.0 mg/L`.
+
 ## Executive Summary
 
 This report synthesizes strictly causal rolling origin dissolved oxygen forecasts across three benchmark tables: the marine Atlantic salmon sea cage archive at GIFAS (`pct_sat`, 16 models, 176 common paired origins at 1 hour), the Italian freshwater rainbow trout raceway archive at Preore (`mg/L`, 10 models, 654 common origins at 1 hour), and the Royer and Pastres summer raceway benchmark (`mg/L`, 10 models, 278 common origins at 1 hour).

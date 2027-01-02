@@ -1,5 +1,9 @@
 # Fishstral Track 2A Experiment 2: Temporal Feeding Classification With TimestralClassifier
 
+## Plain language summary
+
+We tested frozen `Timestral 5M` inside `timestral-ops` to classify feeding intensity from short motion sequences on the same four overhead tank videos. First, our audit caught a serious hidden trap: raw `15` fps sampling created fake perfect `1.0000` scores because duplicated frames from a `25` to `30` fps conversion gave each clip a telltale rhythm. After removing duplicates cleanly to recover true `25` fps motion, `TimestralOps_5M_pure` hit `91.67%` accuracy and `0.9922` cessation AUROC at `2.98x` real time on CPU, though the single tank seven minute session limit, a residual `12.5` Hz ripple, and `1` `Medium` test window mean these remain upper bounds.
+
 ## Executive Summary and Honest Verdict
 
 This experiment evaluates frozen `mistralai/Timestral-5M` (HuggingFace SHA `bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f`, CPU only) wrapped in `timestral_ops.classifier.TimestralClassifier` for multivariate school level feeding intensity classification on the four UFFIA demonstration videos (`None.mp4`, `Weak.mp4`, `Medium.mp4`, `Strong.mp4`), matching the exact `1` s window boundaries, labels, and chronological splits from [feeding_windows.csv](../results/feeding_windows.csv) and [feeding_summary.json](../results/feeding_summary.json) (`12` `excluded_intro`, `61` `train`, `20` `embargo` with exact `5.0` s end to start gap, `24` `test`).

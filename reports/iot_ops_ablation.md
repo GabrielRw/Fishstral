@@ -1,5 +1,9 @@
 # EXP-013: Layer 2 operational covariate ablation (Oman tilapia IoT, 1 minute)
 
+## Plain language summary
+
+We tested whether adding `40` real operator logged farm events (feeding, water changes, pump notes, maintenance) to 1 minute oxygen telemetry from the Oman tilapia pond improved short horizon forecasts. It did not: adding manual notes made residual `XGBoost` worse at `5`, `15`, and `30` minutes and left `Timestral 5M` basically unchanged (maximum difference `0.0009 mg/L`). The honest reason is simple: manual phone logs missed live hardware overlap, with `0` logged pump shutoffs inside the live sensor windows, showing that real automation needs direct PLC switch signals instead of handwritten notes.
+
 Real ~6 second raw telemetry from `AhmedTheNetCoder/DO-Forecasting-Tilapia-Dataset` (commit `d95207b6f129c3de1f426ec90eed5a38f46832b8`, DOI 10.3390/s26134242, license CC BY 4.0) is aggregated into completed 1 minute UTC windows and joined to all 40 real operator logged events. Every row has `is_synthetic=False` and `oxygen_reconstructed=False`. No oxygen target is interpolated.
 
 ## 1. Timestamp alignment

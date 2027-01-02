@@ -1,5 +1,9 @@
 # Fishstral Decision Memo: Dual Track Architecture
 
+## Plain language summary
+
+This memo explains why Fishstral stopped trying to predict routine 1 hour oxygen levels from fish swimming depth and instead split into two focused tracks. Adding sonar depth barely changed oxygen error on the Norwegian salmon archive (`+0.0184 pct_sat`, statistically inconclusive), missed lots of daylight hours, and could not anticipate abrupt raceway drops below `7.0 mg/L`. Today, Track 1 uses clean optical water probes for short horizon oxygen warnings, while Track 2 uses standalone cameras to spot feeding changes and group agitation, leading toward a safe passive pilot on a French trout farm.
+
 ## Decision Question and Strategic Pivot
 
 Fishstral began with a single question: do causal fish school depth summaries derived from in cage sonar reduce routine 1 hour dissolved oxygen forecast error relative to an identical sensor only foundation model?

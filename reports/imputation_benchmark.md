@@ -1,5 +1,9 @@
 # Zero Shot Retrospective Sensor Gap Imputation Benchmark
 
+## Plain language summary
+
+We tested whether `timestral-ops` can fill missing gaps in past water probe records by looking at real readings both before and after each dropout. Across `48` masked gaps of `16`, `32`, and `64` steps on `Preore` and `GIFAS`, bidirectional `Timestral 5M` beat both straight line interpolation and forward only prediction on every single slice (`13.73%` lower error than linear on `Preore` and `16.98%` lower on `GIFAS`) at about `0.10 s` per gap on CPU. The honest catch is that looking into the future is strictly for retrospective historical logs (never live forecasting), and it can still miss a sudden deep plunge buried inside a long outage.
+
 > **Strict causality boundary (`strictly_retrospective_offline_only: true`):** Bidirectional imputation reads real observed oxygen readings that occur **after** each masked gap. It is strictly valid for **offline historical gap recovery, compliance logs, and post hoc reporting**. Never run bidirectional imputation before forward forecasting, early warning evaluation, or any causal online benchmark.
 
 ## Summary Verdict

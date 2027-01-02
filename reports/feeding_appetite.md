@@ -1,5 +1,9 @@
 # Fishstral Track 2A: School Level Fish Feeding Appetite and Cessation Detection
 
+## Plain language summary
+
+We tested whether lightweight camera motion features running fast on CPU (`6.72x` real time) can tell four levels of fish feeding intensity apart without tracking individual fish. After automatically removing 3 second black title cards and fade blurs, `RandomForest` reached `79.17%` four class accuracy and `0.9375` AUROC for separating active feeding from stopping on untouched chronological test windows. The honest catch is that all four demonstration clips show the same fixed indoor tank within seven minutes on June 24, 2022, and `Medium` leaves only `1` test window, so real cross tank validation is still required.
+
 ## Scope and Provenance
 
 This report benchmarks lightweight CPU school level motion and surface disturbance features for four class fish feeding intensity classification, feeding versus cessation detection, and strong frenzy detection on the four labeled FFIA demonstration videos published in `FishMaster93/UFFIA_demopage` (commit `ad46770b995b7fa8cb151f5af7dbb8856180b810`, retrieved `2026-12-31T09:43:23Z`).
