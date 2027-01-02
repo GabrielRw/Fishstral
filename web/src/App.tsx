@@ -712,6 +712,35 @@ export default function App() {
                 Enable Advanced mode
               </Button>
             </Card>
+
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+              <div className="space-y-0.5">
+                <p className="text-[13px] font-medium text-[var(--ink-primary)]">
+                  Partnering or planning a 60 day read only shadow pilot?
+                </p>
+                <p className="text-[12px] text-[var(--ink-secondary)]">
+                  Open source under Apache 2.0. Zero actuator writes during shadow auditing alongside OxyGuard, OpenPLC, or Siemens S7 cabinets.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-[12.5px] font-medium">
+                <a
+                  href="https://github.com/GabrielRw/Fishstral/blob/main/docs/partner_brief_en.md"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
+                >
+                  Partner brief (EN / FR)
+                </a>
+                <a
+                  href="https://github.com/GabrielRw/Fishstral/issues/new?template=pilot_inquiry.yml"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#FA500F] hover:underline"
+                >
+                  Request shadow pilot
+                </a>
+              </div>
+            </Card>
           </div>
         ) : (
           <div className="space-y-6">

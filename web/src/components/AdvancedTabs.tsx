@@ -81,6 +81,7 @@ import { EventClassifierCard, ImputationBenchmarkCard } from './TimestralOpsPane
 import { ConformalTriggerCard } from './RoiUpgradesPanels';
 import { ProductionReadinessChecklist, SafetySupervisorPanel } from './SafetySupervisorPanel';
 import { IndustrialParityPanels } from './IndustrialParityPanels';
+import { RoiCalculatorCard } from './RoiCalculatorCard';
 
 export interface AdvancedControlsState {
   showQuantiles: boolean;
@@ -1454,6 +1455,8 @@ export function AdvancedTabs({
 
       {activeTab === 'pilot' ? (
         <div className="space-y-6">
+          <RoiCalculatorCard />
+
           <PilotProtocolPanel protocol={pilotProtocol} />
 
           <ProductionReadinessChecklist
