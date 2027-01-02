@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FlaskConical,
   Moon,
+  PlayCircle,
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
@@ -13,7 +14,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { useFishstralData } from './hooks/useFishstralData';
-import type { DatasetId } from './lib/types';
+import type { DatasetId, ForecastData } from './lib/types';
 import {
   formatComparisonLabel,
   formatDatasetShortLabel,
@@ -46,6 +47,7 @@ import { AdvancedTabs, type AdvancedControlsState } from './components/AdvancedT
 import { RoiCalculatorCard } from './components/RoiCalculatorCard';
 import { PilotProtocolPanel } from './components/PilotProtocolPanel';
 import { ProductionReadinessChecklist } from './components/SafetySupervisorPanel';
+import { BacktestReplayView } from './components/BacktestReplayView';
 
 const THEME_KEY = 'fishstral_theme';
 const DATASET_OPTIONS: DatasetId[] = [
@@ -56,7 +58,7 @@ const DATASET_OPTIONS: DatasetId[] = [
   'royer',
 ];
 
-type TopLevelTab = 'overview' | 'roi' | 'lab';
+type TopLevelTab = 'overview' | 'backtest' | 'roi' | 'lab';
 
 function verdictBadgeVariant(verdict: string | null | undefined) {
   const lower = (verdict ?? '').toLowerCase();
@@ -74,6 +76,7 @@ export default function App() {
   });
   const [topTab, setTopTab] = useState<TopLevelTab>('overview');
   const [selectedHorizon, setSelectedHorizon] = useState<number>(0.333333);
+  const [preoreForecastCache, setPreoreForecastCache] = useState<ForecastData | null>(null);
   const [controls, setControls] = useState<AdvancedControlsState>({
     showQuantiles: true,
     showDepthOverlay: false,
@@ -92,6 +95,12 @@ export default function App() {
       window.localStorage.setItem(THEME_KEY, 'light');
     }
   }, [darkMode]);
+
+  useEffect(() => {
+    if (data.activeDatasetId === 'preore_20min' && data.forecast) {
+      setPreoreForecastCache(data.forecast);
+    }
+  }, [data.activeDatasetId, data.forecast]);
 
   useEffect(() => {
     const preferred =
@@ -266,9 +275,15 @@ export default function App() {
 
   const topNavItems: Array<{ id: TopLevelTab; label: string; shortLabel: string }> = [
     { id: 'overview', label: 'Overview', shortLabel: 'Overview' },
-    { id: 'roi', label: 'ROI & Pilot', shortLabel: 'ROI & Pilot' },
+    { id: 'backtest', label: 'Backtest', shortLabel: 'Backtest' },
+    { id: 'roi', label: 'ROI & Pilot', shortLabel: 'ROI' },
     { id: 'lab', label: 'Technical Lab', shortLabel: 'Lab' },
   ];
+
+  const backtestForecast =
+    data.activeDatasetId === 'preore_20min' && data.forecast
+      ? data.forecast
+      : preoreForecastCache;
 
   return (
     <div className="min-h-screen bg-[var(--bg-ground)] text-[var(--ink-primary)] transition-colors duration-150">
@@ -306,7 +321,7 @@ export default function App() {
                   type="button"
                   onClick={() => switchTab(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex items-center rounded-[7px] px-2.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors sm:px-3.5 sm:text-[12.5px] ${
+                  className={`inline-flex items-center rounded-[7px] px-2 py-1.5 text-[11.5px] font-medium whitespace-nowrap transition-colors sm:px-3.5 sm:text-[12.5px] ${
                     active
                       ? 'border border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]'
                       : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -414,6 +429,14 @@ export default function App() {
                   </Button>
                   <Button
                     variant="secondary"
+                    size="md"
+                    icon={<PlayCircle className="h-4 w-4 text-[#FA500F]" />}
+                    onClick={() => switchTab('backtest')}
+                  >
+                    Watch Backtest Replay
+                  </Button>
+                  <Button
+                    variant="ghost"
                     size="md"
                     icon={<FlaskConical className="h-4 w-4" />}
                     onClick={() => switchTab('lab')}
@@ -576,7 +599,23 @@ export default function App() {
           </div>
         ) : null}
 
-        {/* TAB 2: ROI & PILOT */}
+        {/* TAB 2: BACKTEST REPLAY */}
+        {topTab === 'backtest' ? (
+          <BacktestReplayView
+            forecast={backtestForecast}
+            forecastLoading={data.loading || data.datasetLoading}
+            isPreoreForecast={Boolean(backtestForecast)}
+            onEnsurePreoreForecast={() => data.setActiveDatasetId('preore_20min')}
+            safetySupervisor={data.safetySupervisor}
+            mpcBenchmark={data.mpcBenchmark}
+            track2Camera={data.track2Camera}
+            videoUrl={data.videoUrl}
+            onOpenRoi={() => switchTab('roi')}
+            onOpenLab={() => switchTab('lab')}
+          />
+        ) : null}
+
+        {/* TAB 3: ROI & PILOT */}
         {topTab === 'roi' ? (
           <div className="space-y-6">
             <Card variant="warm" className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
