@@ -1,5 +1,29 @@
 # Fishstral
 
+**[Live Interactive Demo](https://gabrielrw.github.io/Fishstral/)** | **[Partner Brief (English)](docs/partner_brief_en.md)** | **[Note Partenaire (Francais)](docs/partner_brief_fr.md)** | **[PLC Integration Guide](docs/integration_guide.md)** | **[Request a Shadow Pilot](https://github.com/GabrielRw/Fishstral/issues/new?template=pilot_inquiry.yml)** | **[Apache 2.0 License](LICENSE)**
+
+![Fishstral Dual Track Web Studio running in static export mode](docs/assets/studio_simple.png)
+
+![EXP-017 closed loop simulation comparing Industrial PID and Fishstral Conformal MPC](docs/assets/mpc_vs_pid_benchmark.png)
+
+## Quickstart for Integrators (Read Only Shadow Mode)
+
+Fishstral includes a pure Python standard library shadow gateway (`src/edge/shadow_gateway.py`, zero PyTorch or ML dependencies) that reads mirrored raceway scans through the Modbus register contract (`src/safety/modbus_map.py`), evaluates deterministic `2oo3_hybrid` PLC logic (`src/safety/plc_interlock.py`), refuses every actuator coil write (`read_only=True`), and writes an NDJSON audit log (`shadow_audit.jsonl`).
+
+```bash
+python3 -m src.edge.shadow_gateway --simulate --smoke-ticks 60 --output-dir shadow_logs
+```
+
+Or run in Docker Compose (mounts `./shadow_logs:/data/logs`):
+
+```bash
+docker compose up --build
+```
+
+See the [PLC Integration Guide](docs/integration_guide.md) for the physical isolation flowchart, exact Modbus RTU / TCP register table, and IEC 61131-3 Structured Text (`ST`) snippet for OpenPLC, Siemens S7, and Codesys.
+
+> **Safety and Liability Notice:** Fishstral is open source research and shadow auditing software licensed under the Apache License 2.0. It is not a certified safety instrumented system (SIS) and must never replace existing OxyGuard controllers, hardwired flow and power interlocks, emergency LOX solenoids, or manual escalation procedures. All financial and oxygen savings figures are simulation estimates to verify on site during a 60 day read only shadow pilot.
+
 ## What is Fishstral? (The short version)
 
 Fishstral is an open source project built with Mistral AI tools that helps trout farms avoid sudden low oxygen emergencies before fish get hurt. It pairs water sensor forecasts with simple cameras so farmers get early warnings and spot behavior changes that water probes cannot see.
@@ -251,7 +275,7 @@ Studio features:
 ## Repository workflow and governance
 
 * [CONTRIBUTING.md](CONTRIBUTING.md) (branch naming, Conventional Commits, pull request workflow, local hooks, and causality rules)
-* [CHANGELOG.md](CHANGELOG.md) (release history and scientific findings for `v0.1.0`, `v0.1.1`, `v0.2.0`, `v0.3.0`, `v0.4.0`, and `v0.5.0`)
+* [CHANGELOG.md](CHANGELOG.md) (release history and scientific findings for `v0.1.0`, `v0.1.1`, `v0.2.0`, `v0.3.0`, `v0.4.0`, `v0.5.0`, and `v0.6.0`)
 * [experiments/README.md](experiments/README.md) (index of all 18 verified experiments backed by [experiments/registry.yaml](experiments/registry.yaml))
 * [docs/decisions/README.md](docs/decisions/README.md) (Architecture Decision Records covering the Dual Track pivot and selective `timestral-ops` adoption)
 * [.github/workflows/ci.yml](.github/workflows/ci.yml) and [.github/workflows/release.yml](.github/workflows/release.yml) (automated Python, web, and release checks)

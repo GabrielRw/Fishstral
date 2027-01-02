@@ -1,0 +1,69 @@
+name: Shadow pilot inquiry
+description: Request a 60 day read only shadow pilot, hardware integration check, or partner discussion.
+title: "[pilot]: "
+labels:
+  - pilot
+  - partnership
+body:
+  - type: markdown
+    attributes:
+      value: Submit this form to discuss a zero risk 60 day read only shadow pilot alongside your existing oxygen probes, PLC cabinet, and emergency alarms. Fishstral never writes to live solenoid valves during a shadow pilot.
+  - type: input
+    id: organization_role
+    attributes:
+      label: Organization and role
+      description: Tell us your farm, distributor, integrator, or gas supplier name and your role.
+      placeholder: "Example: Pisciculture de la Vallee, farm manager or PLC integrator"
+    validations:
+      required: true
+  - type: input
+    id: region_country
+    attributes:
+      label: Region and country
+      description: Where is the site or service territory located?
+      placeholder: "Example: Brittany, France"
+    validations:
+      required: true
+  - type: input
+    id: raceways_tonnage
+    attributes:
+      label: Raceway count and annual tonnage
+      description: Approximate number of active raceways or tanks and annual trout or fish production in tonnes.
+      placeholder: "Example: 8 raceways, 250 tonnes per year"
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Existing probe and PLC hardware
+      description: List your current dissolved oxygen probes, RS485 or analog wiring, PLC brand, and emergency LOX alarm setup.
+      placeholder: "Example: OxyGuard Atlantic, Siemens S7, Modbus TCP gateway, dedicated emergency LOX solenoid"
+    validations:
+      required: true
+  - type: dropdown
+    id: objective
+    attributes:
+      label: Primary pilot objective
+      options:
+        - Reduce liquid oxygen spend while keeping safety margins
+        - Detect biofouling and slow optical probe drift early
+        - Audit existing alarms and reduce false callouts
+        - Reseller, distributor, or PLC integrator partnership
+        - Liquid oxygen supplier value added pilot
+        - Research collaboration or external validation dataset
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context or preferred timeline
+      description: Share target start window, connectivity constraints, or specific questions.
+    validations:
+      required: false
+  - type: checkboxes
+    id: safety_checks
+    attributes:
+      label: Safety checks
+      options:
+        - label: This submission does not contain passwords, API keys, or confidential farm telemetry.
+          required: true
