@@ -655,8 +655,7 @@ function OxygenBacktestPlayer({
     <Card className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <Badge variant="brand">Real farm archive</Badge>
-          <h2 className="pt-1 text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
+          <h2 className="text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
             Animated Oxygen Forecast Replay.
           </h2>
           <p className="max-w-[740px] text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
@@ -724,28 +723,30 @@ function OxygenBacktestPlayer({
             <button
               type="button"
               onClick={() => handleJump(jumpTargets.mildDip)}
-              className="rounded-full border border-[#FCD6C5] bg-[#FFF1EB] px-2.5 py-1 text-[11.5px] font-medium text-[#C93D0B] transition-colors hover:bg-[#FFE3D6] dark:border-[#FA500F]/40 dark:bg-[#FA500F]/15 dark:text-[#FF9E75]"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-light)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-soft)]"
             >
+              <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#FA500F]" aria-hidden="true" />
               Mild dip (silent boost)
             </button>
             <button
               type="button"
               onClick={() => handleJump(jumpTargets.critical)}
-              className="rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-1 text-[11.5px] font-medium text-[#B91C1C] transition-colors hover:bg-[#FEE2E2] dark:border-[#EF4444]/40 dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-light)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-soft)]"
             >
+              <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#DC2626]" aria-hidden="true" />
               {'Critical drop (< 7.0 mg/L)'}
             </button>
             <button
               type="button"
               onClick={() => handleJump(jumpTargets.calm)}
-              className="rounded-full border border-[var(--border-light)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+              className="rounded-[6px] border border-[var(--border-light)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-soft)]"
             >
               Calm baseline
             </button>
             <button
               type="button"
               onClick={() => handleJump(jumpTargets.start)}
-              className="rounded-full border border-[var(--border-light)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+              className="rounded-[6px] border border-[var(--border-light)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-soft)]"
             >
               Start
             </button>
@@ -788,13 +789,13 @@ function OxygenBacktestPlayer({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FCD34D] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-medium text-[#92400E] tabular-nums dark:border-[#F59E0B]/45 dark:bg-[#78350F]/45 dark:text-[#FDE68A]">
-            <span className="inline-block h-0 w-3 border-t-[1.5px] border-dashed border-[#D97706]" />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-[var(--ink-secondary)]">
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <span className="inline-block h-0 w-4 border-t-[1.5px] border-dashed border-[#D97706]" aria-hidden="true" />
             {`Pre boost ${formatNumber(preBoostThreshold, 2)} mg/L`}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-0.5 text-[11px] font-medium text-[#B91C1C] tabular-nums dark:border-[#EF4444]/40 dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]">
-            <span className="inline-block h-0 w-3 border-t-[1.5px] border-dashed border-[#E51300]" />
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <span className="inline-block h-0 w-4 border-t-[1.5px] border-dashed border-[#E51300]" aria-hidden="true" />
             Critical 7.0 mg/L
           </span>
         </div>
@@ -1026,7 +1027,7 @@ function OxygenBacktestPlayer({
         </div>
 
         {/* Right: Fishstral 3 Layer Supervisor */}
-        <div className="space-y-3 rounded-[12px] border border-[#FCD6C5] bg-[#FFF8F5] p-4 dark:border-[#FA500F]/35 dark:bg-[#FA500F]/10">
+        <div className="space-y-3 rounded-[12px] border border-[var(--border-light)] bg-[var(--bg-canvas)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[#FA500F]" />
@@ -1229,8 +1230,10 @@ function MpcComparisonSection({ mpcBenchmark }: { mpcBenchmark: MpcBenchmarkData
   return (
     <Card className="space-y-4 p-4 sm:p-6">
       <div className="space-y-1.5">
-        <Badge variant="new">Control simulation (EXP-017)</Badge>
-        <h2 className="pt-1 text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
+        <p className="font-mono text-[11px] font-medium text-[var(--ink-muted)]">
+          Closed loop control simulation (EXP 017)
+        </p>
+        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
           Industrial PID vs Fishstral Conformal MPC + 2oo3.
         </h2>
         <p className="max-w-[780px] text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
@@ -1241,7 +1244,7 @@ function MpcComparisonSection({ mpcBenchmark }: { mpcBenchmark: MpcBenchmarkData
         </p>
       </div>
 
-      {/* 3 scenario pills */}
+      {/* 3 scenario buttons */}
       <div className="flex flex-wrap items-center gap-2">
         {MPC_SCENARIOS.map((sc) => {
           const active = sc.id === scenarioId;
@@ -1253,10 +1256,10 @@ function MpcComparisonSection({ mpcBenchmark }: { mpcBenchmark: MpcBenchmarkData
                 setScenarioId(sc.id);
                 setCursorIdx(null);
               }}
-              className={`rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
+              className={`rounded-[6px] border px-3 py-1.5 text-[12px] font-medium transition-colors ${
                 active
                   ? 'border-[#FA500F] bg-[#FA500F] text-white'
-                  : 'border-[var(--border-light)] bg-[var(--bg-soft)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  : 'border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-soft)]'
               }`}
             >
               <span className="sm:hidden">{sc.shortLabel}</span>
@@ -1305,10 +1308,12 @@ function MpcComparisonSection({ mpcBenchmark }: { mpcBenchmark: MpcBenchmarkData
                 <span className="inline-block h-[2.5px] w-3.5 bg-[#FA500F]" />
                 Fishstral MPC + 2oo3
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#FCD34D] bg-[#FEF3C7] px-2 py-0.5 font-medium text-[#92400E] dark:border-[#F59E0B]/45 dark:bg-[#78350F]/45 dark:text-[#FDE68A]">
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <span className="inline-block h-0 w-3.5 border-t-[1.5px] border-dashed border-[#D97706]" aria-hidden="true" />
                 8.5 warn
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-2 py-0.5 font-medium text-[#B91C1C] dark:border-[#EF4444]/40 dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]">
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <span className="inline-block h-0 w-3.5 border-t-[1.5px] border-dashed border-[#E51300]" aria-hidden="true" />
                 7.0 floor
               </span>
             </div>
@@ -1731,38 +1736,41 @@ export function CameraVideoDemoSection({
           <button
             type="button"
             onClick={() => setMode('clean')}
-            className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-[6px] border px-3 py-1 text-[11.5px] font-medium transition-colors ${
               mode === 'clean'
-                ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                : 'border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
+                : 'border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-soft)]'
             }`}
           >
+            <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#0D9488]" aria-hidden="true" />
             Clean baseline (real)
           </button>
           <button
             type="button"
             onClick={() => setMode('inlet_piling')}
-            className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-[6px] border px-3 py-1 text-[11.5px] font-medium transition-colors ${
               mode === 'inlet_piling'
-                ? 'border-[#DC2626] bg-[#DC2626] text-white'
-                : 'border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
+                : 'border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-soft)]'
             }`}
           >
+            <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#DC2626]" aria-hidden="true" />
             Preview: Inlet piling alert (z=10.66)
           </button>
           <button
             type="button"
             onClick={() => setMode('panic_burst')}
-            className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-[6px] border px-3 py-1 text-[11.5px] font-medium transition-colors ${
               mode === 'panic_burst'
-                ? 'border-[#D97706] bg-[#D97706] text-white'
-                : 'border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
+                : 'border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-soft)]'
             }`}
           >
+            <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[#D97706]" aria-hidden="true" />
             Preview: Panic burst alert (z=8.20)
           </button>
           {mode !== 'clean' ? (
-            <span className="text-[11.5px] font-medium text-[#92400E] dark:text-[#FDE68A]">
+            <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
               Offline fault injection stress test
             </span>
           ) : null}
@@ -1822,18 +1830,16 @@ export function CameraVideoDemoSection({
             <div className="space-y-3">
               {/* Alert Status Banner */}
               <div
-                className={`flex items-start gap-2.5 rounded-[9px] border p-3 ${
-                  isInjectedActive
-                    ? mode === 'inlet_piling'
-                      ? 'border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B] dark:border-[#EF4444]/40 dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]'
-                      : 'border-[#FCD34D] bg-[#FEF3C7] text-[#92400E] dark:border-[#F59E0B]/45 dark:bg-[#78350F]/45 dark:text-[#FDE68A]'
-                    : 'border-[#99F6E4] bg-[#F0FDFA] text-[#115E59] dark:border-[#14B8A6]/35 dark:bg-[#134E4A]/35 dark:text-[#99F6E4]'
-                }`}
+                className="flex items-start gap-2.5 rounded-[8px] border border-[var(--border-light)] bg-[var(--bg-soft)] p-3 text-[var(--ink-primary)]"
               >
                 {isInjectedActive ? (
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  <ShieldAlert
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${
+                      mode === 'inlet_piling' ? 'text-[#DC2626]' : 'text-[#D97706]'
+                    }`}
+                  />
                 ) : (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0D9488]" />
                 )}
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-[12.5px] font-medium">
