@@ -319,12 +319,8 @@ export function SwissHeroCard({
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.12fr_1fr] lg:items-stretch">
         {/* Left column: Industrial positioning and actions */}
-        <div className="flex min-w-0 flex-col justify-between gap-5">
+        <div className="flex min-w-0 flex-col justify-center gap-6">
           <div className="space-y-4">
-            <span className="inline-flex w-fit max-w-full items-center rounded-[5px] border border-[#FA500F]/50 px-2.5 py-1 font-mono text-[10px] font-medium leading-snug tracking-[0.04em] text-[#C2410C] dark:text-[#FDBA74] sm:text-[11px]">
-              READ ONLY RETROFIT · OXYGUARD / OPENPLC / SIEMENS
-            </span>
-
             <h1 className="max-w-[590px] text-[30px] font-semibold leading-[1.08] tracking-[-0.028em] sm:text-[38px]">
               <span className="text-[var(--ink-primary)]">
                 Predictive Oxygen Intelligence for Legacy Panels.
