@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Calculator,
   ChevronDown,
   ExternalLink,
-  FlaskConical,
   Moon,
   RefreshCw,
   ShieldAlert,
@@ -43,6 +41,7 @@ import { RoiCalculatorCard } from './components/RoiCalculatorCard';
 import { PilotProtocolPanel } from './components/PilotProtocolPanel';
 import { ProductionReadinessChecklist } from './components/SafetySupervisorPanel';
 import { BacktestReplayView } from './components/BacktestReplayView';
+import { SwissHeroCard } from './components/SwissHeroCard';
 
 const THEME_KEY = 'fishstral_theme';
 const DATASET_OPTIONS: DatasetId[] = [
@@ -179,13 +178,6 @@ export default function App() {
     data.safetySupervisor?.production_readiness_gaps ??
     data.safetySupervisor?.summary?.production_readiness_gaps ??
     [];
-
-  const nominal2oo3SavePct =
-    data.mpcBenchmark?.metrics?.nominal_real_inlet?.fishstral_mpc_2oo3?.lox_savings_vs_pid_pct ??
-    6.92;
-  const drift2oo3SavePct =
-    data.mpcBenchmark?.metrics?.probe_a_negative_biofouling?.fishstral_mpc_2oo3
-      ?.lox_savings_vs_pid_pct ?? 28.31;
 
   const pairedHours =
     data.audit?.paired_oxygen_and_sonar_hours ??
@@ -327,89 +319,18 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1200px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {/* TAB 1: LIVE DEMO (compact hero + unified 2 stage oxygen showcase) */}
+        {/* TAB 1: LIVE DEMO (flat Swiss industrial split hero + unified 2 stage oxygen showcase) */}
         {topTab === 'demo' ? (
           <div className="space-y-5">
-            <Card className="space-y-4 p-4 sm:p-6">
-              <div className="space-y-2">
-                <h1 className="max-w-[900px] text-[22px] font-medium leading-[1.18] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[29px]">
-                  Catch trout oxygen drops 30 to 60 min early and cut liquid oxygen waste without touching your safety alarms.
-                </h1>
-                <p className="max-w-[780px] text-[13.5px] leading-[1.5] text-[var(--ink-secondary)] sm:text-[14.5px]">
-                  Fishstral reads alongside existing OxyGuard, OpenPLC, or Siemens panels, forecasts oxygen zero shot with Timestral, and catches drifting probes before fish are stressed.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] px-4 py-3">
-                  <p className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums sm:text-[26px]">
-                    {`${safetyCritical?.supervisor_captured ?? 6}/${safetyCritical?.n_episodes ?? 6} (100%)`}
-                  </p>
-                  <p className="mt-0.5 text-[12px] leading-snug text-[var(--ink-secondary)]">
-                    {'Critical drops caught (< 7.0 mg/L, zero tick fail safe)'}
-                  </p>
-                </div>
-
-                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] px-4 py-3">
-                  <p className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums sm:text-[26px]">
-                    {`${safetyHead?.fault_episodes_isolated ?? 16}/${safetyHead?.fault_episodes_total ?? 16}`}
-                  </p>
-                  <p className="mt-0.5 text-[12px] leading-snug text-[var(--ink-secondary)]">
-                    Bad sensor episodes isolated (0 fake sea cage air pages)
-                  </p>
-                </div>
-
-                <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-soft)] px-4 py-3">
-                  <p className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-[var(--teal-text)] tabular-nums sm:text-[26px]">
-                    6% to 28%
-                  </p>
-                  <p className="mt-0.5 text-[12px] leading-snug text-[var(--ink-secondary)] tabular-nums">
-                    {`Simulated oxygen savings (${formatNumber(nominal2oo3SavePct, 1)}% normal, ${formatNumber(drift2oo3SavePct, 1)}% during probe drift)`}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <Button
-                    variant="brand"
-                    size="md"
-                    icon={<Calculator className="h-4 w-4" />}
-                    onClick={() => switchTab('roi')}
-                  >
-                    Estimate my farm ROI
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    icon={<FlaskConical className="h-4 w-4" />}
-                    onClick={() => switchTab('lab')}
-                  >
-                    Open Technical Lab
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium">
-                  <a
-                    href="https://github.com/GabrielRw/Fishstral/issues/new?template=pilot_inquiry.yml"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[#FA500F] hover:underline"
-                  >
-                    Request 60 day shadow pilot
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                  <a
-                    href="https://github.com/GabrielRw/Fishstral/blob/main/docs/partner_brief_en.md"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
-                  >
-                    Partner brief (EN / FR)
-                  </a>
-                </div>
-              </div>
-            </Card>
+            <SwissHeroCard
+              forecast={backtestForecast}
+              onGoRoi={() => switchTab('roi')}
+              onGoLab={() => switchTab('lab')}
+              faultsIsolated={safetyHead?.fault_episodes_isolated ?? 16}
+              faultsTotal={safetyHead?.fault_episodes_total ?? 16}
+              crashesCaught={safetyCritical?.supervisor_captured ?? 6}
+              crashesTotal={safetyCritical?.n_episodes ?? 6}
+            />
 
             <BacktestReplayView
               forecast={backtestForecast}
