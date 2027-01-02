@@ -76,6 +76,7 @@ import { WeeklyDeltaChart } from './WeeklyDeltaChart';
 import { FigureFrame } from './FigureFrame';
 import { AerationReplayCard } from './AerationReplayCard';
 import { Track2CameraPanel } from './Track2CameraPanel';
+import { CameraVideoDemoSection } from './BacktestReplayView';
 import { PilotProtocolPanel } from './PilotProtocolPanel';
 import { EventClassifierCard, ImputationBenchmarkCard } from './TimestralOpsPanels';
 import { ConformalTriggerCard } from './RoiUpgradesPanels';
@@ -115,6 +116,7 @@ export interface AdvancedTabsProps {
   selectedHorizon: number;
   onSelectHorizon: (h: number) => void;
   figureUrl: (name: string) => string;
+  videoUrl: (filename: string) => string;
 }
 
 type AdvancedTabId = 'track1' | 'track2' | 'audit' | 'pilot';
@@ -367,6 +369,7 @@ export function AdvancedTabs({
   selectedHorizon,
   onSelectHorizon,
   figureUrl,
+  videoUrl,
 }: AdvancedTabsProps) {
   const [activeTab, setActiveTab] = useState<AdvancedTabId>('track1');
   const [track1SubTab, setTrack1SubTab] = useState<Track1SubTabId>('forecasts');
@@ -828,7 +831,7 @@ export function AdvancedTabs({
 
   const tabs: TabItem<AdvancedTabId>[] = [
     { id: 'track1', label: 'Track 1: Oxygen lab', icon: <Activity className="h-3.5 w-3.5" /> },
-    { id: 'track2', label: 'Track 2: Camera lab', icon: <Camera className="h-3.5 w-3.5" /> },
+    { id: 'track2', label: 'Track 2: Camera R&D', icon: <Camera className="h-3.5 w-3.5" /> },
     { id: 'audit', label: 'Data audit', icon: <Database className="h-3.5 w-3.5" /> },
     { id: 'pilot', label: 'Dual track pilot', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
   ];
@@ -1188,13 +1191,24 @@ export function AdvancedTabs({
       ) : null}
 
       {activeTab === 'track2' ? (
-        <Track2CameraPanel
-          track2={track2Camera}
-          vision={vision}
-          yoloV2={yoloV2}
-          timestralOps={timestralOps}
-          figureUrl={figureUrl}
-        />
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-start gap-3 rounded-[12px] border border-[var(--border-light)] bg-[var(--bg-soft)] p-4">
+            <Badge variant="new" className="shrink-0">
+              R&amp;D preview
+            </Badge>
+            <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+              Live Demo stays focused on oxygen forecasting and probe safety because all existing camera recordings are standalone public clips (underwater salmon and indoor overhead tanks). Camera workflows remain under Track 2 R&amp;D until outdoor French rainbow trout pilot footage is collected alongside calibrated oxygen probes.
+            </p>
+          </div>
+          <CameraVideoDemoSection track2Camera={track2Camera} videoUrl={videoUrl} />
+          <Track2CameraPanel
+            track2={track2Camera}
+            vision={vision}
+            yoloV2={yoloV2}
+            timestralOps={timestralOps}
+            figureUrl={figureUrl}
+          />
+        </div>
       ) : null}
 
       {activeTab === 'audit' ? (
