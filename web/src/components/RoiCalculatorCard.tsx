@@ -72,7 +72,7 @@ export function RoiCalculatorCard() {
             Interactive calculator applying verified closed loop simulation savings to your raceway oxygen budget. Adjust inputs to inspect payback ranges before starting a shadow pilot.
           </p>
         </div>
-        <Badge variant="brand">
+        <Badge variant="brand" className="max-w-full whitespace-normal sm:whitespace-nowrap">
           Simulation estimate: verify on site during 60 day shadow pilot
         </Badge>
       </div>

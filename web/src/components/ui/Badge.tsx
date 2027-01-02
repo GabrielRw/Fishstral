@@ -18,24 +18,35 @@ export interface BadgeProps {
   className?: string;
 }
 
-const variantClasses: Record<BadgeVariant, string> = {
-  default: 'bg-[var(--bg-soft)] text-[var(--ink-secondary)] border-[var(--border-light)]',
-  brand: 'bg-[#FFF1EB] text-[#C93D0B] border-[#FCD6C5] dark:bg-[#FA500F]/20 dark:text-[#FF9E75] dark:border-[#FA500F]/30',
-  new: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D] dark:bg-[#78350F]/45 dark:text-[#FDE68A] dark:border-[#F59E0B]/45',
-  success: 'bg-[var(--success-bg)] text-[var(--success-text)] border-transparent',
-  error: 'bg-[var(--error-bg)] text-[var(--error-text)] border-transparent',
-  lavender: 'bg-[var(--agent-lavender-soft)] text-[var(--agent-lavender)] border-transparent',
-  blue: 'bg-[var(--info-blue-soft)] text-[var(--info-blue)] border-transparent',
-  olive: 'bg-[var(--audio-olive-soft)] text-[var(--audio-olive)] border-transparent',
-  teal: 'bg-[var(--teal-bg)] text-[var(--teal-text)] border-transparent',
-  dark: 'bg-[#18181B] text-white border-transparent dark:bg-[#F4F4F5] dark:text-[#18181B]',
+const dotColors: Partial<Record<BadgeVariant, string>> = {
+  brand: 'bg-[#FA500F]',
+  new: 'bg-[#D97706]',
+  success: 'bg-[#16A34A]',
+  error: 'bg-[#DC2626]',
+  teal: 'bg-[#0D9488]',
+  blue: 'bg-[#2563EB]',
+  lavender: 'bg-[#7C3AED]',
+  olive: 'bg-[#65A30D]',
 };
 
+const baseClasses =
+  'inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-medium leading-4';
+
+const neutralClasses =
+  'border-[var(--border-light)] bg-[var(--bg-soft)] text-[var(--ink-secondary)]';
+
+const darkClasses =
+  'border-transparent bg-[#18181B] text-white dark:bg-[#F4F4F5] dark:text-[#18181B]';
+
 export function Badge({ variant = 'default', children, className = '' }: BadgeProps) {
+  const dotColor = dotColors[variant];
+  const toneClasses = variant === 'dark' ? darkClasses : neutralClasses;
+  const wrapClass = className.includes('whitespace-') ? '' : 'whitespace-nowrap';
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap ${variantClasses[variant]} ${className}`}
-    >
+    <span className={`${baseClasses} ${wrapClass} ${toneClasses} ${className}`}>
+      {dotColor ? (
+        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
+      ) : null}
       {children}
     </span>
   );

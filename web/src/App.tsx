@@ -542,7 +542,9 @@ export default function App() {
                     <Badge variant="teal">{data.activeDatasetMeta.cadence_label}</Badge>
                   ) : null}
                   {isNonIndependent ? (
-                    <Badge variant="new">Strict 696 h subset of Preore C1 (not independent)</Badge>
+                    <Badge variant="new" className="max-w-full whitespace-normal sm:whitespace-nowrap">
+                      Strict 696 h subset of Preore C1 (not independent)
+                    </Badge>
                   ) : null}
                   {data.activeDatasetMeta?.source_doi ? (
                     <span className="font-mono text-[11px] text-[var(--ink-muted)]">

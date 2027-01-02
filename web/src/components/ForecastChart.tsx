@@ -557,7 +557,7 @@ export function ForecastChart({
         </span>
         {showEarlyWarning && earlyWarningThreshold !== null && Number.isFinite(earlyWarningThreshold) ? (
           <span
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-0.5 text-[11px] font-medium text-[#B91C1C] tabular-nums dark:border-[#EF4444]/40 dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[var(--ink-secondary)] tabular-nums"
           >
             <span
               className="inline-block h-0 w-3.5 border-t-[1.5px] border-dashed border-[#E51300]"
