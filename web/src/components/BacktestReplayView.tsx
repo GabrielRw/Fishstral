@@ -70,6 +70,8 @@ interface Track2CameraWithTimeline extends Track2CameraData {
   };
 }
 
+export type BacktestStageId = 'oxygen' | 'mpc' | 'video';
+
 export interface BacktestReplayViewProps {
   forecast: ForecastData | null;
   forecastLoading?: boolean;
@@ -79,8 +81,7 @@ export interface BacktestReplayViewProps {
   mpcBenchmark: MpcBenchmarkData | null;
   track2Camera: Track2CameraData | null;
   videoUrl: (filename: string) => string;
-  onOpenLab?: () => void;
-  onOpenRoi?: () => void;
+  initialStage?: BacktestStageId;
 }
 
 type ReplaySpeed = 1 | 4 | 12;
@@ -656,16 +657,12 @@ function OxygenBacktestPlayer({
     <Card className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="brand">Real held out data</Badge>
-            <Badge variant="default">Preore 20 min (991 ticks, 13.8 days)</Badge>
-            <Badge variant="teal">Strictly causal replay</Badge>
-          </div>
-          <h2 className="text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
-            Animated Oxygen Backtest Player.
+          <Badge variant="brand">Real farm archive</Badge>
+          <h2 className="pt-1 text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
+            Animated Oxygen Forecast Replay.
           </h2>
-          <p className="max-w-[740px] text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-            Scrub or play through 13.8 days of real Italian trout raceway oxygen readings. At every tick, only past data enters the advancing 20, 40, and 60 min Timestral 28M forecast cone.
+          <p className="max-w-[740px] text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
+            Preore 20 min · 991 ticks · 13.8 days · strictly causal replay. Only past readings enter the advancing 20, 40, and 60 min Timestral 28M forecast cone.
           </p>
         </div>
 
@@ -1234,13 +1231,13 @@ function MpcComparisonSection({ mpcBenchmark }: { mpcBenchmark: MpcBenchmarkData
   return (
     <Card className="space-y-4 p-4 sm:p-6">
       <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="new">Closed loop control simulation (EXP-017)</Badge>
-          <Badge variant="default">Seeded twin with real Preore inlet</Badge>
-        </div>
-        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
+        <Badge variant="new">Control simulation (EXP-017)</Badge>
+        <h2 className="pt-1 text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
           Industrial PID vs Fishstral Conformal MPC + 2oo3.
         </h2>
+        <p className="max-w-[780px] text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
+          Seeded digital twin driven by real Preore inlet swings.
+        </p>
         <p className="max-w-[780px] text-[13px] leading-relaxed text-[var(--ink-secondary)]">
           {spec.honestSummary}
         </p>
@@ -1702,13 +1699,15 @@ function CameraVideoHudSection({
   return (
     <Card className="space-y-5 p-4 sm:p-6">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="teal">Standalone camera intelligence</Badge>
-          <Badge variant="default">Separate from Preore probes</Badge>
+        <div className="space-y-1">
+          <Badge variant="teal">Standalone real video</Badge>
+          <h2 className="pt-1 text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
+            Real Fish Camera Alerts + Live Synced Telemetry.
+          </h2>
+          <p className="text-[12.5px] text-[var(--ink-muted)]">
+            Separate from Preore probes · BoostCompTrack 40 s underwater salmon and UFFIA overhead clips.
+          </p>
         </div>
-        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[21px]">
-          Real Fish Video + Live Synced Alert HUD.
-        </h2>
 
         <Alert variant="warning" title="Standalone camera clips (never fused with Preore oxygen).">
           Standalone real fish recordings (BoostCompTrack 40 s underwater salmon, Zenodo 16880877, and UFFIA overhead clips, Zenodo 11059975). Not recorded at the Preore trout raceway and never fused with Preore oxygen timestamps.
@@ -1765,7 +1764,9 @@ function CameraVideoHudSection({
             Preview: Panic burst alert (z=8.20)
           </button>
           {mode !== 'clean' ? (
-            <Badge variant="new">Offline fault injection stress test</Badge>
+            <span className="text-[11.5px] font-medium text-[#92400E] dark:text-[#FDE68A]">
+              Offline fault injection stress test
+            </span>
           ) : null}
         </div>
 
@@ -1970,10 +1971,9 @@ function CameraVideoHudSection({
         </div>
 
         <div className="flex flex-col justify-center space-y-3 lg:col-span-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="teal">UFFIA overhead clips</Badge>
-            <Badge variant="new">Same tank 7 min caveat</Badge>
-          </div>
+          <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">
+            UFFIA overhead clips · same tank 7 min caveat
+          </p>
           <h3 className="text-[15.5px] font-medium text-[var(--ink-primary)]">
             Strong feeding frenzy vs No feeding / cessation.
           </h3>
@@ -2004,6 +2004,32 @@ function CameraVideoHudSection({
   );
 }
 
+const STAGE_ITEMS: Array<{
+  id: BacktestStageId;
+  label: string;
+  shortLabel: string;
+  subtitle: string;
+}> = [
+  {
+    id: 'oxygen',
+    label: '1. Oxygen Forecast Replay',
+    shortLabel: '1. Oxygen',
+    subtitle: 'Preore 20 min · 991 ticks · causal cone',
+  },
+  {
+    id: 'mpc',
+    label: '2. PID vs MPC Savings',
+    shortLabel: '2. PID vs MPC',
+    subtitle: 'EXP-017 · 3 control scenarios',
+  },
+  {
+    id: 'video',
+    label: '3. Real Fish Camera Alerts',
+    shortLabel: '3. Fish Video',
+    subtitle: 'BoostCompTrack + UFFIA · standalone',
+  },
+];
+
 export function BacktestReplayView({
   forecast,
   forecastLoading,
@@ -2013,52 +2039,65 @@ export function BacktestReplayView({
   mpcBenchmark,
   track2Camera,
   videoUrl,
-  onOpenLab,
-  onOpenRoi,
+  initialStage = 'oxygen',
 }: BacktestReplayViewProps) {
+  const [stage, setStage] = useState<BacktestStageId>(initialStage);
+
   return (
-    <div className="space-y-6">
-      <Card variant="warm" className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="brand">Interactive replay</Badge>
-            <Badge variant="default">Zero data leakage</Badge>
-          </div>
-          <h1 className="text-[21px] font-medium tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[25px]">
-            Backtest Replay, Control Simulation, and Real Fish Video.
-          </h1>
-          <p className="max-w-[780px] text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
-            Watch Fishstral replay real Preore oxygen drops tick by tick, compare simulated PID versus Conformal MPC control, and inspect standalone underwater fish tracking clips with live synced telemetry.
-          </p>
-        </div>
+    <div className="space-y-4">
+      {/* Unified 3 stage showcase switcher (all 3 demos render in the exact same spot) */}
+      <div
+        role="tablist"
+        aria-label="Live demo stages"
+        className="grid grid-cols-3 gap-2 rounded-[12px] border border-[var(--border-light)] bg-[var(--bg-soft)] p-1.5"
+      >
+        {STAGE_ITEMS.map((item) => {
+          const active = stage === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setStage(item.id)}
+              className={`flex flex-col items-start rounded-[9px] px-2.5 py-2 text-left transition-colors sm:px-3.5 sm:py-2.5 ${
+                active
+                  ? 'border border-[var(--border-light)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                  : 'border border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-canvas)]/50 hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <span className="flex w-full items-center gap-1.5 text-[12px] font-medium leading-tight sm:text-[13.5px]">
+                <span
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    active ? 'bg-[#FA500F]' : 'bg-[var(--border-strong)]'
+                  }`}
+                />
+                <span className="truncate sm:hidden">{item.shortLabel}</span>
+                <span className="hidden truncate sm:inline">{item.label}</span>
+              </span>
+              <span className="mt-0.5 hidden truncate pl-3 text-[11px] text-[var(--ink-muted)] md:block">
+                {item.subtitle}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-        {(onOpenRoi || onOpenLab) ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {onOpenRoi ? (
-              <Button variant="secondary" size="sm" onClick={onOpenRoi}>
-                Estimate ROI
-              </Button>
-            ) : null}
-            {onOpenLab ? (
-              <Button variant="ghost" size="sm" onClick={onOpenLab}>
-                Open Technical Lab
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </Card>
+      {stage === 'oxygen' ? (
+        <OxygenBacktestPlayer
+          forecast={forecast}
+          forecastLoading={forecastLoading}
+          isPreoreForecast={isPreoreForecast}
+          onEnsurePreoreForecast={onEnsurePreoreForecast}
+          safetySupervisor={safetySupervisor}
+        />
+      ) : null}
 
-      <OxygenBacktestPlayer
-        forecast={forecast}
-        forecastLoading={forecastLoading}
-        isPreoreForecast={isPreoreForecast}
-        onEnsurePreoreForecast={onEnsurePreoreForecast}
-        safetySupervisor={safetySupervisor}
-      />
+      {stage === 'mpc' ? <MpcComparisonSection mpcBenchmark={mpcBenchmark} /> : null}
 
-      <MpcComparisonSection mpcBenchmark={mpcBenchmark} />
-
-      <CameraVideoHudSection track2Camera={track2Camera} videoUrl={videoUrl} />
+      {stage === 'video' ? (
+        <CameraVideoHudSection track2Camera={track2Camera} videoUrl={videoUrl} />
+      ) : null}
     </div>
   );
 }

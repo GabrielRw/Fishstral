@@ -118,6 +118,7 @@ export interface AdvancedTabsProps {
 }
 
 type AdvancedTabId = 'track1' | 'track2' | 'audit' | 'pilot';
+type Track1SubTabId = 'forecasts' | 'safety' | 'probe-mpc' | 'external-ops';
 type ManifestGroupFilter = 'all' | ManifestGroupKey;
 
 const MANIFEST_GROUPS: ManifestGroupKey[] = [
@@ -368,6 +369,7 @@ export function AdvancedTabs({
   figureUrl,
 }: AdvancedTabsProps) {
   const [activeTab, setActiveTab] = useState<AdvancedTabId>('track1');
+  const [track1SubTab, setTrack1SubTab] = useState<Track1SubTabId>('forecasts');
   const [subsetFilter, setSubsetFilter] = useState<string>('sensor_all_hours');
   const [manifestQuery, setManifestQuery] = useState('');
   const [manifestGroup, setManifestGroup] = useState<ManifestGroupFilter>('all');
@@ -901,38 +903,24 @@ export function AdvancedTabs({
 
       {activeTab === 'track1' ? (
         <div className="space-y-6">
-          <nav
-            aria-label="Track 1 sections"
-            className="sticky top-[57px] z-20 -mx-1 rounded-[10px] border border-[var(--border-light)] bg-[var(--bg-canvas)]/95 px-2 py-2 backdrop-blur-sm"
-          >
-            <div className="flex items-center gap-1.5 overflow-x-auto">
-              {[
-                { id: 't1-forecasts', label: 'Forecasts' },
-                { id: 't1-safety', label: 'Safety & PLC' },
-                { id: 't1-virtual-probe', label: 'Virtual Probe' },
-                { id: 't1-mpc', label: 'MPC vs PID' },
-                { id: 't1-external', label: 'External Data' },
-                { id: 't1-ops', label: 'Imputation & Events' },
-              ].map((item) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    document.getElementById(item.id)?.scrollIntoView({
-                      behavior: 'smooth',
-                      block: 'start',
-                    });
-                  }}
-                  className="inline-flex shrink-0 items-center rounded-full border border-[var(--border-light)] bg-[var(--bg-soft)] px-3 py-1 text-[12px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:border-[#FA500F]/50 hover:text-[var(--ink-primary)]"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </div>
-          </nav>
+          <div className="rounded-[12px] border border-[var(--border-light)] bg-[var(--bg-soft)]/80 p-2">
+            <Tabs<Track1SubTabId>
+              variant="pill"
+              className="max-w-full"
+              activeId={track1SubTab}
+              onChange={setTrack1SubTab}
+              items={[
+                { id: 'forecasts', label: 'Forecasts' },
+                { id: 'safety', label: 'Safety & PLC' },
+                { id: 'probe-mpc', label: 'Virtual Probe & MPC' },
+                { id: 'external-ops', label: 'External Data & Ops' },
+              ]}
+            />
+          </div>
 
-          <Card id="t1-forecasts" className="scroll-mt-24 space-y-4">
+          {track1SubTab === 'forecasts' ? (
+            <div className="space-y-6">
+              <Card id="t1-forecasts" className="scroll-mt-24 space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-1">
                 <h2 className="text-[20px] font-medium tracking-[-0.02em] text-[var(--ink-primary)]">
@@ -1144,41 +1132,58 @@ export function AdvancedTabs({
 
           <ConformalTriggerCard data={conformalTrigger} figureUrl={figureUrl} />
 
-          <div id="t1-safety" className="scroll-mt-24">
-            <SafetySupervisorPanel data={safetySupervisor} figureUrl={figureUrl} />
-          </div>
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <FigureFrame
+                  src={figureUrl(forecastFigureFile)}
+                  alt={forecastFigureCaption}
+                  caption={forecastFigureCaption}
+                />
+                <FigureFrame
+                  src={figureUrl('cross_dataset_mae.png')}
+                  alt="Cross dataset MAE comparison chart across all five benchmark datasets"
+                  caption="Cross site MAE comparison showing Persistence, Ridge linear (OLS), Residual XGBoost, AquaPatch, Timestral 5M, and Timestral 28M across all datasets."
+                />
+              </div>
+            </div>
+          ) : null}
 
-          <IndustrialParityPanels
-            virtualProbe={virtualProbe}
-            mpcBenchmark={mpcBenchmark}
-            externalValidation={externalValidation}
-            figureUrl={figureUrl}
-          />
+          {track1SubTab === 'safety' ? (
+            <div id="t1-safety" className="scroll-mt-24">
+              <SafetySupervisorPanel data={safetySupervisor} figureUrl={figureUrl} />
+            </div>
+          ) : null}
 
-          <div id="t1-ops" className="scroll-mt-24 space-y-6">
-            <EventClassifierCard
-              data={timestralOps?.event_classifier ?? null}
+          {track1SubTab === 'probe-mpc' ? (
+            <IndustrialParityPanels
+              virtualProbe={virtualProbe}
+              mpcBenchmark={mpcBenchmark}
+              externalValidation={externalValidation}
               figureUrl={figureUrl}
+              section="probe-mpc"
             />
+          ) : null}
 
-            <ImputationBenchmarkCard
-              data={timestralOps?.imputation ?? null}
-              figureUrl={figureUrl}
-            />
-          </div>
+          {track1SubTab === 'external-ops' ? (
+            <div id="t1-ops" className="scroll-mt-24 space-y-6">
+              <IndustrialParityPanels
+                virtualProbe={virtualProbe}
+                mpcBenchmark={mpcBenchmark}
+                externalValidation={externalValidation}
+                figureUrl={figureUrl}
+                section="external"
+              />
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <FigureFrame
-              src={figureUrl(forecastFigureFile)}
-              alt={forecastFigureCaption}
-              caption={forecastFigureCaption}
-            />
-            <FigureFrame
-              src={figureUrl('cross_dataset_mae.png')}
-              alt="Cross dataset MAE comparison chart across all five benchmark datasets"
-              caption="Cross site MAE comparison showing Persistence, Ridge linear (OLS), Residual XGBoost, AquaPatch, Timestral 5M, and Timestral 28M across all datasets."
-            />
-          </div>
+              <EventClassifierCard
+                data={timestralOps?.event_classifier ?? null}
+                figureUrl={figureUrl}
+              />
+
+              <ImputationBenchmarkCard
+                data={timestralOps?.imputation ?? null}
+                figureUrl={figureUrl}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 

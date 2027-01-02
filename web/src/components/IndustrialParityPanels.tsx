@@ -14,6 +14,7 @@ export interface IndustrialParityPanelsProps {
   mpcBenchmark: MpcBenchmarkData | null;
   externalValidation: ExternalValidationData | null;
   figureUrl: (name: string) => string;
+  section?: 'probe-mpc' | 'external' | 'all';
 }
 
 const SCENARIO_LABELS: Record<string, string> = {
@@ -121,10 +122,7 @@ function VirtualProbeCard({
             Physics mass balance virtual dissolved oxygen probe anchored tightly to Benson and Krause freshwater saturation so slow biofouling stays visible instead of being absorbed by the filter.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="new">Real archive plus injected drift</Badge>
-          <Badge variant="teal">Offline hardware emulation</Badge>
-        </div>
+        <Badge variant="new">Real archive plus injected drift</Badge>
       </div>
 
       {!data ? (
@@ -614,24 +612,34 @@ export function IndustrialParityPanels({
   mpcBenchmark,
   externalValidation,
   figureUrl,
+  section = 'all',
 }: IndustrialParityPanelsProps) {
+  const showProbeMpc = section === 'all' || section === 'probe-mpc';
+  const showExternal = section === 'all' || section === 'external';
+
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <Activity className="h-4 w-4 text-[#FA500F]" />
-        <h2 className="text-[20px] font-medium tracking-[-0.02em] text-[var(--ink-primary)]">
-          Industrial parity: virtual probe, Conformal MPC, and external validation.
-        </h2>
-      </div>
-      <div id="t1-virtual-probe" className="scroll-mt-24">
-        <VirtualProbeCard data={virtualProbe} figureUrl={figureUrl} />
-      </div>
-      <div id="t1-mpc" className="scroll-mt-24">
-        <MpcBenchmarkCard data={mpcBenchmark} figureUrl={figureUrl} />
-      </div>
-      <div id="t1-external" className="scroll-mt-24">
-        <ExternalValidationCard data={externalValidation} figureUrl={figureUrl} />
-      </div>
+      {showProbeMpc ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Activity className="h-4 w-4 text-[#FA500F]" />
+            <h2 className="text-[20px] font-medium tracking-[-0.02em] text-[var(--ink-primary)]">
+              Virtual probe and Conformal MPC.
+            </h2>
+          </div>
+          <div id="t1-virtual-probe" className="scroll-mt-24">
+            <VirtualProbeCard data={virtualProbe} figureUrl={figureUrl} />
+          </div>
+          <div id="t1-mpc" className="scroll-mt-24">
+            <MpcBenchmarkCard data={mpcBenchmark} figureUrl={figureUrl} />
+          </div>
+        </>
+      ) : null}
+      {showExternal ? (
+        <div id="t1-external" className="scroll-mt-24">
+          <ExternalValidationCard data={externalValidation} figureUrl={figureUrl} />
+        </div>
+      ) : null}
     </section>
   );
 }
