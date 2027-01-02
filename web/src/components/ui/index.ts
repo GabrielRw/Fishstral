@@ -1,5 +1,5 @@
-export { MistralLogo } from './MistralLogo';
-export type { MistralLogoProps } from './MistralLogo';
+export { FishstralLogo, MistralLogo } from './MistralLogo';
+export type { FishstralLogoProps, MistralLogoProps } from './MistralLogo';
 
 export { FireRampBar } from './FireRampBar';
 export type { FireRampBarProps } from './FireRampBar';
