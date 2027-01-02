@@ -623,9 +623,15 @@ export function IndustrialParityPanels({
           Industrial parity: virtual probe, Conformal MPC, and external validation.
         </h2>
       </div>
-      <VirtualProbeCard data={virtualProbe} figureUrl={figureUrl} />
-      <MpcBenchmarkCard data={mpcBenchmark} figureUrl={figureUrl} />
-      <ExternalValidationCard data={externalValidation} figureUrl={figureUrl} />
+      <div id="t1-virtual-probe" className="scroll-mt-24">
+        <VirtualProbeCard data={virtualProbe} figureUrl={figureUrl} />
+      </div>
+      <div id="t1-mpc" className="scroll-mt-24">
+        <MpcBenchmarkCard data={mpcBenchmark} figureUrl={figureUrl} />
+      </div>
+      <div id="t1-external" className="scroll-mt-24">
+        <ExternalValidationCard data={externalValidation} figureUrl={figureUrl} />
+      </div>
     </section>
   );
 }

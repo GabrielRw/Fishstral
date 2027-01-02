@@ -21,7 +21,7 @@ export interface BadgeProps {
 const variantClasses: Record<BadgeVariant, string> = {
   default: 'bg-[var(--bg-soft)] text-[var(--ink-secondary)] border-[var(--border-light)]',
   brand: 'bg-[#FFF1EB] text-[#C93D0B] border-[#FCD6C5] dark:bg-[#FA500F]/20 dark:text-[#FF9E75] dark:border-[#FA500F]/30',
-  new: 'bg-[#FFF8E0] text-[#9A5B00] border-[#F6DF93] dark:bg-[#FFAF01]/20 dark:text-[#FFD800] dark:border-[#FFAF01]/35',
+  new: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D] dark:bg-[#78350F]/45 dark:text-[#FDE68A] dark:border-[#F59E0B]/45',
   success: 'bg-[var(--success-bg)] text-[var(--success-text)] border-transparent',
   error: 'bg-[var(--error-bg)] text-[var(--error-text)] border-transparent',
   lavender: 'bg-[var(--agent-lavender-soft)] text-[var(--agent-lavender)] border-transparent',

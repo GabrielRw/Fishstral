@@ -550,6 +550,26 @@ export function ForecastChart({
 
   return (
     <div className="space-y-3">
+      {/* Header row outside SVG so threshold label never overlaps plotted traces */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <span className="text-[11.5px] font-medium text-[var(--ink-muted)]">
+          {`Oxygen (${unitLabel}) over held out test window (${resolvedHorizonLabel} ahead)`}
+        </span>
+        {showEarlyWarning && earlyWarningThreshold !== null && Number.isFinite(earlyWarningThreshold) ? (
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-0.5 text-[11px] font-medium text-[#B91C1C] tabular-nums dark:border-[#EF4444]/40 dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]"
+          >
+            <span
+              className="inline-block h-0 w-3.5 border-t-[1.5px] border-dashed border-[#E51300]"
+              aria-hidden="true"
+            />
+            {`Alert threshold ${formatNumber(earlyWarningThreshold, isMgL ? 2 : 1)} ${
+              isMgL ? 'mg/L' : 'pct'
+            }`}
+          </span>
+        ) : null}
+      </div>
+
       <div className="relative rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
@@ -736,36 +756,6 @@ export function ForecastChart({
               />
             );
           })}
-
-          {/* Early warning threshold pill rendered above curves for crisp legibility */}
-          {showEarlyWarning && ewThresholdY !== null && earlyWarningThreshold !== null ? (
-            <g>
-              <rect
-                x={width - padRight - 186}
-                y={Math.max(padTop + 4, ewThresholdY - 22)}
-                width={182}
-                height={18}
-                rx={4}
-                fill="var(--bg-canvas)"
-                fillOpacity={0.96}
-                stroke="rgba(229, 19, 0, 0.35)"
-                strokeWidth={0.8}
-              />
-              <text
-                x={width - padRight - 10}
-                y={Math.max(padTop + 16.5, ewThresholdY - 9.5)}
-                textAnchor="end"
-                fill="#E51300"
-                fontSize="10"
-                fontWeight="500"
-                style={{ fontVariantNumeric: 'tabular-nums' }}
-              >
-                {`Alert threshold ${formatNumber(earlyWarningThreshold, isMgL ? 2 : 1)} ${
-                  isMgL ? 'mg/L' : 'pct'
-                }`}
-              </text>
-            </g>
-          ) : null}
 
           {/* X axis labels */}
           {xTickIndices.map((idx) => (

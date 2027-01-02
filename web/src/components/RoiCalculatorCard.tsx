@@ -10,21 +10,31 @@ function formatEur(value: number): string {
   return `${Math.round(value).toLocaleString('en-US')} EUR`;
 }
 
+function formatNetAndPayback(
+  savings: number,
+  annualSoftwareCost: number,
+  rate: number
+): string {
+  const net = savings - annualSoftwareCost;
+  if (savings >= annualSoftwareCost && savings > 0) {
+    const paybackMo = (annualSoftwareCost / savings) * 12;
+    return `Net +${formatEur(net)} / yr (${paybackMo.toFixed(1)} mo payback)`;
+  }
+  const breakEvenLox = Math.ceil(annualSoftwareCost / rate);
+  return `Net -${formatEur(Math.abs(net))} / yr on normal weeks (breaks even above ${formatEur(breakEvenLox)}/yr LOX or 1 drift catch)`;
+}
+
 export function RoiCalculatorCard() {
   const [raceways, setRaceways] = useState<number>(8);
-  const [tonnageYr, setTonnageYr] = useState<number>(250);
-  const [loxSpendYr, setLoxSpendYr] = useState<number>(50000);
-  const [monthlyFeeEur, setMonthlyFeeEur] = useState<number>(300);
+  const [tonnageYr, setTonnageYr] = useState<number>(300);
+  const [loxSpendYr, setLoxSpendYr] = useState<number>(60000);
+  const [monthlyFeeEur, setMonthlyFeeEur] = useState<number>(250);
 
   const metrics = useMemo(() => {
     const annualSoftwareCost = monthlyFeeEur * 12;
     const conservativeSavings = loxSpendYr * RATE_CONSERVATIVE;
     const nominalSavings = loxSpendYr * RATE_NOMINAL_2OO3;
     const driftUpsideSavings = loxSpendYr * RATE_DRIFT_UPSIDE;
-    const netNominal = nominalSavings - annualSoftwareCost;
-    const paybackConservative =
-      conservativeSavings > 0 ? (annualSoftwareCost / conservativeSavings) * 12 : null;
-    const paybackNominal = nominalSavings > 0 ? (annualSoftwareCost / nominalSavings) * 12 : null;
     const loxPerTonne = tonnageYr > 0 ? loxSpendYr / tonnageYr : 0;
     const spendPerRaceway = raceways > 0 ? loxSpendYr / raceways : 0;
 
@@ -33,9 +43,16 @@ export function RoiCalculatorCard() {
       conservativeSavings,
       nominalSavings,
       driftUpsideSavings,
-      netNominal,
-      paybackConservative,
-      paybackNominal,
+      conservativeSummary: formatNetAndPayback(
+        conservativeSavings,
+        annualSoftwareCost,
+        RATE_CONSERVATIVE
+      ),
+      nominalSummary: formatNetAndPayback(
+        nominalSavings,
+        annualSoftwareCost,
+        RATE_NOMINAL_2OO3
+      ),
       loxPerTonne,
       spendPerRaceway,
     };
@@ -162,9 +179,7 @@ export function RoiCalculatorCard() {
             {formatEur(metrics.conservativeSavings)}
           </p>
           <p className="mt-0.5 text-[11.5px] text-[var(--ink-secondary)] tabular-nums">
-            {metrics.paybackConservative !== null
-              ? `Payback est. ${metrics.paybackConservative.toFixed(1)} mo`
-              : 'n/a'}
+            {metrics.conservativeSummary}
           </p>
         </div>
 
@@ -176,9 +191,7 @@ export function RoiCalculatorCard() {
             {formatEur(metrics.nominalSavings)}
           </p>
           <p className="mt-0.5 text-[11.5px] text-[var(--ink-secondary)] tabular-nums">
-            {`Net ${metrics.netNominal >= 0 ? '+' : ''}${formatEur(metrics.netNominal)} / yr (${
-              metrics.paybackNominal !== null ? `${metrics.paybackNominal.toFixed(1)} mo` : 'n/a'
-            })`}
+            {metrics.nominalSummary}
           </p>
         </div>
 
