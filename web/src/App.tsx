@@ -325,7 +325,6 @@ export default function App() {
             <SwissHeroCard
               forecast={backtestForecast}
               onGoRoi={() => switchTab('roi')}
-              onGoLab={() => switchTab('lab')}
               faultsIsolated={safetyHead?.fault_episodes_isolated ?? 16}
               faultsTotal={safetyHead?.fault_episodes_total ?? 16}
               crashesCaught={safetyCritical?.supervisor_captured ?? 6}
